@@ -516,7 +516,6 @@ class LoginTests(TestCase):
 
     def test_sesion_vencida_muestra_aviso_y_audita_una_sola_vez(self):
         self.enviar_login()
-        marcador = self.client.cookies['sistra_hubo_sesion'].value
         session_key = self.client.session.session_key
         Session.objects.filter(session_key=session_key).update(
             expire_date=timezone.now() - timedelta(seconds=1)
@@ -524,17 +523,48 @@ class LoginTests(TestCase):
 
         respuesta = self.client.get(self.url_inicio_estudiante, follow=True)
 
-        self.assertContains(respuesta, 'Tu sesión terminó por inactividad')
+        self.assertContains(
+            respuesta,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
         auditorias = Auditoria.objects.filter(accion='Sesión vencida')
         self.assertEqual(auditorias.count(), 1)
         auditoria = auditorias.get()
-        self.assertIsNone(auditoria.usuario)
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
         self.assertEqual(auditoria.resultado, 'Éxito')
 
-        self.client.cookies['sistra_hubo_sesion'] = marcador
         respuesta_repetida = self.client.get(self.url_login)
         self.assertNotContains(respuesta_repetida, 'Tu sesión terminó por inactividad')
         self.assertEqual(auditorias.count(), 1)
+
+    def test_respuesta_autenticada_renueva_cookie_antes_de_que_caduque(self):
+        self.enviar_login()
+        marcador_inicial = self.client.cookies['sistra_hubo_sesion'].value
+        instante_futuro = timezone.now().timestamp() + timedelta(minutes=21).total_seconds()
+
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta_autenticada = self.client.get(self.url_cambio)
+
+        self.assertEqual(respuesta_autenticada.status_code, 200)
+        marcador_renovado = self.client.cookies['sistra_hubo_sesion'].value
+        self.assertNotEqual(marcador_renovado, marcador_inicial)
+
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta_vencida = self.client.get(
+                self.url_inicio_estudiante,
+                follow=True,
+            )
+
+        self.assertContains(
+            respuesta_vencida,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
+        auditoria = Auditoria.objects.get(accion='Sesión vencida')
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
 
     def test_endpoint_actividad_requiere_sesion_autenticada(self):
         respuesta = self.client.post('/usuarios/sesion/actividad/')

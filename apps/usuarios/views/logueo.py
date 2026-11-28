@@ -16,7 +16,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
-from django.db import IntegrityError, transaction
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
@@ -57,7 +57,7 @@ MENSAJE_RECUPERACION = (
 )
 MENSAJE_CAMBIO_OK = 'Tu contraseña se cambió correctamente.'
 MENSAJE_INGRESO_OK = 'Bienvenido a SISTRA.'
-MENSAJE_SESION_VENCIDA = 'Tu sesión terminó por inactividad'
+MENSAJE_SESION_VENCIDA = 'Tu sesión terminó por inactividad. Ingresa de nuevo.'
 MAX_INTENTOS_FALLIDOS = 5
 DURACION_BLOQUEO = timedelta(minutes=15)
 DURACION_LIMITE_RECUPERACION = 5 * 60
@@ -100,10 +100,16 @@ def _auditar(usuario, accion, resultado, detalle=''):
     )
 
 
-def _marcar_sesion(response):
+def _marcar_sesion(response, usuario):
     response.set_cookie(
         settings.SESSION_ACTIVITY_COOKIE_NAME,
-        signing.dumps(get_random_string(32), salt=SAL_MARCADOR_SESION),
+        signing.dumps(
+            {
+                'usuario_id': usuario.pk,
+                'marcador': get_random_string(32),
+            },
+            salt=SAL_MARCADOR_SESION,
+        ),
         max_age=settings.SESSION_ACTIVITY_COOKIE_AGE,
         path=getattr(settings, 'SESSION_COOKIE_PATH', '/'),
         domain=getattr(settings, 'SESSION_COOKIE_DOMAIN', None),
@@ -119,15 +125,20 @@ def _consumir_marcador_sesion(request):
     if not valor:
         return False
     try:
-        identificador_marcador = signing.loads(
+        marcador = signing.loads(
             valor,
             salt=SAL_MARCADOR_SESION,
             max_age=settings.SESSION_ACTIVITY_COOKIE_AGE,
         )
     except signing.BadSignature:
         return False
-    if not identificador_marcador:
+    if not isinstance(marcador, dict):
         return False
+    identificador_marcador = marcador.get('marcador')
+    usuario_id = marcador.get('usuario_id')
+    if not identificador_marcador or not usuario_id:
+        return False
+    usuario = get_user_model().objects.filter(pk=usuario_id).first()
 
     identificador_auditoria = salted_hmac(
         'sistra13.sesion_vencida', identificador_marcador
@@ -136,15 +147,7 @@ def _consumir_marcador_sesion(request):
         'La sesión terminó por inactividad. '
         f'Referencia: {identificador_auditoria}'
     )
-    try:
-        with transaction.atomic():
-            _auditar(None, 'Sesión vencida', 'Éxito', detalle)
-    except IntegrityError:
-        if Auditoria.objects.filter(
-            accion='Sesión vencida', detalle=detalle
-        ).exists():
-            return False
-        raise
+    _auditar(usuario, 'Sesión vencida', 'Éxito', detalle)
     return True
 
 
@@ -294,7 +297,7 @@ def login(request):
             messages.success(request, MENSAJE_INGRESO_OK)
             _auditar(usuario, 'Iniciar sesión', 'Éxito', 'Autenticación correcta.')
             respuesta = _destino_despues_de_login(request, usuario, destino_solicitado)
-            return _marcar_sesion(respuesta)
+            return _marcar_sesion(respuesta, usuario)
 
         _auditar(usuario, 'Iniciar sesión', 'Fallo', 'Credenciales o estado no válidos.')
         if bloqueo_nuevo:
@@ -514,7 +517,7 @@ def actividad_sesion(request):
 
     request.session.modified = True
     respuesta = HttpResponse('ok', content_type='text/plain')
-    return _marcar_sesion(respuesta)
+    return _marcar_sesion(respuesta, request.user)
 
 
 @never_cache
