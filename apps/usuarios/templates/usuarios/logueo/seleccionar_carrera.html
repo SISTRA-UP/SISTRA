@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% block titulo %}Selecciona tu carrera{% endblock %}
+{% block contenido %}
+<div class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h4 mb-2">Selecciona tu carrera</h1>
+          <p class="text-muted mb-4">Elige la carrera cuyos procesos deseas consultar o gestionar.</p>
+          <form method="post">
+            {% csrf_token %}
+            <div class="d-grid gap-2">
+              {% for inscripcion in inscripciones %}
+                <button type="submit" name="inscripcion" value="{{ inscripcion.pk }}" class="btn btn-primary text-start">
+                  {{ inscripcion.carrera.nombre }}{% if inscripcion.carrera.codigo %} ({{ inscripcion.carrera.codigo }}){% endif %}
+                </button>
+              {% endfor %}
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -70,21 +70,6 @@
       {% endif %}
 
       {% if tipo_panel == 'estudiante' %}
-        {% if inscripciones|length > 1 %}
-          <div class="sistra14-card sistra14-career-selector">
-            <form method="get" class="sistra14-career-selector-content">
-              <label for="carrera">Carrera</label>
-              <select name="carrera" id="carrera" class="form-select" onchange="this.form.submit()">
-                {% for ins in inscripciones %}
-                  <option value="{{ ins.carrera_id }}" {% if inscripcion_actual and ins.carrera_id == inscripcion_actual.carrera_id %}selected{% endif %}>
-                    {{ ins.carrera.nombre }} ({{ ins.estado }})
-                  </option>
-                {% endfor %}
-              </select>
-            </form>
-          </div>
-        {% endif %}
-
         {% if not inscripcion_actual %}
           <div class="sistra14-message sistra14-message-warning">
             Aún no tienes una inscripción activa en una carrera registrada en el sistema. Consulta con el Director de tu programa.

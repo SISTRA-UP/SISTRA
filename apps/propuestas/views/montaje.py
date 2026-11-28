@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico, VersionPlantilla
 from apps.personas.models import DirectorCarrera, EstadoInscripcion, Estudiante
+from apps.personas.services import inscripcion_activa
 from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
     CAMPOS_OBLIGATORIOS_ENVIO,
@@ -33,7 +34,7 @@ from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.permisos import requiere_permiso
 
 
-def _obtener_proceso_estudiante(usuario):
+def _obtener_proceso_estudiante(usuario, inscripcion=None):
     """Localiza el Proceso de Trabajo Social activo del estudiante autenticado.
 
     Raises PermissionDenied si el usuario no tiene perfil de estudiante.
@@ -42,7 +43,7 @@ def _obtener_proceso_estudiante(usuario):
     if not estudiante:
         raise PermissionDenied
 
-    inscripcion_activa = estudiante.inscripciones.filter(
+    inscripcion_activa = inscripcion or estudiante.inscripciones.filter(
         estado=EstadoInscripcion.ACTIVO
     ).select_related('carrera').first()
 
@@ -91,7 +92,10 @@ def _registrar_auditoria(usuario, accion, resultado, id_registro=None, detalle='
 def inicio(request):
     """Vista principal para registro, importación de Word y envío de propuesta."""
     # Lanza PermissionDenied (403) si el usuario no es estudiante
-    proceso = _obtener_proceso_estudiante(request.user)
+    seleccion = inscripcion_activa(request)
+    if hasattr(seleccion, 'url'):
+        return seleccion
+    proceso = _obtener_proceso_estudiante(request.user, seleccion)
 
     if not proceso:
         return render(

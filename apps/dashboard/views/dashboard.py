@@ -24,6 +24,7 @@ from apps.dashboard.services import (
     registrar_auditoria_dashboard,
 )
 from apps.personas.models import Director, Estudiante
+from apps.personas.services import guardar_inscripcion, inscripcion_activa, inscripciones_activas
 from apps.seguimiento.models import Notificacion
 from apps.usuarios.models import Estado, ROL_ADMINISTRADOR
 from apps.usuarios.permisos import requiere_permiso
@@ -93,12 +94,16 @@ def dashboard_estudiante(request):
     if _resolver_ruta_usuario(request.user) != 'dashboard:estudiante':
         raise PermissionDenied
 
+    seleccion = inscripcion_activa(request)
+    if hasattr(seleccion, 'url'):
+        return seleccion
+
     registrar_auditoria_dashboard(request.user, ROL_ESTUDIANTE)
     return _pantalla(
         request,
         construir_contexto_estudiante,
         request.user,
-        request.GET.get('carrera'),
+        seleccion.carrera_id if seleccion else None,
     )
 
 
@@ -163,6 +168,24 @@ def abrir_notificacion(request, id_notificacion):
         notificacion.save(update_fields=['fecha_lectura'])
 
     usuario = request.user
+    if usuario.rol.nombre == ROL_ESTUDIANTE:
+        seleccion = inscripcion_activa(request)
+        if hasattr(seleccion, 'url'):
+            return seleccion
+        relacionada = None
+        if notificacion.propuesta_id:
+            relacionada = notificacion.propuesta.proceso.estudiante_carrera_id
+        elif notificacion.informe_id:
+            relacionada = notificacion.informe.propuesta.proceso.estudiante_carrera_id
+        if relacionada and (not seleccion or seleccion.pk != relacionada):
+            candidata = next(
+                (item for item in inscripciones_activas(usuario) if item.pk == relacionada),
+                None,
+            )
+            if candidata:
+                guardar_inscripcion(request, candidata)
+        return redirect('dashboard:inicio')
+
     if notificacion.propuesta_id and usuario.has_perm('propuesta.aprobar'):
         if notificacion.tipo == TIPO_NOTIFICACION_AVISO:
             return redirect(

@@ -422,21 +422,62 @@ class DashboardIntegracionTests(TestCase):
             nombre='Bacteriología',
             codigo='BAC-TEST',
         )
-        EstudianteCarrera.objects.create(
+        segunda = EstudianteCarrera.objects.create(
             estudiante=self.estudiante,
             carrera=segunda_carrera,
             estado=EstadoInscripcion.ACTIVO,
         )
 
         self.client.force_login(self.estudiante_user)
-        respuesta = self.client.get(
-            reverse('dashboard:estudiante'),
-            {'carrera': segunda_carrera.pk},
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertRedirects(
+            respuesta,
+            reverse('usuarios:seleccionar_carrera'),
+            fetch_redirect_response=False,
         )
+        respuesta = self.client.post(
+            reverse('usuarios:seleccionar_carrera'),
+            {'inscripcion': segunda.pk},
+        )
+        self.assertRedirects(respuesta, reverse('dashboard:inicio'), fetch_redirect_response=False)
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(
             respuesta.context['inscripcion_actual'].carrera,
             segunda_carrera,
+        )
+        self.assertContains(respuesta, 'Cambiar de carrera')
+
+    def test_estudiante_con_una_carrera_entra_directo_y_no_ve_cambio(self):
+        self.client.force_login(self.estudiante_user)
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context['inscripcion_actual'].pk, self.inscripcion.pk)
+        self.assertNotContains(respuesta, 'Cambiar de carrera')
+
+    def test_carrera_elegida_inactivada_obliga_a_elegir_de_nuevo(self):
+        segunda_carrera = Carrera.objects.create(
+            facultad=self.facultad,
+            nombre='Bacteriología',
+            codigo='BAC-INACTIVA',
+        )
+        segunda = EstudianteCarrera.objects.create(
+            estudiante=self.estudiante,
+            carrera=segunda_carrera,
+            estado=EstadoInscripcion.ACTIVO,
+        )
+        self.client.force_login(self.estudiante_user)
+        self.client.post(
+            reverse('usuarios:seleccionar_carrera'),
+            {'inscripcion': segunda.pk},
+        )
+        segunda.estado = EstadoInscripcion.INACTIVO
+        segunda.save(update_fields=['estado'])
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertRedirects(
+            respuesta,
+            reverse('usuarios:seleccionar_carrera'),
+            fetch_redirect_response=False,
         )
 
     def test_tabla_director_muestra_la_etapa_actual_del_proceso(self):

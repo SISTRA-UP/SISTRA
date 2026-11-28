@@ -62,6 +62,12 @@
         <!-- Derecha: notificaciones + usuario + cierre de sesión POST con CSRF -->
         <div class="d-flex align-items-center gap-2 gap-md-3">
 
+            {% if request.session.sistra_tiene_varias_carreras %}
+            <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra-topbar__btn sistra-topbar__btn--ghost">
+                Cambiar de carrera
+            </a>
+            {% endif %}
+
             <!-- Panel desplegable de notificaciones -->
             <div class="dropdown">
                 <button
