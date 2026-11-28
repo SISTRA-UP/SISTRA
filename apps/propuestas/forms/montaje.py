@@ -5,6 +5,7 @@ Solo el responsable de este requisito edita este archivo.
 from django import forms
 from django.core.exceptions import ValidationError
 
+from apps.parametrizacion.servicios import obtener_entero
 from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
 
 # ---------------------------------------------------------------------------
@@ -192,6 +193,7 @@ class CargaPlantillaWordForm(forms.Form):
 
     def clean_archivo(self):
         archivo = self.cleaned_data['archivo']
-        if not archivo.name.lower().endswith('.docx') or archivo.size > MAX_UPLOAD_MB * 1024 * 1024:
-            raise ValidationError(MSG_01_04)
+        max_mb = obtener_entero('propuesta.max_mb_docx', MAX_UPLOAD_MB)
+        if not archivo.name.lower().endswith('.docx') or archivo.size > max_mb * 1024 * 1024:
+            raise ValidationError(f'{MSG_01_04} (máximo {max_mb} MB).')
         return archivo

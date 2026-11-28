@@ -610,6 +610,21 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, MSG_01_05)
 
+    def test_limite_tamano_docx_parametrizado_en_2_mb(self):
+        """E10: Con propuesta.max_mb_docx=2, un .docx de 3 MB se rechaza y el mensaje indica 2 MB."""
+        from apps.parametrizacion.models import Parametro
+
+        Parametro.objects.update_or_create(
+            clave='propuesta.max_mb_docx',
+            defaults={'valor': '2', 'usuario_actualizacion': self.user_director},
+        )
+        archivo_3mb = SimpleUploadedFile('grande.docx', b'x' * (3 * 1024 * 1024))
+        form = CargaPlantillaWordForm(data={}, files={'archivo': archivo_3mb})
+        self.assertFalse(form.is_valid())
+        error_msg = form.errors['archivo'][0]
+        self.assertIn(MSG_01_04, error_msg)
+        self.assertIn('2 MB', error_msg)
+
 
 # ---------------------------------------------------------------------------
 # Pruebas del servicio de plantilla Word
@@ -624,7 +639,7 @@ class TestServicioPlantillaWord(TestCase):
         form = CargaPlantillaWordForm(data={}, files={'archivo': archivo})
         self.assertFalse(form.is_valid())
         from apps.propuestas.forms.montaje import MSG_01_04
-        self.assertIn(MSG_01_04, form.errors['archivo'])
+        self.assertIn(MSG_01_04, form.errors['archivo'][0])
 
     def test_word_sin_plantilla_sistra_se_rechaza_con_msg_03(self):
         """Un Word que no es la plantilla de SISTRA se rechaza con MSG-01-03."""
