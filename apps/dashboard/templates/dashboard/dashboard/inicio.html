@@ -10,35 +10,6 @@
 {% block contenido %}
 <div class="sistra14-page">
   <div class="sistra14-layout">
-
-    <aside class="sistra14-sidebar">
-      <div class="sistra14-sidebar-panel">
-        {% include 'usuarios/roles/_menu.html' %}
-        <div class="sistra14-period-card">
-          <p class="sistra14-period-label">Periodo académico vigente</p>
-          {% if periodo_vigente %}
-            <p class="sistra14-period-name">{{ periodo_vigente.nombre }}</p>
-            <div class="sistra14-period-dates">
-              <p>Cierre propuestas: {{ periodo_vigente.fecha_cierre_propuesta|date:"d/m/Y" }}</p>
-              <p>Cierre informes: {{ periodo_vigente.fecha_cierre_informe|date:"d/m/Y" }}</p>
-            </div>
-          {% else %}
-            <p class="sistra14-muted">Sin periodo vigente configurado</p>
-          {% endif %}
-          {% if tipo_panel == 'director' %}
-            <div class="sistra14-period-careers">
-              <p class="sistra14-period-label">Carrera a cargo:</p>
-              {% for asignacion in asignaciones_director %}
-                <strong>{{ asignacion.carrera.nombre }}</strong>
-              {% empty %}
-                <p class="sistra14-muted">Sin carrera activa</p>
-              {% endfor %}
-            </div>
-          {% endif %}
-        </div>
-      </div>
-    </aside>
-
     <main class="sistra14-content">
 
       <header class="sistra14-page-header">
@@ -46,6 +17,7 @@
           {% if tipo_panel == 'director' %}
             <p class="sistra14-context">Mis pendientes</p>
             <h1>Lo que espera tu respuesta</h1>
+            <p class="sistra14-muted">Carrera a cargo: {% for asignacion in asignaciones_director %}{{ asignacion.carrera.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}sin carrera activa{% endfor %}</p>
           {% elif tipo_panel == 'estudiante' and inscripcion_actual %}
             <h1>{{ inscripcion_actual.carrera.nombre }}</h1>
             <p>{{ inscripcion_actual.carrera.facultad.nombre }}</p>
@@ -65,10 +37,6 @@
               <span class="sistra14-notification-count">{{ total_notificaciones }}</span>
             {% endif %}
           </button>
-          <form method="post" action="{% url 'usuarios:logout' %}">
-            {% csrf_token %}
-            <button type="submit" class="sistra14-button-logout">Cerrar sesión</button>
-          </form>
         </div>
       </header>
 

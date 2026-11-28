@@ -1,7 +1,6 @@
 ﻿.sistra14-page {
 width: 100%;
 min-width: 0;
-min-height: 100vh;
 overflow-x: clip;
 color: var(--sistra-texto, #1F2430);
 background: var(--sistra-fondo, #F5F6F9);
@@ -15,92 +14,8 @@ box-sizing: border-box;
 }
 .sistra14-page .sistra14-layout {
 display: grid;
-grid-template-columns: 260px minmax(0, 1fr);
-min-height: 100vh;
+grid-template-columns: minmax(0, 1fr);
 align-items: stretch;
-}
-.sistra14-page .sistra14-sidebar,
-.sistra14-page .sistra14-content {
-min-width: 0;
-}
-.sistra14-page .sistra14-sidebar {
-border-right: 1px solid var(--sistra-borde, #E3E6EC);
-background: var(--sistra-superficie, #FFFFFF);
-}
-.sistra14-page .sistra14-sidebar-panel {
-display: flex;
-flex-direction: column;
-gap: 20px;
-padding: 20px 14px;
-}
-.sistra14-page .sistra14-sidebar nav {
-display: block;
-}
-.sistra14-page .sistra14-sidebar nav ul.nav-pills {
-flex-direction: column !important;
-gap: 2px !important;
-}
-.sistra14-page .sistra14-sidebar nav p {
-margin: 18px 10px 6px !important;
-color: var(--sistra-texto-suave, #4B5263) !important;
-font-size: 11px;
-font-weight: 600;
-letter-spacing: 0.06em;
-}
-.sistra14-page .sistra14-sidebar nav .nav-link {
-display: flex;
-min-height: 40px;
-align-items: center;
-padding: 9px 12px;
-border-radius: 8px;
-color: var(--sistra-gris-texto, #2A3040) !important;
-font-size: 14px;
-font-weight: 500;
-line-height: 1.3;
-}
-.sistra14-page .sistra14-sidebar nav .nav-link:hover {
-color: var(--sistra-rojo, #AD3333) !important;
-background: #F7F1F1;
-}
-.sistra14-page .sistra14-sidebar nav .nav-link.active {
-color: var(--sistra-rojo, #AD3333) !important;
-background: var(--sistra-rojo-suave, #FBE3E0);
-font-weight: 600;
-}
-.sistra14-page .sistra14-period-card {
-padding: 16px;
-border: 1px solid var(--sistra-borde, #E3E6EC);
-border-radius: 10px;
-background: var(--sistra-fondo, #F5F6F9);
-}
-.sistra14-page .sistra14-period-label,
-.sistra14-page .sistra14-context {
-color: var(--sistra-texto-suave, #4B5263);
-font-size: 13px;
-}
-.sistra14-page .sistra14-period-name {
-margin-top: 2px;
-color: var(--sistra-texto, #1F2430);
-font-size: 19px;
-font-weight: 700;
-}
-.sistra14-page .sistra14-period-dates,
-.sistra14-page .sistra14-period-careers {
-margin-top: 8px;
-color: var(--sistra-texto-suave, #4B5263);
-font-size: 13px;
-line-height: 1.45;
-}
-.sistra14-page .sistra14-period-careers {
-display: flex;
-flex-direction: column;
-gap: 2px;
-padding-top: 10px;
-border-top: 1px solid var(--sistra-borde, #E3E6EC);
-}
-.sistra14-page .sistra14-period-careers strong {
-color: var(--sistra-texto, #1F2430);
-font-weight: 600;
 }
 .sistra14-page .sistra14-content {
 display: flex;
@@ -138,12 +53,8 @@ align-items: center;
 justify-content: flex-end;
 gap: 10px;
 }
-.sistra14-page .sistra14-header-actions form {
-margin: 0;
-}
 .sistra14-page .sistra14-button-primary,
-.sistra14-page .sistra14-button-secondary,
-.sistra14-page .sistra14-button-logout {
+.sistra14-page .sistra14-button-secondary {
 display: inline-flex;
 min-height: 44px;
 align-items: center;
@@ -173,20 +84,6 @@ background: var(--sistra-gris, #E8EAF0);
 border-color: var(--sistra-borde, #E3E6EC);
 color: var(--sistra-gris-texto, #2A3040);
 background: #DDE1E9;
-}
-.sistra14-page .sistra14-button-outline {
-border-color: var(--sistra-borde, #E3E6EC);
-background: var(--sistra-superficie, #FFFFFF);
-}
-.sistra14-page .sistra14-button-logout {
-border-color: var(--sistra-borde, #E3E6EC);
-color: var(--sistra-rojo, #AD3333);
-background: var(--sistra-superficie, #FFFFFF);
-}
-.sistra14-page .sistra14-button-logout:hover {
-border-color: var(--sistra-rojo, #AD3333);
-color: var(--sistra-rojo, #AD3333);
-background: var(--sistra-rojo-suave, #FBE3E0);
 }
 .sistra14-page :focus-visible {
 outline: 3px solid var(--sistra-azul, #003366);
@@ -601,14 +498,6 @@ grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 }
 @media (max-width: 991.98px) {
-.sistra14-page .sistra14-layout {
-grid-template-columns: minmax(0, 1fr);
-min-height: auto;
-}
-.sistra14-page .sistra14-sidebar {
-border-right: 0;
-border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
-}
 .sistra14-page .sistra14-content {
 padding: 20px;
 }
