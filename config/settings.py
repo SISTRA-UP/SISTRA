@@ -24,7 +24,6 @@ load_dotenv(BASE_DIR / '.env')
 def lista_de_entorno(nombre):
     return [valor.strip() for valor in os.environ.get(nombre, '').split(',') if valor.strip()]
 
-
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -36,8 +35,8 @@ DEBUG = os.environ.get('DJANGO_DEBUG', 'False').lower() == 'true'
 
 ALLOWED_HOSTS = lista_de_entorno('DJANGO_ALLOWED_HOSTS')
 
-CSRF_TRUSTED_ORIGINS = lista_de_entorno('DJANGO_CSRF_TRUSTED_ORIGINS')
-
+CSRF_TRUSTED_ORIGINS = [origin if '://' in origin else f'http://{origin}' for origin in lista_de_entorno('DJANGO_CSRF_TRUSTED_ORIGINS')]
+# Ensure includes scheme for Django 4+ (e.g., http://localhost)
 
 # Application definition
 
@@ -94,7 +93,6 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'config.wsgi.application'
 
-
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
@@ -109,6 +107,15 @@ DATABASES = {
     }
 }
 
+# SQLite for test runs to avoid external DB dependency
+import sys
+if 'test' in sys.argv:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'test_db.sqlite3',
+        }
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
@@ -132,7 +139,6 @@ AUTH_PASSWORD_VALIDATORS = [
     },
 ]
 
-
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
@@ -143,7 +149,6 @@ TIME_ZONE = 'America/Bogota'
 USE_I18N = True
 
 USE_TZ = True
-
 
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
@@ -171,7 +176,6 @@ STORAGES = {
     },
 }
 
-
 # Archivos subidos por los usuarios: plantillas diligenciadas, aval de horas,
 # certificado y evidencias. La carpeta `documentos/` existe en el repositorio,
 # pero su contenido no se versiona (ver .gitignore). En el servidor necesita
@@ -180,7 +184,6 @@ STORAGES = {
 MEDIA_URL = 'documentos/'
 
 MEDIA_ROOT = BASE_DIR / 'documentos'
-
 
 # Sesión
 # https://docs.djangoproject.com/en/6.1/topics/http/sessions/
@@ -193,14 +196,12 @@ SESSION_COOKIE_AGE = 10 * 60  # segundos
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = 'usuarios:login'
 
-
 # Correo institucional usado solo para enviar contraseñas temporales.
 # En desarrollo el backend de consola permite probar el flujo sin credenciales;
 # en producción SMTP debe configurarse mediante variables de entorno.
 DEFAULT_FROM_EMAIL = os.environ.get(
     'DEFAULT_FROM_EMAIL', 'SISTRA-UP <no-responder@unipamplona.edu.co>'
 )
-
 
 # Seguridad en producción
 # https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
@@ -211,7 +212,6 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
     # SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-
 
 # Django 6.1 configura el correo a través de MAILERS (no EMAIL_BACKEND/EMAIL_HOST).
 SMTP_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() == 'true'
