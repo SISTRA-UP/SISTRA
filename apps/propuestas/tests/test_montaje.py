@@ -610,6 +610,30 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, MSG_01_05)
 
+    def test_rechaza_html_o_scripts_en_campos_de_texto_y_acepta_texto_normal(self):
+        """R3: Un campo con <script> o HTML se rechaza con MSG_SIN_HTML; texto normal se guarda."""
+        from apps.propuestas.forms.montaje import MSG_SIN_HTML
+
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+
+        resp_xss = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta <script>alert(1)</script>',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_xss.status_code, 200)
+        self.assertContains(resp_xss, MSG_SIN_HTML)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+        resp_ok = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta limpia',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 1)
+
 
 # ---------------------------------------------------------------------------
 # Pruebas del servicio de plantilla Word

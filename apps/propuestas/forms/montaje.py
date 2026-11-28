@@ -2,6 +2,8 @@
 
 Solo el responsable de este requisito edita este archivo.
 """
+import re
+
 from django import forms
 from django.core.exceptions import ValidationError
 
@@ -18,6 +20,9 @@ MSG_01_05 = 'Completa este campo.'
 MSG_01_06 = 'La fecha de fin no puede ser anterior a la de inicio.'
 MSG_01_07 = 'No pudimos guardar tu propuesta. Inténtalo de nuevo.'
 MSG_01_08 = 'Ya tienes una propuesta activa. Solo puedes crear otra si la actual fue rechazada.'
+MSG_SIN_HTML = 'No uses HTML ni scripts en el texto.'
+
+_ETIQUETA_HTML = re.compile(r'<[^>]*>|[<>]')
 
 # ---------------------------------------------------------------------------
 # Campos y estados
@@ -147,6 +152,10 @@ class PropuestaMontajeForm(forms.ModelForm):
         fin = cleaned.get('fecha_fin')
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin', MSG_01_06)
+
+        for nombre, val in list(cleaned.items()):
+            if isinstance(val, str) and _ETIQUETA_HTML.search(val):
+                self.add_error(nombre, MSG_SIN_HTML)
 
         if self.accion == 'enviar':
             faltantes = []
