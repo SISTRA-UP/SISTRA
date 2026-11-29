@@ -329,6 +329,118 @@
                 </div>
             </div>
 
+            <!-- Sección 5: Cronograma de Actividades (R1) -->
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white fw-semibold d-flex justify-content-between align-items-center">
+                    <span>5. Cronograma de Actividades <span class="text-warning">*</span></span>
+                    {% if not bloqueado %}
+                        <button type="button" id="btn-agregar-actividad" class="btn btn-sm btn-light fw-semibold">
+                            + Agregar actividad
+                        </button>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {{ cronograma_formset.management_form }}
+                    {% if cronograma_formset.non_form_errors %}
+                        <div class="alert alert-danger py-2">
+                            {% for err in cronograma_formset.non_form_errors %}
+                                <div>{{ err }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0" id="tabla-cronograma">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 80px;">Orden <span class="text-danger">*</span></th>
+                                    <th>Actividad <span class="text-danger">*</span></th>
+                                    <th>Descripción</th>
+                                    <th style="width: 150px;">Inicio <span class="text-danger">*</span></th>
+                                    <th style="width: 150px;">Fin <span class="text-danger">*</span></th>
+                                    <th>Responsable</th>
+                                    {% if not bloqueado %}
+                                        <th style="width: 80px;"></th>
+                                    {% endif %}
+                                </tr>
+                            </thead>
+                            <tbody id="cronograma-tbody">
+                                {% for c_form in cronograma_formset %}
+                                    <tr class="cronograma-fila{% if c_form.DELETE.value %} d-none{% endif %}">
+                                        <td>
+                                            {{ c_form.id_actividad_cronograma }}
+                                            {{ c_form.orden }}
+                                            {% if c_form.orden.errors %}
+                                                <div class="text-danger small">{{ c_form.orden.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ c_form.nombre }}
+                                            {% if c_form.nombre.errors %}
+                                                <div class="text-danger small">{{ c_form.nombre.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ c_form.descripcion }}
+                                            {% if c_form.descripcion.errors %}
+                                                <div class="text-danger small">{{ c_form.descripcion.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ c_form.fecha_inicio }}
+                                            {% if c_form.fecha_inicio.errors %}
+                                                <div class="text-danger small">{{ c_form.fecha_inicio.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ c_form.fecha_fin }}
+                                            {% if c_form.fecha_fin.errors %}
+                                                <div class="text-danger small">{{ c_form.fecha_fin.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        <td>
+                                            {{ c_form.responsable }}
+                                            {% if c_form.responsable.errors %}
+                                                <div class="text-danger small">{{ c_form.responsable.errors.0 }}</div>
+                                            {% endif %}
+                                        </td>
+                                        {% if not bloqueado %}
+                                            <td class="text-end">
+                                                <span class="d-none">{{ c_form.DELETE }}</span>
+                                                <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-actividad">
+                                                    Quitar
+                                                </button>
+                                            </td>
+                                        {% endif %}
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    <small class="text-muted d-block mt-2">
+                        Debes registrar al menos una actividad para poder enviar la propuesta a revisión (puedes guardar el borrador sin actividades).
+                    </small>
+                </div>
+            </div>
+
+            {% if not bloqueado %}
+                <template id="cronograma-empty-form">
+                    <tr class="cronograma-fila">
+                        <td>{{ cronograma_formset.empty_form.id_actividad_cronograma }}{{ cronograma_formset.empty_form.orden }}</td>
+                        <td>{{ cronograma_formset.empty_form.nombre }}</td>
+                        <td>{{ cronograma_formset.empty_form.descripcion }}</td>
+                        <td>{{ cronograma_formset.empty_form.fecha_inicio }}</td>
+                        <td>{{ cronograma_formset.empty_form.fecha_fin }}</td>
+                        <td>{{ cronograma_formset.empty_form.responsable }}</td>
+                        <td class="text-end">
+                            <span class="d-none">{{ cronograma_formset.empty_form.DELETE }}</span>
+                            <button type="button" class="btn btn-sm btn-outline-danger btn-quitar-actividad">
+                                Quitar
+                            </button>
+                        </td>
+                    </tr>
+                </template>
+            {% endif %}
+
             <!-- Botones de Acción -->
             {% if not bloqueado %}
                 <div class="card shadow-sm mb-5 border-0 bg-light">
@@ -452,6 +564,43 @@
                     formModificado = false;
                 }
             }
+        });
+    }
+
+    // Cronograma de actividades: agregar y quitar filas dinámicamente
+    const tbodyCronograma = document.getElementById('cronograma-tbody');
+    const btnAgregarActividad = document.getElementById('btn-agregar-actividad');
+    const totalFormsInput = document.getElementById('id_cronograma-TOTAL_FORMS');
+    const emptyTemplate = document.getElementById('cronograma-empty-form');
+
+    if (tbodyCronograma && btnAgregarActividad && totalFormsInput && emptyTemplate) {
+        btnAgregarActividad.addEventListener('click', () => {
+            const idx = parseInt(totalFormsInput.value, 10);
+            const html = emptyTemplate.innerHTML.replace(/__prefix__/g, idx);
+            tbodyCronograma.insertAdjacentHTML('beforeend', html);
+            totalFormsInput.value = idx + 1;
+            const nuevaFila = tbodyCronograma.lastElementChild;
+            const ordenInput = nuevaFila && nuevaFila.querySelector('input[name$="-orden"]');
+            if (ordenInput && !ordenInput.value) {
+                const visibles = tbodyCronograma.querySelectorAll('tr.cronograma-fila:not(.d-none)').length;
+                ordenInput.value = visibles;
+            }
+            formModificado = true;
+        });
+
+        tbodyCronograma.addEventListener('click', (e) => {
+            const btn = e.target.closest('.btn-quitar-actividad');
+            if (!btn) return;
+            const fila = btn.closest('tr.cronograma-fila');
+            if (!fila) return;
+            const delChk = fila.querySelector('input[type="checkbox"][name$="-DELETE"]');
+            if (delChk) {
+                delChk.checked = true;
+                fila.classList.add('d-none');
+            } else {
+                fila.remove();
+            }
+            formModificado = true;
         });
     }
 

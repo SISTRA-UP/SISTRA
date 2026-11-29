@@ -18,7 +18,7 @@ from apps.personas.models import (
     EstudianteCarrera,
 )
 from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
-from apps.propuestas.models import EstadoTramite, Propuesta
+from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta
 from apps.propuestas.tests.test_montaje import DATOS_COMPLETOS_ENVIO
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.models import Estado, Rol
@@ -117,6 +117,13 @@ class ConcurrencySendTest(TransactionTestCase):
             impacto_social=DATOS_COMPLETOS_ENVIO['impacto_social'],
             fecha_inicio=hoy,
             fecha_fin=hoy + timedelta(days=90),
+        )
+        ActividadCronograma.objects.create(
+            propuesta=self.propuesta,
+            orden=1,
+            nombre='Actividad de prueba',
+            fecha_inicio=hoy,
+            fecha_fin=hoy + timedelta(days=15),
         )
 
     def test_concurrent_send(self):
