@@ -32,6 +32,7 @@ from apps.propuestas.forms.montaje import (
     MSG_01_03,
     MSG_01_04,
     MSG_01_05,
+    MSG_SIN_HTML,
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
@@ -609,6 +610,61 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         })
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, MSG_01_05)
+
+    def test_rechaza_html_o_scripts_en_campos_de_texto_y_acepta_texto_normal(self):
+        """R3: Un campo con <script> o HTML se rechaza con MSG_SIN_HTML; texto normal se guarda."""
+        from apps.propuestas.forms.montaje import MSG_SIN_HTML
+
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+
+        resp_xss = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta <script>alert(1)</script>',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_xss.status_code, 200)
+        self.assertContains(resp_xss, MSG_SIN_HTML)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+        resp_ok = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta limpia',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 1)
+
+    def test_enviar_con_html_en_campo_obligatorio_solo_muestra_msg_sin_html(self):
+        """R3: Al enviar con HTML en un campo obligatorio, solo aparece MSG_SIN_HTML
+        y el campo no se cuenta como faltante ni muestra MSG_01_05."""
+        self.client.force_login(self.user_estudiante)
+        hoy = timezone.localdate()
+        data = {
+            **DATOS_COMPLETOS_ENVIO,
+            'titulo': '<b>Título</b>',
+            'fecha_inicio': str(hoy),
+            'fecha_fin': str(hoy + timedelta(days=90)),
+        }
+        resp = self.client.post(reverse('propuestas:montaje'), data)
+        self.assertEqual(resp.status_code, 200)
+
+        form = resp.context['form']
+
+        # El campo 'titulo' solo debe tener MSG_SIN_HTML, no MSG_01_05
+        errores_titulo = form.errors.get('titulo', [])
+        self.assertIn(MSG_SIN_HTML, errores_titulo)
+        self.assertNotIn(MSG_01_05, errores_titulo)
+
+        # El campo no debe aparecer en la lista "Faltan: ..."
+        errores_no_field = form.non_field_errors()
+        for error in errores_no_field:
+            self.assertNotIn('Título de la propuesta', str(error))
+
+        # La propuesta no debe cambiar de estado a EN_REVISION
+        prop = Propuesta.objects.filter(proceso=self.proceso).first()
+        if prop:
+            self.assertNotEqual(prop.estado, EstadoTramite.EN_REVISION)
 
 
 # ---------------------------------------------------------------------------
