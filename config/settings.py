@@ -210,7 +210,9 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
-    # SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Traefik (Dokploy) recibe el HTTPS y reenvía la petición por HTTP;
+    # esta cabecera le indica a Django que la conexión original era segura.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Django 6.1 configura el correo a través de MAILERS (no EMAIL_BACKEND/EMAIL_HOST).
@@ -234,5 +236,18 @@ MAILERS = {
             else 'django.core.mail.backends.smtp.EmailBackend'
         ),
         **({'OPTIONS': SMTP_OPTIONS} if not DEBUG else {}),
+    },
+}
+
+
+# Registro en consola: Dokploy muestra la salida del contenedor en la pestaña Logs.
+# Sin esto, con DEBUG=False los errores 500 no aparecen en ningún lado.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
     },
 }
