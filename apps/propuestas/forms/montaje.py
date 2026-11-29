@@ -160,6 +160,8 @@ class PropuestaMontajeForm(forms.ModelForm):
         if self.accion == 'enviar':
             faltantes = []
             for campo in CAMPOS_OBLIGATORIOS_ENVIO:
+                if campo in self.errors:
+                    continue
                 val = cleaned.get(campo)
                 if val is None or (isinstance(val, str) and not val.strip()):
                     self.add_error(campo, MSG_01_05)
