@@ -663,6 +663,14 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertContains(resp, MSG_R1_SIN_ACTIVIDADES)
         self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
 
+        auditoria = Auditoria.objects.filter(
+            usuario=self.user_estudiante,
+            accion='Enviar propuesta',
+            resultado='Fallo',
+        ).latest('fecha_hora')
+        self.assertIsNotNone(auditoria)
+        self.assertIn('Sin actividades en el cronograma', auditoria.detalle)
+
     def test_cronograma_fecha_fin_anterior_a_inicio_muestra_msg_01_06(self):
         """R1: Una actividad con fecha_fin < fecha_inicio muestra MSG-01-06."""
         from apps.propuestas.forms.montaje import MSG_01_06

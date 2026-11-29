@@ -230,6 +230,13 @@ def inicio(request):
                 else:
                     actividades_validas = propuesta.cronograma.count() if propuesta else 0
                 if actividades_validas == 0:
+                    _registrar_auditoria(
+                        request.user,
+                        'Enviar propuesta',
+                        'Fallo',
+                        id_registro=propuesta.pk if propuesta else None,
+                        detalle='Sin actividades en el cronograma.',
+                    )
                     messages.error(request, MSG_R1_SIN_ACTIVIDADES)
                     return render(
                         request, 'propuestas/montaje/inicio.html',
