@@ -601,7 +601,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             {'accion': 'importar_word', 'archivo': archivo},
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_01_04)
+        self.assertContains(resp, MSG_01_04.rstrip('.'))
 
         auditoria = Auditoria.objects.filter(
             usuario=self.user_estudiante,
@@ -609,7 +609,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             resultado='Fallo',
         ).latest('fecha_hora')
         self.assertIsNotNone(auditoria)
-        self.assertIn(MSG_01_04, auditoria.detalle)
+        self.assertIn(MSG_01_04.rstrip('.'), auditoria.detalle)
 
     def test_enviar_incompleto_muestra_msg_05_en_campos_obligatorios(self):
         """Al intentar enviar con campos obligatorios vacíos se muestra MSG-01-05 en cada campo."""
@@ -823,6 +823,48 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
                 self.assertIn(MSG_SIN_HTML, formset.forms[0].errors.get(campo, []))
                 self.assertFalse(ActividadCronograma.objects.exists())
 
+    def test_limite_tamano_docx_parametrizado_en_2_mb(self):
+        """E10: Con propuesta.max_mb_docx=2, un .docx de 3 MB se rechaza y el mensaje indica 2 MB."""
+        from apps.parametrizacion.models import Parametro
+
+        Parametro.objects.update_or_create(
+            clave='propuesta.max_mb_docx',
+            defaults={'valor': '2', 'usuario_actualizacion': self.user_director},
+        )
+        archivo_3mb = SimpleUploadedFile('grande.docx', b'x' * (3 * 1024 * 1024))
+        form = CargaPlantillaWordForm(data={}, files={'archivo': archivo_3mb})
+        self.assertFalse(form.is_valid())
+        error_msg = form.errors['archivo'][0]
+        self.assertEqual(error_msg, 'El archivo debe ser .docx y no superar el tamaño permitido (2 MB).')
+
+    def test_limite_tamano_docx_acepta_exactamente_limite(self):
+        """E10 (valor límite): Con propuesta.max_mb_docx=2, un .docx de exactamente 2 MB es aceptado."""
+        from apps.parametrizacion.models import Parametro
+
+        Parametro.objects.update_or_create(
+            clave='propuesta.max_mb_docx',
+            defaults={'valor': '2', 'usuario_actualizacion': self.user_director},
+        )
+        archivo_exacto = SimpleUploadedFile('exacto.docx', b'x' * (2 * 1024 * 1024))
+        form = CargaPlantillaWordForm(data={}, files={'archivo': archivo_exacto})
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_limite_tamano_docx_rechaza_limite_mas_un_byte(self):
+        """E10 (valor límite): Con propuesta.max_mb_docx=2, un .docx de 2 MB + 1 byte se rechaza con MSG-01-04."""
+        from apps.parametrizacion.models import Parametro
+
+        Parametro.objects.update_or_create(
+            clave='propuesta.max_mb_docx',
+            defaults={'valor': '2', 'usuario_actualizacion': self.user_director},
+        )
+        archivo_excedido = SimpleUploadedFile('excedido.docx', b'x' * (2 * 1024 * 1024 + 1))
+        form = CargaPlantillaWordForm(data={}, files={'archivo': archivo_excedido})
+        self.assertFalse(form.is_valid())
+        self.assertEqual(
+            form.errors['archivo'][0],
+            'El archivo debe ser .docx y no superar el tamaño permitido (2 MB).',
+        )
+
     def test_rechaza_html_o_scripts_en_campos_de_texto_y_acepta_texto_normal(self):
         """R3: Un campo con <script> o HTML se rechaza con MSG_SIN_HTML; texto normal se guarda."""
         self.client.force_login(self.user_estudiante)
@@ -890,7 +932,7 @@ class TestServicioPlantillaWord(TestCase):
         form = CargaPlantillaWordForm(data={}, files={'archivo': archivo})
         self.assertFalse(form.is_valid())
         from apps.propuestas.forms.montaje import MSG_01_04
-        self.assertIn(MSG_01_04, form.errors['archivo'])
+        self.assertIn(MSG_01_04.rstrip('.'), form.errors['archivo'][0])
 
     def test_word_sin_plantilla_sistra_se_rechaza_con_msg_03(self):
         """Un Word que no es la plantilla de SISTRA se rechaza con MSG-01-03."""

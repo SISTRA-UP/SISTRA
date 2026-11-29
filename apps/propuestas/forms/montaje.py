@@ -8,6 +8,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import BaseInlineFormSet, inlineformset_factory
 
+from apps.parametrizacion.servicios import obtener_entero
 from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta, SectorEntidad
 
 # ---------------------------------------------------------------------------
@@ -204,8 +205,9 @@ class CargaPlantillaWordForm(forms.Form):
 
     def clean_archivo(self):
         archivo = self.cleaned_data['archivo']
-        if not archivo.name.lower().endswith('.docx') or archivo.size > MAX_UPLOAD_MB * 1024 * 1024:
-            raise ValidationError(MSG_01_04)
+        max_mb = obtener_entero('propuesta.max_mb_docx', MAX_UPLOAD_MB)
+        if not archivo.name.lower().endswith('.docx') or archivo.size > max_mb * 1024 * 1024:
+            raise ValidationError(f"{MSG_01_04.rstrip('.')} ({max_mb} MB).")
         return archivo
 
 
