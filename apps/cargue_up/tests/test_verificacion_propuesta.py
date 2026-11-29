@@ -405,6 +405,12 @@ class RechazarTests(BaseVerificacionTests):
         self.assertEqual(historial.estado_nuevo, EstadoTramite.APROBADO)
         self.assertEqual(historial.observacion, 'El archivo no es el aprobado')
 
+        # Regla 12.3: la verificación también queda en historial_cargue_up.
+        fila = HistorialCargueUp.objects.get(cargue_up=cargue)
+        self.assertEqual(fila.estado_anterior, EstadoVerificacion.PENDIENTE)
+        self.assertEqual(fila.estado_nuevo, RECHAZADO_UP)
+        self.assertEqual(fila.observacion, 'El archivo no es el aprobado')
+
     def test_tras_rechazar_el_estudiante_puede_cargar_de_nuevo(self):
         propuesta = self.crear_propuesta('recarga', nombre='Recarga Estudiante')
         self.entrar_como_director()

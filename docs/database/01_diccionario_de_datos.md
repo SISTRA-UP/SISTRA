@@ -487,7 +487,7 @@ verificar.
   `motivo_correccion`     TEXT              NULL
   `fecha_hora`            TIMESTAMP         NOT NULL
 
-Conserva correcciones de decisiones de UP. Se exige motivo; cuando el
+Conserva las verificaciones y las correcciones de decisiones de UP. Se exige motivo; cuando el
 resultado corregido sea Rechazado en UP, también observación para el
 estudiante. La corrección no crea un nuevo intento si el estudiante no
 volvió a cargar el documento.
