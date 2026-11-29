@@ -189,7 +189,6 @@ MEDIA_ROOT = BASE_DIR / 'documentos'
 # Cada petición del usuario vuelve a contar los 10 minutos desde cero.
 
 SESSION_COOKIE_AGE = 10 * 60  # segundos
-SESSION_ACTIVITY_COOKIE_AGE = 30 * 24 * 60 * 60  # conservar aviso de sesión durante cierres prolongados
 
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = 'usuarios:login'

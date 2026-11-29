@@ -31,6 +31,9 @@
           {% if tipo_panel == 'estudiante' and proceso %}
             <span class="sistra14-pastilla" data-estado="{{ proceso.estado }}">Proceso: {{ proceso.estado }}</span>
           {% endif %}
+          {% if tipo_panel == 'estudiante' and request.session.sistra_tiene_varias_carreras %}
+            <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra14-enlace">Cambiar de carrera</a>
+          {% endif %}
           <button type="button" class="sistra14-button-secondary" data-bs-toggle="modal" data-bs-target="#sistra14-notificaciones">
             Notificaciones
             {% if total_notificaciones > 0 %}
