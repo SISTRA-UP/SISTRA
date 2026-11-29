@@ -31,6 +31,9 @@
           {% if tipo_panel == 'estudiante' and proceso %}
             <span class="sistra14-pastilla" data-estado="{{ proceso.estado }}">Proceso: {{ proceso.estado }}</span>
           {% endif %}
+          {% if tipo_panel == 'estudiante' and request.session.sistra_tiene_varias_carreras %}
+            <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra14-enlace">Cambiar de carrera</a>
+          {% endif %}
           <button type="button" class="sistra14-button-secondary" data-bs-toggle="modal" data-bs-target="#sistra14-notificaciones">
             Notificaciones
             {% if total_notificaciones > 0 %}
@@ -70,21 +73,6 @@
       {% endif %}
 
       {% if tipo_panel == 'estudiante' %}
-        {% if inscripciones|length > 1 %}
-          <div class="sistra14-card sistra14-career-selector">
-            <form method="get" class="sistra14-career-selector-content">
-              <label for="carrera">Carrera</label>
-              <select name="carrera" id="carrera" class="form-select" onchange="this.form.submit()">
-                {% for ins in inscripciones %}
-                  <option value="{{ ins.carrera_id }}" {% if inscripcion_actual and ins.carrera_id == inscripcion_actual.carrera_id %}selected{% endif %}>
-                    {{ ins.carrera.nombre }} ({{ ins.estado }})
-                  </option>
-                {% endfor %}
-              </select>
-            </form>
-          </div>
-        {% endif %}
-
         {% if not inscripcion_actual %}
           <div class="sistra14-message sistra14-message-warning">
             Aún no tienes una inscripción activa en una carrera registrada en el sistema. Consulta con el Director de tu programa.

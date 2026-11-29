@@ -30,6 +30,7 @@ urlpatterns = [
 
     # SISTRA-13 · Logueo
     path('login/', logueo.login, name='login'),
+    path('seleccionar-carrera/', logueo.seleccionar_carrera, name='seleccionar_carrera'),
     path('inicio/', logueo.inicio_estudiante, name='inicio_estudiante'),
     path('inicio/director/', logueo.inicio_director, name='inicio_director'),
     path('inicio/administrador/', logueo.inicio_administrador, name='inicio_administrador'),

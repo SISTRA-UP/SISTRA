@@ -561,6 +561,15 @@ width: 100%;
 }
 }
 /* La pastilla no se estira dentro de una tarjeta (la .card de Bootstrap es flex en columna). */
-.sistra14-page .sistra14-card > .sistra14-pastilla {
+.sistra14-page > .sistra14-card > .sistra14-pastilla {
 align-self: flex-start;
+}
+/* B7 · Enlace «Cambiar de carrera» junto a la pastilla del proceso. */
+.sistra14-page .sistra14-enlace {
+color: var(--sistra-azul, #003366);
+font-weight: 600;
+text-decoration: underline;
+}
+.sistra14-page .sistra14-enlace:hover {
+color: var(--sistra-rojo-hover, #8F2828);
 }

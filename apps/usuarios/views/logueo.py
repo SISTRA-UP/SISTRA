@@ -25,6 +25,14 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.personas.models import Director, Estudiante
+from apps.personas.services import (
+    CLAVE_ELECCION_FORZADA,
+    CLAVE_INSCRIPCION_SESION,
+    CLAVE_VARIAS_CARRERAS_SESION,
+    guardar_inscripcion,
+    inscripcion_activa,
+    inscripciones_activas,
+)
 from apps.seguimiento.models import Auditoria
 from apps.usuarios.forms.logueo import (
     CambiarContrasenaForm,
@@ -116,6 +124,12 @@ def _clave_cache_recuperacion(correo):
 
 def _redirigir_al_inicio(request, usuario, destino=None):
     destino = _next_seguro(request, destino)
+    if usuario.rol.nombre == ROL_ESTUDIANTE:
+        if destino:
+            request.session[CLAVE_NEXT_SESION] = destino
+        seleccion = inscripcion_activa(request)
+        if hasattr(seleccion, 'url'):
+            return seleccion
     if destino:
         return redirect(destino)
     nombre_ruta = ROLES_INICIO.get(usuario.rol.nombre)
@@ -132,6 +146,55 @@ def _destino_despues_de_login(request, usuario, destino):
             request.session[CLAVE_NEXT_SESION] = destino_seguro
         return redirect('usuarios:cambiar_contrasena')
     return _redirigir_al_inicio(request, usuario, destino)
+
+
+@never_cache
+@login_required
+@require_http_methods(['GET', 'POST'])
+def seleccionar_carrera(request):
+    """Presenta y registra la carrera activa que usará el estudiante."""
+    usuario = request.user
+    if usuario.rol.nombre != ROL_ESTUDIANTE or not _tiene_perfil(usuario, ROL_ESTUDIANTE):
+        return _redirigir_al_inicio(request, usuario)
+
+    activas = list(inscripciones_activas(usuario))
+    request.session[CLAVE_VARIAS_CARRERAS_SESION] = len(activas) > 1
+    if len(activas) == 1 and not request.session.get(CLAVE_ELECCION_FORZADA):
+        guardar_inscripcion(request, activas[0])
+        destino = request.session.pop(CLAVE_NEXT_SESION, None)
+        return redirect(destino or 'dashboard:inicio')
+    if not activas:
+        request.session.pop(CLAVE_INSCRIPCION_SESION, None)
+        request.session.pop(CLAVE_ELECCION_FORZADA, None)
+        messages.error(request, 'No tienes carreras activas disponibles.')
+        return redirect('dashboard:inicio')
+
+    if request.method == 'POST':
+        try:
+            id_inscripcion = int(request.POST.get('inscripcion', ''))
+        except (TypeError, ValueError):
+            id_inscripcion = None
+        elegida = next((item for item in activas if item.pk == id_inscripcion), None)
+        if elegida is None:
+            _auditar(usuario, 'Seleccionar carrera', 'Fallo', 'Inscripción inválida o inactiva.')
+            messages.error(request, 'Selecciona una carrera activa válida.')
+        else:
+            guardar_inscripcion(request, elegida)
+            request.session.pop(CLAVE_ELECCION_FORZADA, None)
+            _auditar(
+                usuario,
+                'Seleccionar carrera',
+                'Éxito',
+                f'Carrera seleccionada: {elegida.carrera.nombre}.',
+            )
+            destino = request.session.pop(CLAVE_NEXT_SESION, None)
+            return redirect(destino or 'dashboard:inicio')
+
+    return render(
+        request,
+        'usuarios/logueo/seleccionar_carrera.html',
+        {'inscripciones': activas},
+    )
 
 
 @never_cache

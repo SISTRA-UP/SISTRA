@@ -27,6 +27,7 @@ from apps.informes.models import Informe
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.permisos import requiere_permiso
+from apps.personas.services import inscripcion_activa
 # Importar las constantes desde el módulo de aprobacion (SISTRA-02)
 from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, RESULTADO_BLOQUEADO
 
@@ -148,10 +149,13 @@ def inicio(request):
         raise PermissionDenied(
             'Solo los estudiantes pueden montar informes.'
         )
+    seleccion = inscripcion_activa(request)
+    if hasattr(seleccion, 'url'):
+        return seleccion
 
     # --- Validación: debe tener propuesta APROBADO EN UP ---
     propuesta = Propuesta.objects.filter(
-        proceso__estudiante_carrera__estudiante=estudiante,
+        proceso__estudiante_carrera=seleccion,
         estado=EstadoTramite.APROBADO_EN_UP,
         archivada=False,
     ).first()

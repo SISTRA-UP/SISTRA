@@ -422,21 +422,117 @@ class DashboardIntegracionTests(TestCase):
             nombre='Bacteriología',
             codigo='BAC-TEST',
         )
-        EstudianteCarrera.objects.create(
+        segunda = EstudianteCarrera.objects.create(
             estudiante=self.estudiante,
             carrera=segunda_carrera,
             estado=EstadoInscripcion.ACTIVO,
         )
 
         self.client.force_login(self.estudiante_user)
-        respuesta = self.client.get(
-            reverse('dashboard:estudiante'),
-            {'carrera': segunda_carrera.pk},
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertRedirects(
+            respuesta,
+            reverse('usuarios:seleccionar_carrera'),
+            fetch_redirect_response=False,
         )
+        respuesta = self.client.post(
+            reverse('usuarios:seleccionar_carrera'),
+            {'inscripcion': segunda.pk},
+        )
+        self.assertRedirects(respuesta, reverse('dashboard:inicio'), fetch_redirect_response=False)
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(
             respuesta.context['inscripcion_actual'].carrera,
             segunda_carrera,
+        )
+        self.assertContains(respuesta, 'Cambiar de carrera')
+
+    def test_estudiante_con_una_carrera_entra_directo_y_no_ve_cambio(self):
+        self.client.force_login(self.estudiante_user)
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.context['inscripcion_actual'].pk, self.inscripcion.pk)
+        self.assertNotContains(respuesta, 'Cambiar de carrera')
+
+    def test_carrera_elegida_inactivada_obliga_a_elegir_de_nuevo(self):
+        segunda_carrera = Carrera.objects.create(
+            facultad=self.facultad,
+            nombre='Bacteriología',
+            codigo='BAC-INACTIVA',
+        )
+        segunda = EstudianteCarrera.objects.create(
+            estudiante=self.estudiante,
+            carrera=segunda_carrera,
+            estado=EstadoInscripcion.ACTIVO,
+        )
+        self.client.force_login(self.estudiante_user)
+        self.client.post(
+            reverse('usuarios:seleccionar_carrera'),
+            {'inscripcion': segunda.pk},
+        )
+        segunda.estado = EstadoInscripcion.INACTIVO
+        segunda.save(update_fields=['estado'])
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertRedirects(
+            respuesta,
+            reverse('usuarios:seleccionar_carrera'),
+            fetch_redirect_response=False,
+        )
+
+    def test_las_pantallas_del_estudiante_usan_la_carrera_elegida(self):
+        """La selección de sesión aísla propuesta, Cargue UP y notificaciones."""
+        segunda_carrera = Carrera.objects.create(
+            facultad=self.facultad,
+            nombre='Bacteriología',
+            codigo='BAC-B7',
+        )
+        segunda = EstudianteCarrera.objects.create(
+            estudiante=self.estudiante,
+            carrera=segunda_carrera,
+            estado=EstadoInscripcion.ACTIVO,
+        )
+        proceso_segunda = ProcesoTrabajoSocial.objects.create(
+            estudiante_carrera=segunda,
+            fecha_inicio=timezone.now(),
+            estado=ProcesoTrabajoSocial._meta.get_field('estado').choices[0][0],
+        )
+        Propuesta.objects.create(
+            proceso=proceso_segunda,
+            periodo_academico=self.periodo,
+            codigo='PROP-SEGUNDA',
+            titulo='Propuesta de la segunda carrera',
+            estado=EstadoTramite.APROBADO,
+        )
+        primera = self._crear_propuesta_en_revision(2, codigo='PROP-PRIMERA')
+
+        self.client.force_login(self.estudiante_user)
+        self.client.post(
+            reverse('usuarios:seleccionar_carrera'),
+            {'inscripcion': segunda.pk},
+        )
+
+        for ruta in ('propuestas:montaje', 'cargue_up:cargue_propuesta'):
+            with self.subTest(pantalla=ruta):
+                respuesta = self.client.get(reverse(ruta))
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(
+                    respuesta.context['propuesta'].codigo,
+                    'PROP-SEGUNDA',
+                )
+
+        notificacion = Notificacion.objects.create(
+            usuario=self.estudiante_user,
+            propuesta=primera,
+            mensaje='Tu propuesta tiene observaciones.',
+        )
+        self.client.post(
+            reverse('dashboard:abrir_notificacion', args=[notificacion.pk])
+        )
+        respuesta = self.client.get(reverse('dashboard:estudiante'))
+        self.assertEqual(
+            respuesta.context['inscripcion_actual'].pk,
+            self.inscripcion.pk,
         )
 
     def test_tabla_director_muestra_la_etapa_actual_del_proceso(self):
