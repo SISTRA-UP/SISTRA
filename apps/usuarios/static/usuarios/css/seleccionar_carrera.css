@@ -1,0 +1,51 @@
+.sistra-b7-page {
+  max-width: 640px;
+  font-family: var(--sistra-letra, 'IBM Plex Sans', system-ui, sans-serif);
+  color: var(--sistra-texto, #1F2430);
+}
+.sistra-b7-page .sistra-b7-contexto {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--sistra-texto-suave, #4B5263);
+}
+.sistra-b7-page h1 {
+  margin: 0 0 20px;
+  font-size: 28px;
+  font-weight: 700;
+}
+.sistra-b7-page .sistra-b7-tarjeta {
+  background: var(--sistra-superficie, #FFFFFF);
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: 12px;
+  padding: 24px;
+}
+.sistra-b7-page .sistra-b7-tarjeta > p {
+  margin: 0 0 16px;
+  color: var(--sistra-texto-suave, #4B5263);
+}
+.sistra-b7-page .sistra-b7-opciones {
+  display: grid;
+  gap: 12px;
+}
+.sistra-b7-page .sistra-b7-opcion {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+  text-align: left;
+  cursor: pointer;
+}
+.sistra-b7-page .sistra-b7-opcion span {
+  font-size: 13px;
+}
+.sistra-b7-page .sistra-b7-opcion:hover,
+.sistra-b7-page .sistra-b7-opcion:focus-visible {
+  outline: 2px solid var(--sistra-rojo, #AD3333);
+  outline-offset: 2px;
+}
