@@ -29,6 +29,7 @@ from apps.cargue_up.forms.cargue_propuesta import (
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.parametrizacion.models import Parametro
 from apps.personas.models import DirectorCarrera
+from apps.personas.services import inscripcion_activa
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.propuestas.services.documento_pdf import generar_pdf_propuesta
 from apps.seguimiento.models import HistorialEstado
@@ -52,9 +53,12 @@ def _obtener_propuesta_estudiante(request: HttpRequest) -> Propuesta | None:
     if not hasattr(request.user, "estudiante") or not request.user.estudiante:
         return None
 
+    seleccion = inscripcion_activa(request)
+    if hasattr(seleccion, "url"):
+        return seleccion
     return (
         Propuesta.objects.filter(
-            proceso__estudiante_carrera__estudiante=request.user.estudiante,
+            proceso__estudiante_carrera=seleccion,
             archivada=False,
         )
         .select_related("proceso__estudiante_carrera__carrera", "version_plantilla")
@@ -78,6 +82,8 @@ def inicio(request: HttpRequest) -> HttpResponse:
         raise PermissionDenied
 
     propuesta = _obtener_propuesta_estudiante(request)
+    if hasattr(propuesta, "url"):
+        return propuesta
     url_up, url_up_configurada = _obtener_url_up()
 
     docente_nombre = "Docente asignado"
@@ -304,4 +310,3 @@ def ir_a_up(request: HttpRequest, id_propuesta: int) -> HttpResponse:
         resultado="Éxito",
     )
     return redirect(url_up)
-

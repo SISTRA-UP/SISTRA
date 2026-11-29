@@ -32,10 +32,11 @@ from apps.propuestas.forms.montaje import (
     MSG_01_03,
     MSG_01_04,
     MSG_01_05,
+    MSG_SIN_HTML,
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
-from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
+from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta, SectorEntidad
 from apps.propuestas.services.montaje import (
     CAMPOS_PLANTILLA_REQUERIDOS,
     PlantillaInvalidaError,
@@ -693,6 +694,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
 
     def test_cronograma_agregar_y_quitar_actividades_y_orden_unico(self):
         """R1: Se pueden agregar múltiples actividades, quitar una y validar orden único."""
+        from apps.propuestas.forms.montaje import MSG_01_06
         from apps.propuestas.models import ActividadCronograma
         self.client.force_login(self.user_estudiante)
         hoy = timezone.localdate()
@@ -714,7 +716,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
         })
         self.assertEqual(resp_dup.status_code, 200)
-        self.assertContains(resp_dup, 'El orden debe ser único')
+        self.assertContains(resp_dup, MSG_01_06)
 
         # Agregar 2 actividades válidas
         resp_ok = self.client.post(reverse('propuestas:montaje'), {
@@ -794,6 +796,86 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(len(payload['cronograma']), 1)
         self.assertEqual(payload['cronograma'][0]['nombre'], 'Taller comunitario')
         self.assertEqual(payload['cronograma'][0]['responsable'], 'Estudiante Deyson')
+
+    def test_cronograma_rechaza_html_en_sus_campos_de_texto(self):
+        """R1 + R3: nombre, descripción y responsable del cronograma no aceptan HTML."""
+        self.client.force_login(self.user_estudiante)
+        hoy = timezone.localdate()
+        for campo in ('nombre', 'descripcion', 'responsable'):
+            with self.subTest(campo=campo):
+                datos = {
+                    'accion': 'guardar',
+                    'titulo': 'Borrador con cronograma',
+                    'cronograma-TOTAL_FORMS': '1',
+                    'cronograma-INITIAL_FORMS': '0',
+                    'cronograma-MIN_NUM_FORMS': '0',
+                    'cronograma-MAX_NUM_FORMS': '1000',
+                    'cronograma-0-orden': '1',
+                    'cronograma-0-nombre': 'Diagnóstico',
+                    'cronograma-0-descripcion': 'Visitas a la comunidad',
+                    'cronograma-0-responsable': 'Estudiante',
+                    'cronograma-0-fecha_inicio': str(hoy),
+                    'cronograma-0-fecha_fin': str(hoy + timedelta(days=15)),
+                }
+                datos[f'cronograma-0-{campo}'] = '<script>alert(1)</script>'
+                resp = self.client.post(reverse('propuestas:montaje'), datos)
+                self.assertEqual(resp.status_code, 200)
+                formset = resp.context['cronograma_formset']
+                self.assertIn(MSG_SIN_HTML, formset.forms[0].errors.get(campo, []))
+                self.assertFalse(ActividadCronograma.objects.exists())
+
+    def test_rechaza_html_o_scripts_en_campos_de_texto_y_acepta_texto_normal(self):
+        """R3: Un campo con <script> o HTML se rechaza con MSG_SIN_HTML; texto normal se guarda."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+
+        resp_xss = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta <script>alert(1)</script>',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_xss.status_code, 200)
+        self.assertContains(resp_xss, MSG_SIN_HTML)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+        resp_ok = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta limpia',
+            'justificacion': 'Texto normal sin etiquetas',
+        })
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 1)
+
+    def test_enviar_con_html_en_campo_obligatorio_solo_muestra_msg_sin_html(self):
+        """R3: Al enviar con HTML en un campo obligatorio, solo aparece MSG_SIN_HTML
+        y el campo no se cuenta como faltante ni muestra MSG_01_05."""
+        self.client.force_login(self.user_estudiante)
+        hoy = timezone.localdate()
+        data = {
+            **DATOS_COMPLETOS_ENVIO,
+            'titulo': '<b>Título</b>',
+            'fecha_inicio': str(hoy),
+            'fecha_fin': str(hoy + timedelta(days=90)),
+        }
+        resp = self.client.post(reverse('propuestas:montaje'), data)
+        self.assertEqual(resp.status_code, 200)
+
+        form = resp.context['form']
+
+        # El campo 'titulo' solo debe tener MSG_SIN_HTML, no MSG_01_05
+        errores_titulo = form.errors.get('titulo', [])
+        self.assertIn(MSG_SIN_HTML, errores_titulo)
+        self.assertNotIn(MSG_01_05, errores_titulo)
+
+        # El campo no debe aparecer en la lista "Faltan: ..."
+        errores_no_field = form.non_field_errors()
+        for error in errores_no_field:
+            self.assertNotIn('Título de la propuesta', str(error))
+
+        # La propuesta no debe cambiar de estado a EN_REVISION
+        prop = Propuesta.objects.filter(proceso=self.proceso).first()
+        if prop:
+            self.assertNotEqual(prop.estado, EstadoTramite.EN_REVISION)
 
 
 # ---------------------------------------------------------------------------

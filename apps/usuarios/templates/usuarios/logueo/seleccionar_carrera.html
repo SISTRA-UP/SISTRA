@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulo %}Selecciona tu carrera{% endblock %}
+{% block css %}
+<link rel="stylesheet" href="{% static 'usuarios/css/seleccionar_carrera.css' %}">
+{% endblock %}
+{% block contenido %}
+<div class="sistra-b7-page">
+  <p class="sistra-b7-contexto">Mi carrera</p>
+  <h1>Selecciona tu carrera</h1>
+  <section class="sistra-b7-tarjeta">
+    <p>Elige la carrera cuyos procesos deseas consultar o gestionar.</p>
+    <form method="post" class="sistra-b7-opciones">
+      {% csrf_token %}
+      {% for inscripcion in inscripciones %}
+        <button type="submit" name="inscripcion" value="{{ inscripcion.pk }}" class="sistra-b7-opcion">
+          <strong>{{ inscripcion.carrera.nombre }}</strong>
+          <span>{{ inscripcion.carrera.facultad.nombre }}</span>
+        </button>
+      {% endfor %}
+    </form>
+  </section>
+</div>
+{% endblock %}
