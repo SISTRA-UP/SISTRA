@@ -288,7 +288,7 @@ class BaseCronogramaFormSet(BaseInlineFormSet):
             orden = form.cleaned_data.get('orden')
             if orden is not None:
                 if orden in ordenes:
-                    form.add_error('orden', MSG_01_06)
+                    form.add_error('orden', 'El orden debe ser único para cada actividad.')
                 ordenes.add(orden)
         super().clean()
 

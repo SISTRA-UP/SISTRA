@@ -694,7 +694,6 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
 
     def test_cronograma_agregar_y_quitar_actividades_y_orden_unico(self):
         """R1: Se pueden agregar múltiples actividades, quitar una y validar orden único."""
-        from apps.propuestas.forms.montaje import MSG_01_06
         from apps.propuestas.models import ActividadCronograma
         self.client.force_login(self.user_estudiante)
         hoy = timezone.localdate()
@@ -716,7 +715,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
         })
         self.assertEqual(resp_dup.status_code, 200)
-        self.assertContains(resp_dup, MSG_01_06)
+        self.assertContains(resp_dup, 'El orden debe ser único')
 
         # Agregar 2 actividades válidas
         resp_ok = self.client.post(reverse('propuestas:montaje'), {
