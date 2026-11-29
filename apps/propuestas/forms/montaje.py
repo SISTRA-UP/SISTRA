@@ -195,5 +195,5 @@ class CargaPlantillaWordForm(forms.Form):
         archivo = self.cleaned_data['archivo']
         max_mb = obtener_entero('propuesta.max_mb_docx', MAX_UPLOAD_MB)
         if not archivo.name.lower().endswith('.docx') or archivo.size > max_mb * 1024 * 1024:
-            raise ValidationError(f'{MSG_01_04} (máximo {max_mb} MB).')
+            raise ValidationError(f"{MSG_01_04.rstrip('.')} ({max_mb} MB).")
         return archivo
