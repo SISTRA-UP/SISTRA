@@ -238,3 +238,16 @@ MAILERS = {
         **({'OPTIONS': SMTP_OPTIONS} if not DEBUG else {}),
     },
 }
+
+
+# Registro en consola: Dokploy muestra la salida del contenedor en la pestaña Logs.
+# Sin esto, con DEBUG=False los errores 500 no aparecen en ningún lado.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    },
+}
