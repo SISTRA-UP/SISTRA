@@ -1,13 +1,12 @@
 from django.urls import path
-from django.views.generic.base import RedirectView
 
-from .views import alertas, documentos, estados, facultades_carreras, periodos
+from .views import alertas, documentos, estados, facultades_carreras, parametrizacion, periodos
 
 app_name = 'parametrizacion'
 
 urlpatterns = [
-    # El acceso principal a Parametrización abre el periodo académico.
-    path('', RedirectView.as_view(pattern_name='parametrizacion:periodos', permanent=False), name='parametrizacion'),
+    # Inicio validado por permiso; desde allí se abre el periodo académico.
+    path('', parametrizacion.InicioView.as_view(), name='parametrizacion'),
     # Periodos
     path('periodos/', periodos.PeriodosView.as_view(), name='periodos'),
     path('periodos/nuevo/', periodos.PeriodoFormView.as_view(), name='periodo_nuevo'),
