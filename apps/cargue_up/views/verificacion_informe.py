@@ -255,6 +255,15 @@ def decidir(request: HttpRequest, id_informe: int) -> HttpResponse:
             cargue.save(
                 update_fields=['director', 'estado_verificacion', 'fecha_verificacion', 'observacion']
             )
+            # Regla 12.3: la verificación también queda en historial_cargue_up.
+            HistorialCargueUp.objects.create(
+                cargue_up=cargue,
+                director=perfil,
+                estado_anterior=EstadoVerificacion.PENDIENTE,
+                estado_nuevo=resultado,
+                observacion=observacion,
+                fecha_hora=ahora,
+            )
 
             informe.estado = estado_nuevo
             informe.save(update_fields=['estado', 'fecha_actualizacion'])
