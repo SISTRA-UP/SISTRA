@@ -2,9 +2,8 @@
 
 Genera el archivo .docx con la estructura OpenXML oficial conteniendo:
 - Encabezado institucional de la Universidad de Pamplona y Trabajo Social.
-- Tabla estructurada con las 16 etiquetas exactas de ETIQUETAS_CAMPOS.
-- Etiquetas de fechas establecidas en la revisión R2 (Fecha estimada de inicio y finalización).
-- Celdas para diligenciamiento por parte del estudiante.
+- Una fila por campo activo de Parametrización › Formularios › Propuesta (D5),
+  con la etiqueta exacta y una guía «[…]» que cuenta como vacía al leerla.
 """
 
 from __future__ import annotations
@@ -13,7 +12,6 @@ import io
 import zipfile
 from typing import Any
 
-from apps.propuestas.services.montaje import ETIQUETAS_CAMPOS
 
 
 def _escapar_xml(texto: Any) -> str:
@@ -30,41 +28,53 @@ def _escapar_xml(texto: Any) -> str:
     )
 
 
-def generar_docx_plantilla_oficial(valores: dict[str, str] | None = None) -> bytes:
-    """Genera en memoria los bytes del documento .docx oficial de la propuesta.
+# Guía de hoy para los campos de texto del BRD; los nuevos llevan «[Escribe aquí]».
+GUIAS_TEXTO_BRD = {
+    "titulo": "[Título claro y descriptivo del proyecto de Trabajo Social]",
+    "entidad": "[Nombre de la entidad, institución u organización comunitaria]",
+    "poblacion_beneficiada": "[Cantidad aproximada y características generales de los beneficiarios]",
+    "identificacion_poblacion": "[Perfil sociodemográfico, vulnerabilidades y condiciones de la población]",
+    "resena_historica": "[Antecedentes, origen y trayectoria institucional de la entidad]",
+    "identificacion_necesidad": "[Planteamiento del problema central o necesidad comunitaria identificada]",
+    "justificacion": "[Razones sociales, académicas e institucionales para intervenir]",
+    "objetivos": "[Objetivo general y objetivos específicos del Trabajo Social]",
+    "referente_teorico": "[Fundamentos conceptuales, legales y metodológicos]",
+    "propuesta_social": "[Metodología, fases, actividades y estrategias planificadas]",
+    "impacto_social": "[Transformaciones, beneficios o cambios esperados en la comunidad]",
+}
 
-    Args:
-        valores: Diccionario opcional {campo: valor} para pre-llenar las celdas
-                 de diligenciamiento (por defecto contiene texto guía).
 
-    Returns:
-        bytes: Archivo .docx compatible con Microsoft Word y el lector XML de SISTRA.
+def guias_de_la_plantilla() -> list[tuple[str, str]]:
+    """[(etiqueta, guía)] de cada campo activo de la propuesta, por sección y orden (D5)."""
+    from apps.parametrizacion.formularios import campos_activos, opciones_de_lista
+    from apps.parametrizacion.models import FormularioAdministrable, TipoCampo
+
+    campos = campos_activos(FormularioAdministrable.PROPUESTA)
+    por_lista = {c.lista_id: c for c in campos if c.tipo == TipoCampo.LISTA}
+    filas = []
+    for c in campos:
+        if c.ayuda:
+            guia = f"[{c.ayuda}]"
+        elif c.tipo == TipoCampo.LISTA:
+            opciones = " / ".join(v for v, _ in opciones_de_lista(c.lista))
+            padre = por_lista.get(c.lista.depende_de_id) if c.lista.depende_de_id else None
+            guia = f"[Escoge según el {padre.etiqueta}: {opciones}]" if padre else f"[Escoge: {opciones}]"
+        elif c.tipo == TipoCampo.FECHA:
+            guia = "[dd/mm/aaaa]"
+        elif c.tipo == TipoCampo.NUMERO:
+            guia = "[Número]"
+        else:
+            guia = GUIAS_TEXTO_BRD.get(c.columna, "[Escribe aquí]")
+        filas.append((c.etiqueta, guia))
+    return filas
+
+
+def generar_docx_plantilla_oficial() -> bytes:
+    """Genera en memoria la plantilla de la propuesta desde Formularios › Propuesta.
+
+    Una fila por campo activo, con la etiqueta exacta en la primera columna y
+    la guía en la segunda.
     """
-    if valores is None:
-        valores = {}
-
-    # Guías por defecto para cada campo si no se pasa valor
-    guias_por_campo = {
-        "titulo": "[Título claro y descriptivo del proyecto de Trabajo Social]",
-        "entidad": "[Nombre de la entidad, institución u organización comunitaria]",
-        "sector_entidad": "Público",
-        "poblacion_beneficiada": "[Cantidad aproximada y características generales de los beneficiarios]",
-        "identificacion_poblacion": "[Perfil sociodemográfico, vulnerabilidades y condiciones de la población]",
-        "resena_historica": "[Antecedentes, origen y trayectoria institucional de la entidad]",
-        "identificacion_necesidad": "[Planteamiento del problema central o necesidad comunitaria identificada]",
-        "justificacion": "[Razones sociales, académicas e institucionales para intervenir]",
-        "objetivos": "[Objetivo general y objetivos específicos del Trabajo Social]",
-        "referente_teorico": "[Fundamentos conceptuales, legales y metodológicos]",
-        "propuesta_social": "[Metodología, fases, actividades y estrategias planificadas]",
-        "impacto_social": "[Transformaciones, beneficios o cambios esperados en la comunidad]",
-        "zona": "Urbana",
-        "area": "[Área temática de intervención]",
-        "sector": "[Sector temático de aplicación]",
-        "unidad": "[Barrio, vereda o dependencia ejecutora]",
-        "fecha_inicio": "01/02/2026",
-        "fecha_fin": "30/06/2026",
-    }
-
     # Estructura del documento OpenXML
     ns = (
         'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
@@ -92,13 +102,8 @@ def generar_docx_plantilla_oficial(valores: dict[str, str] | None = None) -> byt
         '</w:tr>'
     ]
 
-    lista_etiquetas: list[tuple[str, str]] = list(ETIQUETAS_CAMPOS.items())
-    lista_etiquetas.append(("Fecha estimada de inicio", "fecha_inicio"))
-    lista_etiquetas.append(("Fecha estimada de finalización", "fecha_fin"))
-
-    for i, (etiqueta, campo) in enumerate(lista_etiquetas):
+    for i, (etiqueta, contenido) in enumerate(guias_de_la_plantilla()):
         fill_color = "EBF3FB" if i % 2 == 0 else "F8FAFC"
-        contenido = valores.get(campo, guias_por_campo.get(campo, ""))
         etiqueta_esc = _escapar_xml(etiqueta)
         contenido_esc = _escapar_xml(contenido)
 

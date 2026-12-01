@@ -127,15 +127,13 @@ def inicio(request):
             word_form = CargaPlantillaWordForm(request.POST, request.FILES)
             if word_form.is_valid():
                 try:
-                    datos_extraidos, avisos = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
-                    for aviso in avisos:
-                        messages.warning(request, aviso)
-
-                    completados = sum(1 for v in datos_extraidos.values() if v)
+                    datos_extraidos, sin_llenar = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
+                    completados = len(datos_extraidos)
                     _registrar_auditoria(
                         request.user, 'Cargar plantilla', 'Éxito',
                         id_registro=propuesta.pk if propuesta else None,
-                        detalle=f'Se leyeron {completados} campos.',
+                        detalle=f'Se leyeron {completados} campos.'
+                        + (f' Sin llenar: {", ".join(sin_llenar)}.' if sin_llenar else ''),
                     )
 
                     initial_data = {}
@@ -144,11 +142,18 @@ def inicio(request):
                             initial_data[c.clave] = leer_valor(propuesta, c)
                     initial_data.update(datos_extraidos)
                     form = PropuestaMontajeForm(initial=initial_data, instance=propuesta)
-                    messages.success(
-                        request,
-                        f'Se autocompletaron {completados} campo(s) desde la plantilla Word. '
-                        'Revisa la información y pulsa «Guardar borrador».',
-                    )
+                    # D5: solo cuenta los campos que sí se llenaron y nombra los que no.
+                    if sin_llenar:
+                        messages.warning(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. '
+                            f'Revisa a mano: {", ".join(sin_llenar)}.',
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. Revísalos antes de enviar.',
+                        )
                 except PlantillaInvalidaError as err:
                     detalle = getattr(err, 'detalle_auditoria', str(err))
                     _registrar_auditoria(
