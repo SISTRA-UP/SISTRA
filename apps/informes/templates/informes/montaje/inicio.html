@@ -19,6 +19,11 @@
     {% else %}
 
         {% if mostrar_boton_crear %}
+        {% if rechazo %}
+        <div class="alert alert-danger mb-4" role="status">
+            El informe fue rechazado. Motivo: {{ rechazo.tipo_rechazo.nombre|default:rechazo.observacion }}. Tu Director puede reactivarlo.
+        </div>
+        {% endif %}
         <div class="card mb-4" style="border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: 12px; background-color: var(--sistra-superficie, #FFFFFF);">
             <div class="card-body text-center py-5" style="padding: 24px;">
                 <h5 class="sistra06-card-title">Crear Informe</h5>
@@ -105,6 +110,15 @@
                 {% endif %}
             </div>
         </div>
+        {% endif %}
+
+        {# Avisos fijos según el estado del informe (textos de la demo). #}
+        {% if informe.estado == 'Aprobado' %}
+        <div class="alert alert-success mb-4" role="status">El informe está aprobado. Ahora súbelo a la Plataforma UP y avísale a tu Director.</div>
+        {% elif informe.estado == 'Subido en UP' %}
+        <div class="alert alert-info mb-4" role="status">El informe está aprobado y tu Director está verificando el cargue en la UP.</div>
+        {% elif informe.estado == 'Aprobado en UP' %}
+        <div class="alert alert-success mb-4" role="status">Tu informe quedó aprobado en la Plataforma UP. Terminaste el proceso de Trabajo Social.</div>
         {% endif %}
 
         <!-- Observación del Director -->

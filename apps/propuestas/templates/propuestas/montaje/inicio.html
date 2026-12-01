@@ -42,6 +42,15 @@
         </div>
     {% else %}
 
+        {% if rechazo %}
+            <div class="alert alert-danger shadow-sm">
+                <p class="fw-bold mb-1">La propuesta fue rechazada. Puedes crear una nueva.</p>
+                {% if rechazo.tipo_rechazo %}<p class="mb-1">Tipo de rechazo: {{ rechazo.tipo_rechazo.nombre }}</p>{% endif %}
+                {% if rechazo.observacion %}<p class="mb-2">{{ rechazo.observacion|linebreaksbr }}</p>{% endif %}
+                <a class="btn btn-primary btn-sm" href="#form-propuesta">Crear nueva propuesta</a>
+            </div>
+        {% endif %}
+
         {% if observacion_director %}
             <div class="alert alert-warning shadow-sm border-warning">
                 <h5 class="alert-heading fw-bold">Observaciones del Director (Requiere Modificación)</h5>

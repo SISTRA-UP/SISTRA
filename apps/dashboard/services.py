@@ -5,6 +5,7 @@ from django.db.models import Count, Prefetch, Q
 from django.urls import NoReverseMatch, reverse
 
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
+from apps.dashboard.forms.dashboard import SIN_PROPUESTA
 from apps.informes.models import Informe
 from apps.informes.views.aprobacion_semaforo import calcular_semaforo_informe
 from apps.parametrizacion.models import Actividad, Carrera
@@ -427,7 +428,10 @@ def construir_contexto_director(usuario, filtros):
             if informe
             else (propuesta.estado if propuesta else 'Sin propuesta')
         )
-        if estado_filtro and (
+        if estado_filtro == SIN_PROPUESTA:
+            if propuesta:
+                continue
+        elif estado_filtro and (
             (not propuesta or propuesta.estado != estado_filtro)
             and (not informe or informe.estado != estado_filtro)
         ):
@@ -621,6 +625,8 @@ def construir_contexto_administrador(usuario, filtros):
                 'director': director_activo.director.usuario
                 if director_activo
                 else None,
+                # D6: cada carrera con su periodo vigente.
+                'periodo_vigente': periodo_vigente_de(item_carrera),
                 'estudiantes_activos': EstudianteCarrera.objects.filter(
                     carrera=item_carrera, estado=EstadoInscripcion.ACTIVO
                 ).count(),

@@ -364,6 +364,16 @@ def inicio(request):
         if ultimo_historial:
             observacion_director = ultimo_historial.observacion
 
+    # Aviso fijo cuando la última propuesta fue rechazada y no hay otra activa.
+    rechazo = None
+    if not propuesta:
+        rechazo = (
+            HistorialEstado.objects.filter(
+                propuesta__proceso=proceso, propuesta__archivada=False,
+                propuesta__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+            ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
+        )
+
     return render(
         request,
         'propuestas/montaje/inicio.html',
@@ -374,6 +384,7 @@ def inicio(request):
             'progreso': progreso,
             'bloqueado': bloqueado,
             'observacion_director': observacion_director,
+            'rechazo': rechazo,
             'carrera': proceso.estudiante_carrera.carrera,
         },
     )

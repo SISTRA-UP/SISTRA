@@ -334,7 +334,12 @@ def inicio(request):
 
     # Si no hay informe (GET sin informe), mostrar botón "Crear Informe"
     if not informe:
+        rechazo = HistorialEstado.objects.filter(
+            informe__propuesta=propuesta, informe__archivado=False,
+            informe__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+        ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
         return render(request, 'informes/montaje/inicio.html', {
+            'rechazo': rechazo,
             'propuesta': propuesta,
             'informe': None,
             'form': None,
