@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 
 {% block titulo %}Usuarios · SISTRA{% endblock %}
 
@@ -24,7 +25,7 @@
   </div>
 
 
-  <form method="get" class="card card-body shadow-sm mb-4">
+  <form method="get" data-busqueda-en-vivo class="card card-body shadow-sm mb-4">
     <div class="row g-2 align-items-end">
       <div class="col-md-7">
         <label class="form-label" for="{{ formulario.q.id_for_label }}">
@@ -121,7 +122,7 @@
           {% empty %}
             <tr>
               <td colspan="7" class="text-center text-body-secondary py-4">
-                No se encontraron usuarios con ese criterio.
+                {% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No se encontraron usuarios con ese criterio.{% endif %}
               </td>
             </tr>
           {% endfor %}

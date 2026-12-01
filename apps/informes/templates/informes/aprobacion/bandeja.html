@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load busqueda_en_vivo %}
 {% load static %}
 
 {% block titulo %}Aprobación de informes · SISTRA-UP{% endblock %}
@@ -17,7 +18,7 @@
 
     <section class="card sistra07-card sistra07-filtros mb-4" aria-label="Filtros de informes">
         <div class="card-body">
-            <form method="get" class="row g-3 align-items-end sistra07-filtros-form">
+            <form method="get" data-busqueda-en-vivo class="row g-3 align-items-end sistra07-filtros-form">
                 <div class="col-lg-5">
                     <label for="buscar" class="form-label">Buscar informe</label>
                     <input
@@ -62,7 +63,7 @@
 
                 <div class="col-lg-2">
                     <button class="btn sistra07-btn-principal w-100" type="submit">
-                        Filtrar
+                        Buscar
                     </button>
                 </div>
 
@@ -244,7 +245,7 @@
                         <tr>
                             <td colspan="7" class="text-center text-secondary py-5">
                                 {% if hay_filtros %}
-                                    No se encontraron informes con esos filtros.
+                                    {% mensaje_sin_resultados %}
                                 {% else %}
                                     No hay informes disponibles para revisar.
                                 {% endif %}

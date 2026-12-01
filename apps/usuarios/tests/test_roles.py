@@ -760,6 +760,13 @@ class BuscarYFiltrarUsuarios(BaseRoles):
         self.assertEqual(respuesta.status_code, 200)
         return list(respuesta.context['usuarios'])
 
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        self.assertTrue(self.buscar())
+        self.assertEqual(self.buscar(q='', rol=''), self.buscar())
+        respuesta = self.client.get(reverse('usuarios:usuarios'), {'q': 'nadie-se-llama-asi'})
+        self.assertContains(respuesta, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+        self.assertContains(respuesta, 'data-busqueda-en-vivo')
+
     def test_busca_por_nombre(self):
         self.assertEqual(self.buscar(q='María'), [self.estudiante])
 

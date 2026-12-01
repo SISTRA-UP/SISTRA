@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 {% load static %}
 
 {% block titulo %}Cargues por verificar · SISTRA-UP{% endblock %}
@@ -26,14 +27,14 @@
                     <a class="nav-link {% if vista == 'verificados' %}active{% endif %}" href="?vista=verificados">Verificados (corregir)</a>
                 </li>
             </ul>
-            <form method="get" class="row g-3 align-items-end">
+            <form method="get" data-busqueda-en-vivo class="row g-3 align-items-end">
                 <input type="hidden" name="vista" value="{{ vista }}">
                 <div class="col-md-8">
                     <label for="{{ formulario_busqueda.buscar.id_for_label }}" class="form-label">Buscar</label>
                     {{ formulario_busqueda.buscar }}
                 </div>
                 <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-vi-navy">Filtrar</button>
+                    <button type="submit" class="btn btn-vi-navy">Buscar</button>
                     <a href="?vista={{ vista }}" class="btn btn-vi-outline">Limpiar</a>
                 </div>
             </form>
@@ -98,7 +99,7 @@
         {% endif %}
         {% else %}
         <div class="vi-card vi-empty" role="status">
-            {% if vista == 'pendientes' %}No tienes cargues por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
+            {% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% elif vista == 'pendientes' %}No tienes cargues por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
         </div>
         {% endif %}
     </div>

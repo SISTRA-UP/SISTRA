@@ -1559,7 +1559,10 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         self.client.force_login(self.user_director)
         html = self.client.get(reverse('propuestas:aprobacion')).content.decode('utf-8')
 
-        self.assertIn('ESPERA_BUSQUEDA_MS', html)
+        # D9: la búsqueda en vivo es la misma de todas las listas (static/js/busqueda_en_vivo.js).
+        self.assertIn('id="form-filtros"', html)
+        self.assertIn('data-busqueda-en-vivo', html)
+        self.assertIn('js/busqueda_en_vivo.js', html)
         self.assertIn('id="tbl-cargando"', html)
 
     def test_bandeja_usa_msg_02_05_para_campos_obligatorios(self):
@@ -1568,6 +1571,21 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         html = self.client.get(reverse('propuestas:aprobacion')).content.decode('utf-8')
 
         self.assertIn(f"const MSG_02_05 = '{MSG_02_05}';", html)
+
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        """D9: con todos los campos vacíos se ven todas las propuestas, y el formulario busca en vivo."""
+        self.crear_propuesta(self.estudiante_1, 'PROP-D9-01')
+        self.crear_propuesta(self.estudiante_2, 'PROP-D9-02')
+        self.client.force_login(self.user_director)
+        url = reverse('propuestas:aprobacion')
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {'buscar': '', 'estado': '', 'semaforo': ''})
+        pks = lambda r: [m['propuesta'].pk for m in r.context['propuestas_con_meta']]
+        self.assertEqual(len(pks(sin)), 2)
+        self.assertEqual(pks(vacios), pks(sin))
+        self.assertContains(sin, 'data-busqueda-en-vivo')
+        self.assertContains(sin, '>Buscar</button>')
+        self.assertContains(sin, 'js/busqueda_en_vivo.js')
 
     def test_bandeja_vacia_muestra_mensaje_del_brd_sin_filtros(self):
         """Sin propuestas ni filtros se muestra el estado vacío del BRD, sin 'Restablecer filtros'."""
@@ -1585,7 +1603,7 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
             reverse('propuestas:aprobacion'), {'buscar': 'texto-que-no-existe'}
         ).content.decode('utf-8')
 
-        self.assertIn('que coincidan con los criterios seleccionados', html)
+        self.assertIn('No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.', html)
         self.assertIn('Restablecer filtros', html)
         self.assertNotIn('No tienes propuestas para revisar.', html)
 

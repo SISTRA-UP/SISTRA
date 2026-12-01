@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 
 {% block titulo %}SISTRA-02 · Aprobación de propuestas{% endblock %}
 
@@ -457,7 +458,7 @@
         {# Barra de búsqueda, filtros y botones masivos (Mockup 1:1) #}
         <div class="card-filtros">
             {# Izquierda: Buscador y filtros #}
-            <form method="get" class="fr" id="form-filtros">
+            <form method="get" data-busqueda-en-vivo class="fr" id="form-filtros">
                 <label class="q">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5263" stroke-width="2" aria-hidden="true">
                         <circle cx="11" cy="11" r="7"></circle>
@@ -483,6 +484,7 @@
                     <option value="rojo" {% if request.GET.semaforo == 'rojo' %}selected{% endif %}>{{ limite_rojo|default:15 }}+ días - Rojo</option>
                 </select>
 
+                <button type="submit" class="b p" style="height: 40px;">Buscar</button>
                 <a href="{% url 'propuestas:aprobacion' %}" class="b g" style="height: 40px;" title="Limpiar todos los filtros" id="btn-limpiar">
                     Limpiar filtros
                 </a>
@@ -640,8 +642,7 @@
                     <div style="padding: 60px 20px; text-align: center; color: var(--sistra-muted);">
                         <div style="width: 44px; height: 44px; border-radius: 50%; background: #E4EAF8; color: #1B3A8A; font-weight: 700; line-height: 44px; margin: 0 auto 10px; font-size: 16px;">i</div>
                         {% if hay_filtros %}
-                            <div style="font-size: 15px; font-weight: 600; color: var(--sistra-dark); margin-bottom: 6px;">No se encontraron propuestas de {{ carrera.nombre|default:"la carrera" }} que coincidan con los criterios seleccionados</div>
-                            <p style="font-size: 13px; margin: 0 0 14px;">Puedes ajustar los filtros de búsqueda o restablecer la vista inicial.</p>
+                            <div style="font-size: 15px; font-weight: 600; color: var(--sistra-dark); margin-bottom: 14px;">{% mensaje_sin_resultados %}</div>
                             <a href="{% url 'propuestas:aprobacion' %}" class="b g">Restablecer filtros</a>
                         {% else %}
                             <div style="font-size: 15px; font-weight: 600; color: var(--sistra-dark);">No tienes propuestas para revisar.</div>
@@ -888,55 +889,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // -------------------------------------------------------------
-    // 2. Filtros con auto-envío
+    // 2. Filtros: la búsqueda en vivo la hace static/js/busqueda_en_vivo.js
+    //    (D9); aquí solo se muestra el indicador de carga al enviar.
     // -------------------------------------------------------------
     const formFiltros = document.getElementById('form-filtros');
     const indicadorTabla = document.getElementById('tbl-cargando');
     const mostrarCargandoTabla = () => indicadorTabla.classList.add('activo');
-
-    const cmbEstado = document.getElementById('cmb-est');
-    const cmbDias = document.getElementById('cmb-dias');
-    [cmbEstado, cmbDias].forEach(sel => {
-        if (sel) {
-            sel.addEventListener('change', () => {
-                mostrarCargandoTabla();
-                formFiltros.submit();
-            });
-        }
-    });
     formFiltros.addEventListener('submit', mostrarCargandoTabla);
     document.querySelectorAll('.pagination a.page-link').forEach(a => a.addEventListener('click', mostrarCargandoTabla));
     // Al volver con "Atrás" el navegador puede restaurar la página con el indicador visible.
     window.addEventListener('pageshow', () => indicadorTabla.classList.remove('activo'));
 
-    // TXT-BUSQ-GEN · filtra en tiempo real: se envía al dejar de escribir.
-    const ESPERA_BUSQUEDA_MS = 500;
-    const CLAVE_FOCO_BUSQUEDA = 'sistra02.busqueda-en-vivo';
-    const txtBusqueda = document.getElementById('txt-busq-gen');
-    if (txtBusqueda) {
-        const valorInicial = txtBusqueda.value.trim();
-        let temporizadorBusqueda = null;
-        txtBusqueda.addEventListener('input', () => {
-            clearTimeout(temporizadorBusqueda);
-            temporizadorBusqueda = setTimeout(() => {
-                if (txtBusqueda.value.trim() === valorInicial) return;
-                try { sessionStorage.setItem(CLAVE_FOCO_BUSQUEDA, '1'); } catch (e) { /* sin almacenamiento */ }
-                mostrarCargandoTabla();
-                formFiltros.submit();
-            }, ESPERA_BUSQUEDA_MS);
-        });
-        // Tras recargar por la búsqueda en vivo se devuelve el foco al campo, con el cursor al final.
-        let volverAlCampo = false;
-        try {
-            volverAlCampo = sessionStorage.getItem(CLAVE_FOCO_BUSQUEDA) === '1';
-            sessionStorage.removeItem(CLAVE_FOCO_BUSQUEDA);
-        } catch (e) { /* sin almacenamiento */ }
-        if (volverAlCampo) {
-            txtBusqueda.focus();
-            const fin = txtBusqueda.value.length;
-            txtBusqueda.setSelectionRange(fin, fin);
-        }
-    }
 
     // -------------------------------------------------------------
     // 3. Selección masiva y botones de acción (Regla RN-02-03)

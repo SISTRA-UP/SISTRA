@@ -477,6 +477,17 @@ class DecisionInformeTests(TestCase):
             "&lt;script&gt;",
         )
 
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        url = reverse("informes:aprobacion")
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {"buscar": "", "estado": "", "semaforo": ""})
+        codigos = lambda r: [informe.codigo for informe in r.context["pagina"]]
+        self.assertTrue(codigos(sin))
+        self.assertEqual(codigos(vacios), codigos(sin))
+        self.assertContains(sin, "data-busqueda-en-vivo")
+        nada = self.client.get(url, {"buscar": "texto-que-no-existe"})
+        self.assertContains(nada, "No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.")
+
     def test_filtro_estado_muestra_solo_coincidencias(self):
         url = reverse("informes:aprobacion")
 

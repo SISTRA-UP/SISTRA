@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 {% load static %}
 
 {% block titulo %}{{ titulo_panel }} · SISTRA-UP{% endblock %}
@@ -57,7 +58,7 @@
 
       {% if form_filtro %}
         <div class="sistra14-card sistra14-filter-card">
-          <form method="get" class="sistra14-filter-form{% if tipo_panel == 'administrador' %} sistra14-filter-form-admin{% endif %}">
+          <form method="get" data-busqueda-en-vivo class="sistra14-filter-form{% if tipo_panel == 'administrador' %} sistra14-filter-form-admin{% endif %}">
             {% for field in form_filtro %}
               <div class="sistra14-filter-field">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -65,7 +66,7 @@
               </div>
             {% endfor %}
             <div class="sistra14-filter-actions">
-              <button type="submit" class="sistra14-button-primary">Filtrar</button>
+              <button type="submit" class="sistra14-button-primary">Buscar</button>
               <a href="{{ request.path }}" class="sistra14-button-secondary">Limpiar</a>
             </div>
           </form>
@@ -194,7 +195,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="7" class="sistra14-empty-row">No hay estudiantes que coincidan con los criterios seleccionados.</td>
+                    <td colspan="7" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay estudiantes que coincidan con los criterios seleccionados.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -235,7 +236,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="6" class="sistra14-empty-row">No hay carreras activas para los filtros seleccionados.</td>
+                    <td colspan="6" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay carreras activas para los filtros seleccionados.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -272,7 +273,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="6" class="sistra14-empty-row">No hay usuarios que coincidan con el filtro aplicado.</td>
+                    <td colspan="6" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay usuarios que coincidan con el filtro aplicado.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>

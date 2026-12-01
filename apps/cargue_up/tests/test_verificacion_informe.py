@@ -785,6 +785,20 @@ class CorreccionTests(BaseVerificacionTests):
 
 
 class PantallaTests(BaseVerificacionTests):
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        self.crear_informe('d9a')
+        self.crear_informe('d9b')
+        self.entrar_como_director()
+        sin = self.client.get(self.url_lista)
+        vacios = self.client.get(self.url_lista, {'vista': 'pendientes', 'buscar': ''})
+        filas = lambda r: [str(f) for f in r.context['filas']]
+        self.assertEqual(len(filas(sin)), 2)
+        self.assertEqual(filas(vacios), filas(sin))
+        self.assertContains(sin, 'data-busqueda-en-vivo')
+        self.assertContains(sin, 'Buscar</button>')
+        nada = self.client.get(self.url_lista, {'buscar': 'nadie-se-llama-asi'})
+        self.assertContains(nada, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+
     def test_detalle_ofrece_las_dos_decisiones_cuando_esta_pendiente(self):
         informe = self.crear_informe('pant')
         self.entrar_como_director()

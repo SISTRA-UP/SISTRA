@@ -109,7 +109,8 @@ class DashboardVistasTests(TestCase):
         self.assertContains(respuesta, 'Propuestas en revisión')
         self.assertContains(respuesta, 'Roles y permisos')
         self.assertContains(respuesta, 'Parametrización')
-        self.assertContains(respuesta, 'Filtrar')
+        self.assertContains(respuesta, '>Buscar</button>')
+        self.assertContains(respuesta, 'data-busqueda-en-vivo')
         self.assertContains(respuesta, 'dashboard/css/inicio.css')
         self.assertContains(respuesta, 'Panorama por carrera')
         self.assertContains(respuesta, 'Usuarios del sistema')
@@ -168,6 +169,25 @@ class DashboardVistasTests(TestCase):
         self.assertContains(respuesta, 'C.C. 900000002')
         self.assertContains(respuesta, 'Notificaciones')
         self.assertContains(respuesta, 'Estudiante Test')
+
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        # Los filtros se envían al panel de cada rol, no a dashboard:inicio, que redirige.
+        url = reverse('dashboard:director')
+        self.client.force_login(self.director_user)
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {'q': '', 'estado': '', 'semaforo': ''})
+        filas = lambda r: [str(f) for f in r.context['filas_estudiantes']]
+        self.assertTrue(filas(sin))
+        self.assertEqual(filas(vacios), filas(sin))
+        nada = self.client.get(url, {'q': 'nadie-se-llama-asi'})
+        self.assertContains(nada, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+        url = reverse('dashboard:administrador')
+        self.client.force_login(self.admin)
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {'q': '', 'facultad': '', 'carrera': '', 'periodo': '', 'rol': ''})
+        for clave in ('resumen_carreras', 'usuarios_listado'):
+            self.assertTrue(list(sin.context[clave]), clave)
+            self.assertEqual([str(x) for x in vacios.context[clave]], [str(x) for x in sin.context[clave]], clave)
 
     def test_panel_estudiante_muestra_tu_camino_y_sus_tarjetas(self):
         self.client.force_login(self.estudiante_user)
