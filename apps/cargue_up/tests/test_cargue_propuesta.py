@@ -662,3 +662,17 @@ class CargueUpSecurityAndViewsTestCase(TestCase):
         res_post_logout = self.client.get(reverse("cargue_up:cargue_propuesta"))
         self.assertEqual(res_post_logout.status_code, 302)
         self.assertIn("login", res_post_logout.url)
+
+    def test_no_muestra_encabezado_azul_duplicado(self):
+        """Solo debe mostrarse el encabezado institucional de base.html, sin <header class='sistra-header'>."""
+        self.client.force_login(self.user_estudiante_1)
+        res = self.client.get(reverse("cargue_up:cargue_propuesta"))
+
+        self.assertEqual(res.status_code, 200)
+        html = res.content.decode("utf-8")
+        self.assertEqual(html.count("<header"), 1)
+        self.assertNotContains(res, "sistra-header")
+        self.assertNotContains(res, "sistra-brand")
+        self.assertNotContains(res, "sistra-logo-wrap")
+        self.assertNotContains(res, "sistra-user-info")
+        self.assertNotContains(res, "SISTRA UP")
