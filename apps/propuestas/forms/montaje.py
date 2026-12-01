@@ -57,6 +57,54 @@ ESTADOS_EDITABLES = (
 
 MAX_UPLOAD_MB = 10
 
+OPCIONES_ZONA = [
+    ('', '---------'),
+    ('Nacional', 'Nacional'),
+    ('Regional', 'Regional'),
+    ('Departamental', 'Departamental'),
+    ('Municipal', 'Municipal'),
+    ('Urbana', 'Urbana'),
+    ('Rural', 'Rural'),
+]
+
+OPCIONES_SECTOR = [
+    ('', '---------'),
+    ('Entidad privada', 'Entidad privada'),
+    ('Entidad pública', 'Entidad pública'),
+    ('Unipamplona', 'Unipamplona'),
+    ('Básica primaria', 'Básica primaria'),
+]
+
+OPCIONES_UNIDAD_REGIONAL = [
+    ('', '---------'),
+    ('Pamplona', 'Pamplona'),
+    ('Villa del Rosario', 'Villa del Rosario'),
+    ('Cúcuta', 'Cúcuta'),
+    ('Bogotá', 'Bogotá'),
+]
+
+OPCIONES_AREA = [
+    ('', '---------'),
+    ('Administrativa', 'Administrativa'),
+    ('Apoyo institucional', 'Apoyo institucional'),
+    ('Desarrollo comunitario', 'Desarrollo comunitario'),
+    ('Educación', 'Educación'),
+    ('Otros', 'Otros'),
+    ('Salud', 'Salud'),
+]
+
+OPCIONES_UNIDAD = [
+    ('', '---------'),
+    ('Desarrollo curricular', 'Desarrollo curricular'),
+    ('Otro', 'Otro'),
+    ('Procesos', 'Procesos'),
+    ('Servicios', 'Servicios'),
+    ('Gestión administrativa', 'Gestión administrativa'),
+    ('Bienestar universitario', 'Bienestar universitario'),
+    ('Atención comunitaria', 'Atención comunitaria'),
+    ('Promoción y prevención', 'Promoción y prevención'),
+]
+
 
 class PropuestaMontajeForm(forms.ModelForm):
     """Formulario para registro y edición de la propuesta por el estudiante (SISTRA-01).
@@ -74,6 +122,7 @@ class PropuestaMontajeForm(forms.ModelForm):
             'sector_entidad',
             'sector',
             'zona',
+            'unidad_regional',
             'area',
             'unidad',
             'poblacion_beneficiada',
@@ -92,10 +141,11 @@ class PropuestaMontajeForm(forms.ModelForm):
             'titulo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Título claro y descriptivo del proyecto'}),
             'entidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la entidad, institución u organización'}),
             'sector_entidad': forms.Select(attrs={'class': 'form-select'}),
-            'sector': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Educativo, Comunitario, Salud, Ambiental'}),
-            'zona': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Urbana, Rural, Periférica'}),
-            'area': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Área temática de intervención'}),
-            'unidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Barrio, vereda o unidad ejecutora'}),
+            'sector': forms.Select(attrs={'class': 'form-select'}, choices=OPCIONES_SECTOR),
+            'zona': forms.Select(attrs={'class': 'form-select'}, choices=OPCIONES_ZONA),
+            'unidad_regional': forms.Select(attrs={'class': 'form-select'}, choices=OPCIONES_UNIDAD_REGIONAL),
+            'area': forms.Select(attrs={'class': 'form-select'}, choices=OPCIONES_AREA),
+            'unidad': forms.Select(attrs={'class': 'form-select'}, choices=OPCIONES_UNIDAD),
             'poblacion_beneficiada': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Cantidad y perfil de los beneficiarios'}),
             'identificacion_poblacion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Características sociodemográficas de la población'}),
             'resena_historica': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Antecedentes, origen y trayectoria institucional'}),
@@ -115,6 +165,7 @@ class PropuestaMontajeForm(forms.ModelForm):
             'sector_entidad': 'Sector de la entidad',
             'sector': 'Sector',
             'zona': 'Zona',
+            'unidad_regional': 'Unidad Regional',
             'area': 'Área',
             'unidad': 'Unidad',
             'poblacion_beneficiada': 'Población beneficiada',
@@ -130,12 +181,26 @@ class PropuestaMontajeForm(forms.ModelForm):
             'fecha_fin': 'Fecha estimada de finalización',
         }
 
-    def __init__(self, *args, accion: str | None = None, **kwargs):
+    def __init__(self, *args, accion: str | None = None, periodo_academico=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.accion = accion
+        self.periodo_academico = periodo_academico
         self.bloqueado = bool(self.instance and self.instance.pk) and (
             self.instance.estado not in ESTADOS_EDITABLES
         )
+
+        if not self.is_bound:
+            if not self.initial.get('zona') and not (self.instance and self.instance.pk and self.instance.zona):
+                self.initial['zona'] = 'Nacional'
+            if not self.initial.get('area') and not (self.instance and self.instance.pk and self.instance.area):
+                self.initial['area'] = 'Apoyo institucional'
+
+        if self.periodo_academico:
+            min_f = self.periodo_academico.fecha_inicio.isoformat()
+            max_f = self.periodo_academico.fecha_fin.isoformat()
+            for campo_fecha in ('fecha_inicio', 'fecha_fin'):
+                self.fields[campo_fecha].widget.attrs['min'] = min_f
+                self.fields[campo_fecha].widget.attrs['max'] = max_f
 
         for nombre, campo in self.fields.items():
             campo.required = False  # En borrador ningún campo es obligatorio
@@ -154,6 +219,22 @@ class PropuestaMontajeForm(forms.ModelForm):
         fin = cleaned.get('fecha_fin')
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin', MSG_01_06)
+
+        if self.periodo_academico:
+            p_ini = self.periodo_academico.fecha_inicio
+            p_fin = self.periodo_academico.fecha_fin
+            if inicio and (inicio < p_ini or inicio > p_fin):
+                self.add_error(
+                    'fecha_inicio',
+                    f'La fecha de inicio debe estar dentro del periodo académico vigente '
+                    f'({p_ini:%d/%m/%Y} - {p_fin:%d/%m/%Y}).',
+                )
+            if fin and (fin < p_ini or fin > p_fin):
+                self.add_error(
+                    'fecha_fin',
+                    f'La fecha de finalización debe estar dentro del periodo académico vigente '
+                    f'({p_ini:%d/%m/%Y} - {p_fin:%d/%m/%Y}).',
+                )
 
         for nombre, val in list(cleaned.items()):
             if isinstance(val, str) and _ETIQUETA_HTML.search(val):

@@ -79,6 +79,7 @@ class Propuesta(models.Model):
     )
     poblacion_beneficiada = models.TextField(blank=True)
     zona = models.TextField(blank=True)
+    unidad_regional = models.TextField(blank=True)
     area = models.TextField(blank=True)
     sector = models.TextField(blank=True)
     unidad = models.TextField(blank=True)

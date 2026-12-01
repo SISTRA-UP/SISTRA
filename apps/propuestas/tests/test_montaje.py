@@ -918,6 +918,62 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         if prop:
             self.assertNotEqual(prop.estado, EstadoTramite.EN_REVISION)
 
+    def test_campos_desplegables_y_valores_por_defecto(self):
+        """Los campos zona, sector, unidad_regional, area y unidad se renderizan como <select> con sus valores iniciales."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+
+        resp_get = self.client.get(url)
+        self.assertEqual(resp_get.status_code, 200)
+        form = resp_get.context['form']
+        for campo in ('zona', 'sector', 'unidad_regional', 'area', 'unidad'):
+            self.assertContains(resp_get, f'<select name="{campo}"')
+        self.assertEqual(form.initial.get('zona'), 'Nacional')
+        self.assertEqual(form.initial.get('area'), 'Apoyo institucional')
+
+        resp_post = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Propuesta con desplegables',
+            'zona': 'Nacional',
+            'unidad_regional': 'Pamplona',
+            'area': 'Educación',
+            'sector': 'Básica primaria',
+            'unidad': 'Desarrollo curricular',
+        })
+        self.assertEqual(resp_post.status_code, 302)
+        prop = Propuesta.objects.get(proceso=self.proceso)
+        self.assertEqual(prop.zona, 'Nacional')
+        self.assertEqual(prop.unidad_regional, 'Pamplona')
+        self.assertEqual(prop.area, 'Educación')
+        self.assertEqual(prop.sector, 'Básica primaria')
+        self.assertEqual(prop.unidad, 'Desarrollo curricular')
+
+    def test_fechas_fuera_de_periodo_vigente_son_rechazadas(self):
+        """Las fechas de inicio/fin fuera del periodo académico vigente se rechazan."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+
+        resp_bad = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Fechas fuera de periodo',
+            'fecha_inicio': str(self.periodo.fecha_inicio - timedelta(days=1)),
+            'fecha_fin': str(self.periodo.fecha_fin + timedelta(days=1)),
+        })
+        self.assertEqual(resp_bad.status_code, 200)
+        form_bad = resp_bad.context['form']
+        self.assertIn('fecha_inicio', form_bad.errors)
+        self.assertIn('fecha_fin', form_bad.errors)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+        resp_ok = self.client.post(url, {
+            'accion': 'guardar',
+            'titulo': 'Fechas dentro de periodo',
+            'fecha_inicio': str(self.periodo.fecha_inicio),
+            'fecha_fin': str(self.periodo.fecha_fin),
+        })
+        self.assertEqual(resp_ok.status_code, 302)
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 1)
+
 
 # ---------------------------------------------------------------------------
 # Pruebas del servicio de plantilla Word

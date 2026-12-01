@@ -131,6 +131,12 @@ def inicio(request):
         proceso=proceso, archivada=False
     ).exclude(estado=EstadoTramite.RECHAZADO).first()
 
+    periodo_referencia = (
+        propuesta.periodo_academico
+        if propuesta
+        else PeriodoAcademico.objects.filter(estado=EstadoPeriodo.VIGENTE).order_by('-fecha_inicio').first()
+    )
+
     # -----------------------------------------------------------------
     # POST
     # -----------------------------------------------------------------
@@ -162,7 +168,11 @@ def inicio(request):
                         for c in CAMPOS_OBLIGATORIOS_ENVIO:
                             initial_data[c] = getattr(propuesta, c, '')
                     initial_data.update(datos_extraidos)
-                    form = PropuestaMontajeForm(initial=initial_data, instance=propuesta)
+                    form = PropuestaMontajeForm(
+                        initial=initial_data,
+                        instance=propuesta,
+                        periodo_academico=periodo_referencia,
+                    )
                     messages.success(
                         request,
                         f'Se autocompletaron {completados} campo(s) desde la plantilla Word. '
@@ -214,7 +224,12 @@ def inicio(request):
             messages.error(request, 'La propuesta está en revisión y no admite modificaciones.')
             return redirect('propuestas:montaje')
 
-        form = PropuestaMontajeForm(request.POST, instance=propuesta, accion=accion)
+        form = PropuestaMontajeForm(
+            request.POST,
+            instance=propuesta,
+            accion=accion,
+            periodo_academico=periodo_referencia,
+        )
         tiene_cronograma_post = 'cronograma-TOTAL_FORMS' in request.POST
         cronograma_formset = _crear_cronograma_formset(
             request.POST if tiene_cronograma_post else None,
@@ -414,7 +429,7 @@ def inicio(request):
     # GET
     # -----------------------------------------------------------------
     else:
-        form = PropuestaMontajeForm(instance=propuesta)
+        form = PropuestaMontajeForm(instance=propuesta, periodo_academico=periodo_referencia)
         bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
         cronograma_formset = _crear_cronograma_formset(instance=propuesta, bloqueado=bloqueado)
 

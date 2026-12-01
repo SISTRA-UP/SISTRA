@@ -192,7 +192,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row g-3 mb-3">
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.zona.id_for_label }}" class="form-label fw-bold">
                                 {{ form.zona.label }} <span class="text-danger">*</span>
                             </label>
@@ -201,7 +201,16 @@
                                 <div class="text-danger small mt-1">{{ form.zona.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
+                            <label for="{{ form.unidad_regional.id_for_label }}" class="form-label fw-bold">
+                                {{ form.unidad_regional.label }}
+                            </label>
+                            {{ form.unidad_regional }}
+                            {% if form.unidad_regional.errors %}
+                                <div class="text-danger small mt-1">{{ form.unidad_regional.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.area.id_for_label }}" class="form-label fw-bold">
                                 {{ form.area.label }} <span class="text-danger">*</span>
                             </label>
@@ -210,7 +219,7 @@
                                 <div class="text-danger small mt-1">{{ form.area.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.unidad.id_for_label }}" class="form-label fw-bold">
                                 {{ form.unidad.label }} <span class="text-danger">*</span>
                             </label>
@@ -534,6 +543,81 @@
     form.addEventListener('input', calcularAvance);
     form.addEventListener('change', calcularAvance);
     calcularAvance();
+
+    // Desplegables dependientes: Área -> Unidad y Sector
+    const selectArea = document.getElementById('id_area');
+    const selectUnidad = document.getElementById('id_unidad');
+    const selectSector = document.getElementById('id_sector');
+
+    const UNIDADES_POR_AREA = {
+        'Educación': ['Desarrollo curricular', 'Otro', 'Procesos', 'Servicios'],
+        'Administrativa': ['Gestión administrativa', 'Otro'],
+        'Apoyo institucional': ['Bienestar universitario', 'Gestión administrativa', 'Otro'],
+        'Desarrollo comunitario': ['Atención comunitaria', 'Otro'],
+        'Salud': ['Promoción y prevención', 'Otro'],
+        'Otros': ['Otro'],
+    };
+
+    const SECTORES_BASE = ['Entidad privada', 'Entidad pública', 'Unipamplona'];
+
+    function actualizarDependientes(esCambioUsuario) {
+        if (!selectArea) return;
+        const area = selectArea.value;
+
+        if (selectUnidad) {
+            const valorActual = selectUnidad.value;
+            const opciones = UNIDADES_POR_AREA[area] || [];
+            selectUnidad.innerHTML = '';
+            const optVacio = document.createElement('option');
+            optVacio.value = '';
+            optVacio.textContent = '---------';
+            selectUnidad.appendChild(optVacio);
+
+            opciones.forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op;
+                opt.textContent = op;
+                selectUnidad.appendChild(opt);
+            });
+
+            if (valorActual && opciones.includes(valorActual)) {
+                selectUnidad.value = valorActual;
+            }
+            selectUnidad.disabled = BLOQUEADO || opciones.length === 0;
+        }
+
+        if (selectSector) {
+            const sectorActual = selectSector.value;
+            const opcionesSector = area === 'Educación'
+                ? ['Básica primaria', ...SECTORES_BASE]
+                : SECTORES_BASE;
+
+            selectSector.innerHTML = '';
+            const optVacio = document.createElement('option');
+            optVacio.value = '';
+            optVacio.textContent = '---------';
+            selectSector.appendChild(optVacio);
+
+            opcionesSector.forEach(op => {
+                const opt = document.createElement('option');
+                opt.value = op;
+                opt.textContent = op;
+                selectSector.appendChild(opt);
+            });
+
+            if (esCambioUsuario && area === 'Educación') {
+                selectSector.value = 'Básica primaria';
+            } else if (sectorActual && opcionesSector.includes(sectorActual)) {
+                selectSector.value = sectorActual;
+            }
+        }
+        calcularAvance();
+    }
+
+    if (selectArea) {
+        actualizarDependientes(false);
+        selectArea.addEventListener('change', () => actualizarDependientes(true));
+    }
 
     if (BLOQUEADO) return;
 
