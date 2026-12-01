@@ -5,7 +5,7 @@ from .views import alertas, documentos, estados, facultades_carreras, parametriz
 app_name = 'parametrizacion'
 
 urlpatterns = [
-    # Inicio del módulo
+    # Inicio validado por permiso; desde allí se abre el periodo académico.
     path('', parametrizacion.InicioView.as_view(), name='parametrizacion'),
     # Periodos
     path('periodos/', periodos.PeriodosView.as_view(), name='periodos'),

@@ -177,10 +177,10 @@ class AccesoModuloTests(TestCase):
     def test_administrador_accede_al_inicio(self):
         self.client.force_login(self.admin)
         resp = self.client.get(reverse('parametrizacion:parametrizacion'))
-        self.assertEqual(resp.status_code, 200)
+        self.assertRedirects(resp, reverse('parametrizacion:periodos'))
 
     def test_administrador_ve_secciones_principales(self):
         self.client.force_login(self.admin)
-        resp = self.client.get(reverse('parametrizacion:parametrizacion'))
+        resp = self.client.get(reverse('parametrizacion:parametrizacion'), follow=True)
         self.assertContains(resp, 'Periodo')
 
