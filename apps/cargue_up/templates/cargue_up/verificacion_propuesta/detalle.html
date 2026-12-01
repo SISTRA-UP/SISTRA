@@ -9,9 +9,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Verificación en UP · Propuesta' titulo='Propuesta' titulo_em=propuesta.codigo %}
+    <div class="container pt-4 mb-4">
+        <p class="text-body-secondary small mb-1">Verificación en UP</p>
+        <h1 class="h3 mb-1">Propuesta {{ propuesta.codigo }}</h1>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         <a class="btn btn-sm btn-vi-outline mb-3 bg-white" href="{% url 'cargue_up:verificacion_propuesta' %}">&larr; Volver a la lista</a>
 
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
@@ -118,6 +121,6 @@
             </ul>
             {% endif %}
         </section>
-    </main>
+    </div>
 </div>
 {% endblock %}

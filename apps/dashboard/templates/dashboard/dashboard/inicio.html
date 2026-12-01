@@ -10,9 +10,9 @@
 {% block contenido %}
 <div class="sistra14-page">
   <div class="sistra14-layout">
-    <main class="sistra14-content">
+    <div class="sistra14-content">
 
-      <header class="sistra14-page-header">
+      <div class="sistra14-page-header">
         <div class="sistra14-page-heading">
           {% if tipo_panel == 'director' %}
             <p class="sistra14-context">Mis pendientes</p>
@@ -41,7 +41,7 @@
             {% endif %}
           </button>
         </div>
-      </header>
+      </div>
 
       {% if tarjetas %}
         <div class="sistra14-summary-grid">
@@ -281,7 +281,7 @@
         </div>
       {% endif %}
 
-    </main>
+    </div>
   </div>
 
   <div class="modal fade" id="sistra14-notificaciones" tabindex="-1" aria-labelledby="sistra14-notificaciones-label" aria-hidden="true">

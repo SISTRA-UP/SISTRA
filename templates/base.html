@@ -46,17 +46,24 @@
                 <span aria-hidden="true">☰</span>
             </button>
 
-            <img
-                src="{% static 'img/escudo.png' %}"
-                alt="Escudo Universidad de Pamplona"
-                class="sistra-topbar__logo"
+            <!-- D14: el escudo y el título llevan al Inicio -->
+            <a
+                href="{% url 'dashboard:inicio' %}"
+                aria-label="Ir al Inicio"
+                class="sistra-topbar__inicio d-flex align-items-center gap-2 gap-md-3 min-w-0 text-white text-decoration-none"
             >
-            <div class="d-flex flex-column min-w-0">
-                <span class="sistra-topbar__institution text-truncate">Universidad de Pamplona</span>
-                <span class="sistra-topbar__title text-truncate">
-                    {% block titulo_barra %}SISTRA-UP{% endblock %}
-                </span>
-            </div>
+                <img
+                    src="{% static 'img/escudo.png' %}"
+                    alt="Escudo Universidad de Pamplona"
+                    class="sistra-topbar__logo"
+                >
+                <div class="d-flex flex-column min-w-0">
+                    <span class="sistra-topbar__institution text-truncate">Universidad de Pamplona</span>
+                    <span class="sistra-topbar__title text-truncate">
+                        {% block titulo_barra %}SISTRA-UP{% endblock %}
+                    </span>
+                </div>
+            </a>
         </div>
 
         <!-- Derecha: notificaciones + usuario + cierre de sesión POST con CSRF -->

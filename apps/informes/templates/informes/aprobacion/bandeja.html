@@ -8,12 +8,12 @@
 {% endblock %}
 
 {% block contenido %}
-<main class="sistra07-page">
-    <header class="sistra07-encabezado">
+<div class="sistra07-page">
+    <div class="sistra07-encabezado">
         <p class="sistra07-contexto">Aprobación de informes</p>
         <h1>Aprobación de informes</h1>
         <p>Consulta y evalúa los informes de los estudiantes de tu carrera.</p>
-    </header>
+    </div>
 
     <section class="card sistra07-card sistra07-filtros mb-4" aria-label="Filtros de informes">
         <div class="card-body">
@@ -299,7 +299,7 @@
     {% include "informes/aprobacion/decision.html" %}
     {% include "informes/aprobacion/masiva.html" %}
     {% include "informes/aprobacion/reactivacion.html" %}
-</main>
+</div>
 {% endblock %}
 
 {% block js %}

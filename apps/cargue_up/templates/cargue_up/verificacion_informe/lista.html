@@ -9,9 +9,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Portal académico · Trabajo Social' titulo='Informes' titulo_em='por verificar.' descripcion='Revisa en la Plataforma UP que el informe cargado coincide con el aprobado y registra el resultado.' %}
+    <div class="container pt-4 mb-4">
+        <h1 class="h3 mb-1">Informes por verificar</h1>
+        <p class="text-body-secondary mb-0">Revisa en la Plataforma UP que el informe cargado coincide con el aprobado y registra el resultado.</p>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
 
         <div class="vi-card p-3 p-md-4 mb-4">
@@ -98,7 +101,7 @@
             {% if vista == 'pendientes' %}No tienes informes por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
         </div>
         {% endif %}
-    </main>
+    </div>
 
     {% if vista == 'pendientes' %}
     {% for fila in filas %}

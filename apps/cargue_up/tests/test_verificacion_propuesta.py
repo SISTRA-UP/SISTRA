@@ -753,11 +753,15 @@ class IntegracionTests(BaseVerificacionTests):
         self.assertContains(respuesta, self.url_lista)
 
     def test_las_ventanas_de_confirmacion_quedan_fuera_del_bloque_principal(self):
-        # Dentro de <main class="vi-body"> (z-index 2) el fondo oscuro de Bootstrap tapa la ventana.
+        # Dentro de .vi-body (z-index 2) el fondo oscuro de Bootstrap tapa la ventana.
+        from apps.cargue_up.tests.html_util import clases_de_los_ancestros
+
         propuesta = self.crear_propuesta('modal')
         self.entrar_como_director()
         html = self.client.get(self.url_lista).content.decode()
-        self.assertLess(html.index('</main>'), html.index(f'id="modal-apr-{propuesta.pk}"'))
+        ancestros = clases_de_los_ancestros(html, f'modal-apr-{propuesta.pk}')
+        self.assertIsNotNone(ancestros)
+        self.assertNotIn('vi-body', ancestros)
 
 
 class CorreccionConInformeTests(BaseVerificacionTests):

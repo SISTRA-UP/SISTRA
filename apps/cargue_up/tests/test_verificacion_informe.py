@@ -27,6 +27,7 @@ from apps.cargue_up.forms.verificacion_informe import (
     resultado_de_correccion,
 )
 from apps.cargue_up.models import CargueUp, EstadoVerificacion, HistorialCargueUp
+from apps.cargue_up.tests.html_util import clases_de_los_ancestros
 from apps.informes.models import Informe
 from apps.parametrizacion.models import Carrera, EstadoPeriodo, Facultad, PeriodoAcademico
 from apps.personas.models import Director, DirectorCarrera, Estudiante, EstudianteCarrera
@@ -814,16 +815,11 @@ class PantallaTests(BaseVerificacionTests):
         self.assertEqual(respuesta.status_code, 200)
 
         contenido = respuesta.content.decode('utf-8')
-        pos_main_close = contenido.find('</main>')
-        pos_modal_apr = contenido.find(f'id="modal-apr-{informe.pk}"')
-        pos_modal_rec = contenido.find(f'id="modal-rec-{informe.pk}"')
-
-        self.assertNotEqual(pos_main_close, -1)
-        self.assertNotEqual(pos_modal_apr, -1)
-        self.assertNotEqual(pos_modal_rec, -1)
-        # Los modales deben ubicarse después del cierre de </main>
-        self.assertGreater(pos_modal_apr, pos_main_close)
-        self.assertGreater(pos_modal_rec, pos_main_close)
+        # Dentro de .vi-body (z-index 2) el fondo oscuro de Bootstrap tapa la ventana.
+        for modal in (f'modal-apr-{informe.pk}', f'modal-rec-{informe.pk}'):
+            ancestros = clases_de_los_ancestros(contenido, modal)
+            self.assertIsNotNone(ancestros, modal)
+            self.assertNotIn('vi-body', ancestros)
         # Ambos botones de confirmación deben estar presentes y funcionales
         self.assertContains(respuesta, 'Confirmar Aprobado en UP')
         self.assertContains(respuesta, 'Confirmar Rechazado en UP')

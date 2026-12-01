@@ -510,7 +510,7 @@
 
 {% block contenido %}
 <!-- Contenido principal -->
-<main class="sistra-main mt-4 mb-5">
+<div class="sistra-main mt-4 mb-5">
 
     <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="mb-3">
@@ -533,7 +533,7 @@
                 <i class="bi bi-folder2-open"></i>
             </div>
             <h2>No tienes proyectos vigentes registrados</h2>
-            <p>Aún no has enviado tu proyecto de horas sociales. Envíalo para revisión de tu docente; cuando sea aprobado podrás cargarlo en la UP desde aquí.</p>
+            <p>Todavía no tienes nada aprobado para cargar. Cuando tu Director apruebe tu propuesta, desde aquí la subes a la Plataforma UP y le avisas.</p>
         </div>
     {% else %}
 
@@ -556,7 +556,7 @@
                     <i class="bi bi-file-earmark-text-fill"></i>
                 </div>
                 <div>
-                    <h2 class="up-card-title">Mi proyecto de horas sociales</h2>
+                    <h2 class="up-card-title">Mi propuesta en la Plataforma UP</h2>
                     <p class="up-card-subtitle">Información general de tu propuesta</p>
                 </div>
             </div>
@@ -569,7 +569,7 @@
                     <span class="project-code">{{ propuesta.codigo }}</span>
                 </div>
                 <div class="project-info-item">
-                    <span class="project-info-label">Docente responsable</span>
+                    <span class="project-info-label">Director</span>
                     <span class="project-info-value">{{ docente_nombre }}</span>
                 </div>
                 <div class="project-info-item">
@@ -599,12 +599,12 @@
                 <span class="project-info-label d-block mb-3">Seguimiento del trámite</span>
 
                 <div class="stepper">
-                    <!-- Paso 1: Aprobado por el docente -->
+                    <!-- Paso 1: Aprobación del Director -->
                     {% if estado_actual == EstadoTramite.APROBADO or estado_actual == EstadoTramite.SUBIDO_EN_UP or estado_actual == EstadoTramite.APROBADO_EN_UP or cargue_existente %}
                         <div class="stepper-item completed">
                             <div class="step-indicator"><i class="bi bi-check-lg"></i></div>
                             <div class="step-content">
-                                <div class="step-name">Aprobado por el docente</div>
+                                <div class="step-name">Aprobación del Director</div>
                                 <div class="step-desc">Propuesta aprobada</div>
                             </div>
                         </div>
@@ -612,7 +612,7 @@
                         <div class="stepper-item active">
                             <div class="step-indicator">1</div>
                             <div class="step-content">
-                                <div class="step-name">Aprobado por el docente</div>
+                                <div class="step-name">Aprobación del Director</div>
                                 <div class="step-desc">Esperando revisión</div>
                             </div>
                         </div>
@@ -792,5 +792,5 @@
         {% include 'cargue_up/aviso_informe/_panel.html' %}
     {% endif %}
 
-</main>
+</div>
 {% endblock %}

@@ -9,9 +9,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Portal académico · Trabajo Social' titulo='Cargues' titulo_em='por verificar.' descripcion='Revisa en la Plataforma UP que la propuesta cargada coincide con la aprobada y registra el resultado.' %}
+    <div class="container pt-4 mb-4">
+        <h1 class="h3 mb-1">Cargues por verificar</h1>
+        <p class="text-body-secondary mb-0">Revisa en la Plataforma UP que la propuesta cargada coincide con la aprobada y registra el resultado.</p>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
 
         <div class="vi-card p-3 p-md-4 mb-4">
@@ -98,9 +101,9 @@
             {% if vista == 'pendientes' %}No tienes cargues por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
         </div>
         {% endif %}
-    </main>
+    </div>
 
-    {# Las ventanas van fuera de <main>: dentro del bloque con z-index el fondo oscuro las tapa. #}
+    {# Las ventanas van fuera del contenedor: dentro del bloque con z-index el fondo oscuro las tapa. #}
         {% if vista == 'pendientes' %}
         {% for fila in filas %}
         <div class="modal fade vi-modal" id="modal-apr-{{ fila.propuesta.pk }}" tabindex="-1" aria-labelledby="titulo-apr-{{ fila.propuesta.pk }}" aria-hidden="true">
