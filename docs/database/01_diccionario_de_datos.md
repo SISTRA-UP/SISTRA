@@ -118,6 +118,46 @@ Los valores concretos están pendientes de confirmación.
   `descripcion`       TEXT              NULL
   `estado`            VARCHAR(15)       NOT NULL; Activo/Inactivo
 
+### 1.6 `lista_opciones`
+
+Listas desplegables que administra el ADMO desde Parametrización
+(decisión D3 del PO, 01/12/2026).
+
+  Campo                 Tipo PostgreSQL   Restricción / descripción
+  --------------------- ----------------- ---------------------------
+  `id_lista_opciones`   BIGINT IDENTITY   PK
+  `clave`               VARCHAR(60)       NOT NULL, UNIQUE
+  `nombre`              VARCHAR(100)      NOT NULL, UNIQUE
+  `id_lista_padre`      BIGINT            FK a `lista_opciones`, NULL
+
+Con `id_lista_padre`, las opciones dependen de lo que se escoja en la
+lista padre (Sector y Unidad dependen de Área).
+
+### 1.7 `opcion_lista`
+
+  Campo                 Tipo PostgreSQL   Restricción / descripción
+  --------------------- ----------------- ---------------------------
+  `id_opcion_lista`     BIGINT IDENTITY   PK
+  `id_lista_opciones`   BIGINT            FK a `lista_opciones`, NOT NULL
+  `valor`               VARCHAR(150)      NOT NULL
+  `orden`               INTEGER           NOT NULL, >= 0
+  `estado`              VARCHAR(10)       NOT NULL; Activo/Inactivo
+
+UNIQUE (`id_lista_opciones`, LOWER(`valor`)): una opción no se repite en
+su lista sin distinguir mayúsculas. Una opción Inactiva no sale en los
+formularios nuevos, pero los trámites que la tienen la conservan.
+
+### 1.8 `opcion_lista_padre`
+
+  Campo                    Tipo PostgreSQL   Restricción / descripción
+  ------------------------ ----------------- ---------------------------
+  `id`                     BIGINT IDENTITY   PK
+  `from_opcionlista_id`    BIGINT            FK a `opcion_lista` (la opción)
+  `to_opcionlista_id`      BIGINT            FK a `opcion_lista` (opción de la lista padre)
+
+Con qué opciones de la lista padre se muestra cada opción. Sin filas, se
+muestra siempre.
+
 ## 2. Usuarios, roles y permisos
 
 ### 2.1 `usuario`
@@ -341,12 +381,15 @@ catálogo.
 
   `entidad`                    VARCHAR(200)            NOT NULL
 
-  `sector_entidad`             VARCHAR(20)             NULL en Borrador;
-                                                       Público/Privado
+  `sector_entidad`             VARCHAR(150)            NULL en Borrador; opción
+                                                       de la lista «Sector de la
+                                                       entidad»
 
   `poblacion_beneficiada`      TEXT                    NOT NULL
 
   `zona`                       TEXT                    NOT NULL
+
+  `unidad_regional`            VARCHAR(150)            NOT NULL, DEFAULT ''
 
   `area`                       TEXT                    NOT NULL
 
@@ -382,6 +425,12 @@ La propuesta se guarda como Borrador aunque falten campos obligatorios
 admiten NULL, y los campos de texto se guardan vacíos mientras no se
 diligencien. Django exige que todos estén completos antes de enviar
 (avance al 100 %).
+
+Listas desplegables (decisión D3 del PO, 01/12/2026): `zona`,
+`unidad_regional`, `area`, `sector`, `unidad` y `sector_entidad` guardan
+el texto de una opción de `opcion_lista`. Ya no hay restricción CHECK de
+`sector_entidad` (Público/Privado): los valores los administra el ADMO.
+Un valor guardado antes de las listas se conserva tal cual.
 
 Se permitirá una sola propuesta activa por proceso mediante índice único
 parcial. El periodo académico registra el periodo de creación y no
@@ -619,29 +668,32 @@ permitir una sola versión vigente por plantilla.
 4.  `periodo_carrera`
 5.  `actividad`
 6.  `tipo_rechazo`
-7.  `usuario`
-8.  `rol`
-9.  `permiso`
-10. `rol_permiso`
-11. `estudiante`
-12. `director`
-13. `estudiante_carrera`
-14. `director_carrera`
-15. `proceso_trabajo_social`
-16. `proceso_actividad`
-17. `propuesta`
-18. `informe`
-19. `historial_estado`
-20. `cargue_up`
-21. `historial_cargue_up`
-22. `documento_extra`
-23. `notificacion`
-24. `auditoria`
-25. `parametro`
-26. `plantilla`
-27. `version_plantilla`
+7.  `lista_opciones`
+8.  `opcion_lista`
+9.  `opcion_lista_padre`
+10. `usuario`
+11. `rol`
+12. `permiso`
+13. `rol_permiso`
+14. `estudiante`
+15. `director`
+16. `estudiante_carrera`
+17. `director_carrera`
+18. `proceso_trabajo_social`
+19. `proceso_actividad`
+20. `propuesta`
+21. `informe`
+22. `historial_estado`
+23. `cargue_up`
+24. `historial_cargue_up`
+25. `documento_extra`
+26. `notificacion`
+27. `auditoria`
+28. `parametro`
+29. `plantilla`
+30. `version_plantilla`
 
-**Total: 27 tablas.**
+**Total: 30 tablas.**
 
 ## 10. Observaciones para la implementación
 

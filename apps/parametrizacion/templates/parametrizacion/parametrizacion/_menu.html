@@ -11,6 +11,11 @@
     {% else %}
     <a class="sis-nav-item" href="{% url 'parametrizacion:facultades_carreras' %}">Facultades y carreras</a>
     {% endif %}
+    {% if seccion == 'listas' %}
+    <a class="sis-nav-item is-active" href="{% url 'parametrizacion:listas' %}" aria-current="page">Listas desplegables</a>
+    {% else %}
+    <a class="sis-nav-item" href="{% url 'parametrizacion:listas' %}">Listas desplegables</a>
+    {% endif %}
     {% if seccion == 'documentos' %}
     <a class="sis-nav-item is-active" href="{% url 'parametrizacion:documentos' %}" aria-current="page">Documentos y formatos</a>
     {% else %}

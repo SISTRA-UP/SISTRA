@@ -365,7 +365,7 @@ class DescargaPlantillaPropuestaEstudianteTests(TestCase):
 
     URL: parametrizacion:plantilla_propuesta_estudiante
     Reglas:
-      - Estudiante o Administrador → 200 si hay versión vigente, 404 si no hay.
+      - Estudiante o Administrador → 200 (versión vigente o plantilla oficial generada si no hay).
       - Otros roles autenticados → 403.
       - Usuario no autenticado → redirige al login (LoginRequiredMixin).
     """
@@ -426,12 +426,16 @@ class DescargaPlantillaPropuestaEstudianteTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn('attachment', resp.get('Content-Disposition', ''))
 
-    def test_sin_version_vigente_devuelve_404(self):
-        """Sin versión vigente cargada el Estudiante recibe 404."""
+    def test_sin_version_vigente_descarga_plantilla_oficial(self):
+        """Sin versión vigente cargada, el Estudiante descarga la plantilla oficial generada."""
         estudiante = self._crear_estudiante()
         self.client.force_login(estudiante)
         resp = self.client.get(reverse('parametrizacion:plantilla_propuesta_estudiante'))
-        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('attachment', resp.get('Content-Disposition', ''))
+        self.assertIn('plantilla_propuesta_trabajo_social.docx', resp.get('Content-Disposition', ''))
+        contenido = b''.join(resp.streaming_content)
+        self.assertTrue(len(contenido) > 0)
 
     def test_no_autenticado_redirige(self):
         """Sin sesión, redirige al login (no 403)."""

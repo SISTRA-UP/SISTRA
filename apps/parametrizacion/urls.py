@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import alertas, documentos, estados, facultades_carreras, parametrizacion, periodos
+from .views import alertas, documentos, estados, facultades_carreras, listas, parametrizacion, periodos
 
 app_name = 'parametrizacion'
 
@@ -27,6 +27,15 @@ urlpatterns = [
     path('estados/rechazos/nuevo/', estados.CrearTipoRechazoView.as_view(), name='rechazo_nuevo'),
     path('estados/rechazos/<int:pk>/editar/', estados.EditarTipoRechazoView.as_view(), name='rechazo_editar'),
     path('estados/rechazos/<int:pk>/eliminar/', estados.EliminarTipoRechazoView.as_view(), name='rechazo_eliminar'),
+    # Listas desplegables (D3)
+    path('listas/', listas.ListasView.as_view(), name='listas'),
+    path('listas/nueva/', listas.NuevaListaView.as_view(), name='lista_nueva'),
+    path('listas/<int:pk>/opciones/nueva/', listas.NuevaOpcionView.as_view(), name='opcion_nueva'),
+    path('listas/opciones/<int:pk>/renombrar/', listas.RenombrarOpcionView.as_view(), name='opcion_renombrar'),
+    path('listas/opciones/<int:pk>/mover/', listas.MoverOpcionView.as_view(), name='opcion_mover'),
+    path('listas/opciones/<int:pk>/estado/', listas.EstadoOpcionView.as_view(), name='opcion_estado'),
+    path('listas/opciones/<int:pk>/quitar/', listas.QuitarOpcionView.as_view(), name='opcion_quitar'),
+    path('listas/opciones/<int:pk>/padres/', listas.PadresOpcionView.as_view(), name='opcion_padres'),
     # Documentos y formatos
     path('documentos/', documentos.DocumentosView.as_view(), name='documentos'),
     path('documentos/nueva/', documentos.CrearPlantillaView.as_view(), name='documentos_nueva'),

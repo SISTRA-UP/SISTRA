@@ -26,6 +26,8 @@ class EstadoTramite(models.TextChoices):
 
 
 class SectorEntidad(models.TextChoices):
+    """Valores iniciales de la lista «Sector de la entidad» (los usa el reporte)."""
+
     PUBLICO = 'Público', 'Público'
     PRIVADO = 'Privado', 'Privado'
 
@@ -74,11 +76,12 @@ class Propuesta(models.Model):
     identificacion_poblacion = models.TextField(blank=True)
     propuesta_social = models.TextField(blank=True)
     entidad = models.CharField(max_length=200, blank=True)
-    sector_entidad = models.CharField(
-        max_length=20, choices=SectorEntidad, blank=True, null=True
-    )
+    # D3: el sector de la entidad sale de la lista desplegable «Sector de la
+    # entidad»; se guarda el texto de la opción.
+    sector_entidad = models.CharField(max_length=150, blank=True, null=True)
     poblacion_beneficiada = models.TextField(blank=True)
     zona = models.TextField(blank=True)
+    unidad_regional = models.CharField(max_length=150, blank=True)
     area = models.TextField(blank=True)
     sector = models.TextField(blank=True)
     unidad = models.TextField(blank=True)
@@ -100,11 +103,6 @@ class Propuesta(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(estado__in=EstadoTramite.values), name='propuesta_estado_valido'
-            ),
-            models.CheckConstraint(
-                condition=Q(sector_entidad__isnull=True)
-                | Q(sector_entidad__in=SectorEntidad.values),
-                name='propuesta_sector_valido',
             ),
             models.CheckConstraint(
                 condition=Q(fecha_inicio__isnull=True)

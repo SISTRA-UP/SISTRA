@@ -192,7 +192,7 @@
                 </div>
                 <div class="card-body">
                     <div class="row g-3 mb-3">
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.zona.id_for_label }}" class="form-label fw-bold">
                                 {{ form.zona.label }} <span class="text-danger">*</span>
                             </label>
@@ -201,7 +201,16 @@
                                 <div class="text-danger small mt-1">{{ form.zona.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
+                            <label for="{{ form.unidad_regional.id_for_label }}" class="form-label fw-bold">
+                                {{ form.unidad_regional.label }}
+                            </label>
+                            {{ form.unidad_regional }}
+                            {% if form.unidad_regional.errors %}
+                                <div class="text-danger small mt-1">{{ form.unidad_regional.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.area.id_for_label }}" class="form-label fw-bold">
                                 {{ form.area.label }} <span class="text-danger">*</span>
                             </label>
@@ -210,7 +219,7 @@
                                 <div class="text-danger small mt-1">{{ form.area.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-4 col-sm-12">
+                        <div class="col-md-3 col-sm-6">
                             <label for="{{ form.unidad.id_for_label }}" class="form-label fw-bold">
                                 {{ form.unidad.label }} <span class="text-danger">*</span>
                             </label>
@@ -385,6 +394,56 @@
 {% endblock %}
 
 {% block js %}
+{{ form.mapa_listas|json_script:"listas-propuesta" }}
+<script>
+// D3: listas que dependen de otra (Sector y Unidad dependen de Área). Las
+// opciones salen de Parametrización; aquí no hay listas escritas a mano.
+// Ningún <select> se deshabilita: un campo deshabilitado no se envía y borra el dato.
+(function () {
+    'use strict';
+    const nodo = document.getElementById('listas-propuesta');
+    if (!nodo) return;
+    const mapa = JSON.parse(nodo.textContent);
+    const VACIO = '---------';
+
+    function etiquetaDeLista(clave) {
+        const select = document.querySelector('select[data-lista="' + clave + '"]');
+        const label = select ? document.querySelector('label[for="' + select.id + '"]') : null;
+        return label ? label.firstChild.textContent.trim() : clave;
+    }
+
+    function pintar(hija, valorPadre) {
+        const datos = mapa[hija.dataset.lista];
+        const actual = hija.value;
+        const anterior = Array.from(hija.options).find(o => o.value === actual && / \(valor anterior\)$/.test(o.textContent));
+        hija.innerHTML = '';
+        const vacia = document.createElement('option');
+        vacia.value = '';
+        vacia.textContent = valorPadre ? VACIO : 'Primero escoge ' + etiquetaDeLista(datos.depende_de);
+        hija.appendChild(vacia);
+        datos.opciones
+            .filter(o => valorPadre && (!o.padres.length || o.padres.includes(valorPadre)))
+            .forEach(o => {
+                const opcion = document.createElement('option');
+                opcion.value = o.valor;
+                opcion.textContent = o.valor;
+                hija.appendChild(opcion);
+            });
+        if (anterior) hija.appendChild(anterior);
+        hija.value = Array.from(hija.options).some(o => o.value === actual) ? actual : '';
+    }
+
+    document.querySelectorAll('select[data-depende-de]').forEach(hija => {
+        const padre = document.querySelector('select[data-lista="' + hija.dataset.dependeDe + '"]');
+        if (!padre) return;
+        pintar(hija, padre.value);
+        padre.addEventListener('change', () => {
+            pintar(hija, padre.value);
+            hija.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+})();
+</script>
 <script>
 (function() {
     'use strict';

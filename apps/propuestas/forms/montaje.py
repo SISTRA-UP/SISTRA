@@ -8,8 +8,9 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator
 
+from apps.parametrizacion.listas import CAMPOS_PROPUESTA_CON_LISTA, mapa_para_pantalla, opciones_activas
 from apps.parametrizacion.servicios import obtener_entero
-from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
+from apps.propuestas.models import EstadoTramite, Propuesta
 
 # ---------------------------------------------------------------------------
 # Mensajes oficiales del BRD SISTRA-01
@@ -23,6 +24,7 @@ MSG_01_06 = 'La fecha de fin no puede ser anterior a la de inicio.'
 MSG_01_07 = 'No pudimos guardar tu propuesta. Inténtalo de nuevo.'
 MSG_01_08 = 'Ya tienes una propuesta activa. Solo puedes crear otra si la actual fue rechazada.'
 MSG_SIN_HTML = 'No uses HTML ni scripts en el texto.'
+MSG_OPCION_DE_LA_LISTA = 'Selecciona una opción de la lista.'
 MSG_SIN_PERIODO_DE_LA_CARRERA = 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.'
 MSG_MAXIMO_TEXTO_LARGO = 'Máximo 20.000 caracteres.'
 
@@ -79,6 +81,7 @@ class PropuestaMontajeForm(forms.ModelForm):
             'sector_entidad',
             'sector',
             'zona',
+            'unidad_regional',
             'area',
             'unidad',
             'poblacion_beneficiada',
@@ -96,11 +99,13 @@ class PropuestaMontajeForm(forms.ModelForm):
         widgets = {
             'titulo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Título claro y descriptivo del proyecto'}),
             'entidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la entidad, institución u organización'}),
+            # D3: estos seis campos son listas desplegables; las opciones las pone __init__.
             'sector_entidad': forms.Select(attrs={'class': 'form-select'}),
-            'sector': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Educativo, Comunitario, Salud, Ambiental'}),
-            'zona': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Urbana, Rural, Periférica'}),
-            'area': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Área temática de intervención'}),
-            'unidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Barrio, vereda o unidad ejecutora'}),
+            'sector': forms.Select(attrs={'class': 'form-select'}),
+            'zona': forms.Select(attrs={'class': 'form-select'}),
+            'unidad_regional': forms.Select(attrs={'class': 'form-select'}),
+            'area': forms.Select(attrs={'class': 'form-select'}),
+            'unidad': forms.Select(attrs={'class': 'form-select'}),
             'poblacion_beneficiada': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Cantidad y perfil de los beneficiarios'}),
             'identificacion_poblacion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Características sociodemográficas de la población'}),
             'resena_historica': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Antecedentes, origen y trayectoria institucional'}),
@@ -120,6 +125,7 @@ class PropuestaMontajeForm(forms.ModelForm):
             'sector_entidad': 'Sector de la entidad',
             'sector': 'Sector',
             'zona': 'Zona',
+            'unidad_regional': 'Unidad regional',
             'area': 'Área',
             'unidad': 'Unidad',
             'poblacion_beneficiada': 'Población beneficiada',
@@ -142,6 +148,8 @@ class PropuestaMontajeForm(forms.ModelForm):
             self.instance.estado not in ESTADOS_EDITABLES
         )
 
+        self._preparar_listas()
+
         for nombre, campo in self.fields.items():
             campo.required = False  # En borrador ningún campo es obligatorio
             if isinstance(campo.widget, forms.Textarea):
@@ -156,6 +164,44 @@ class PropuestaMontajeForm(forms.ModelForm):
             if self.bloqueado:
                 campo.disabled = True
 
+    def _valor_guardado(self, nombre):
+        if self.instance and self.instance.pk:
+            return getattr(self.instance, nombre, None) or None
+        return None
+
+    def _preparar_listas(self):
+        """Opciones de cada lista desde Parametrización (D3).
+
+        Un valor guardado que ya no está en la lista se ofrece como
+        «X (valor anterior)» para que guardar no lo borre.
+        """
+        self.mapa_listas = {}
+        for campo, clave in CAMPOS_PROPUESTA_CON_LISTA.items():
+            mapa = mapa_para_pantalla(clave)
+            self.mapa_listas[campo] = mapa
+            opciones = [('', '---------')] + [(o['valor'], o['valor']) for o in mapa['opciones']]
+            anterior = self._valor_guardado(campo)
+            if anterior and anterior not in dict(opciones):
+                opciones.append((anterior, f'{anterior} (valor anterior)'))
+            widget = self.fields[campo].widget
+            widget.choices = opciones
+            widget.attrs['data-lista'] = campo
+            if mapa['depende_de']:
+                widget.attrs['data-depende-de'] = mapa['depende_de']
+
+    def _validar_listas(self, cleaned):
+        for campo, clave in CAMPOS_PROPUESTA_CON_LISTA.items():
+            valor = cleaned.get(campo)
+            if not valor or valor == self._valor_guardado(campo):
+                continue
+            clave_padre = self.mapa_listas[campo]['depende_de']
+            campo_padre = next(
+                (c for c, k in CAMPOS_PROPUESTA_CON_LISTA.items() if k == clave_padre), None
+            )
+            valor_padre = (cleaned.get(campo_padre) or None) if campo_padre else None
+            if valor not in opciones_activas(clave, valor_padre):
+                self.add_error(campo, MSG_OPCION_DE_LA_LISTA)
+
     def clean(self):
         cleaned = super().clean()
         if self.bloqueado:
@@ -165,6 +211,8 @@ class PropuestaMontajeForm(forms.ModelForm):
         fin = cleaned.get('fecha_fin')
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin', MSG_01_06)
+
+        self._validar_listas(cleaned)
 
         for nombre, val in list(cleaned.items()):
             if isinstance(val, str) and _ETIQUETA_HTML.search(val):

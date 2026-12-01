@@ -8,6 +8,7 @@ tipo_rechazo, parametro, plantilla y version_plantilla.
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.db.models.functions import Lower
 from django.utils import timezone
 
 from apps.usuarios.models import Estado
@@ -258,3 +259,63 @@ class VersionPlantilla(models.Model):
 
     def __str__(self):
         return f'{self.plantilla} v{self.numero_version}'
+
+
+class ListaOpciones(models.Model):
+    """Lista desplegable que administra el ADMO (decisión D3 del PO).
+
+    Con `depende_de`, cada opción dice con qué opciones de la lista padre se
+    muestra (por ejemplo Unidad depende de Área).
+    """
+
+    id_lista_opciones = models.BigAutoField(primary_key=True)
+    clave = models.SlugField(max_length=60, unique=True)
+    nombre = models.CharField(max_length=100, unique=True)
+    depende_de = models.ForeignKey(
+        'self',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_column='id_lista_padre',
+        related_name='listas_hijas',
+    )
+
+    class Meta:
+        db_table = 'lista_opciones'
+        verbose_name = 'lista de opciones'
+        verbose_name_plural = 'listas de opciones'
+
+    def __str__(self):
+        return self.nombre
+
+
+class OpcionLista(models.Model):
+    """Una opción de una lista desplegable."""
+
+    id_opcion_lista = models.BigAutoField(primary_key=True)
+    lista = models.ForeignKey(
+        ListaOpciones, on_delete=models.CASCADE, db_column='id_lista_opciones',
+        related_name='opciones',
+    )
+    valor = models.CharField(max_length=150)
+    orden = models.PositiveIntegerField(default=0)
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.ACTIVO)
+    # Opciones de la lista padre con las que se muestra; vacío quiere decir siempre.
+    padres = models.ManyToManyField(
+        'self', symmetrical=False, blank=True, db_table='opcion_lista_padre',
+        related_name='hijas',
+    )
+
+    class Meta:
+        db_table = 'opcion_lista'
+        verbose_name = 'opción de lista'
+        verbose_name_plural = 'opciones de lista'
+        ordering = ['orden', 'id_opcion_lista']
+        constraints = [
+            models.UniqueConstraint(
+                Lower('valor'), 'lista', name='opcion_lista_valor_unico',
+            ),
+        ]
+
+    def __str__(self):
+        return self.valor

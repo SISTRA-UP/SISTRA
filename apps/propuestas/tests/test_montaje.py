@@ -96,11 +96,13 @@ DATOS_COMPLETOS_ENVIO = {
     'accion': 'enviar',
     'titulo': 'Capacitación Digital en Comunidades Rurales',
     'entidad': 'Fundación Crecer',
+    # D3: valores de las listas desplegables sembradas.
     'sector_entidad': SectorEntidad.PRIVADO,
-    'sector': 'Tecnología y Educación',
+    'sector': 'Entidad privada',
     'zona': 'Rural',
-    'area': 'Desarrollo Comunitario',
-    'unidad': 'Vereda El Porvenir',
+    'unidad_regional': 'Pamplona',
+    'area': 'Desarrollo comunitario',
+    'unidad': 'Atención comunitaria',
     'poblacion_beneficiada': '80 familias campesinas',
     'identificacion_poblacion': 'Adultos y jóvenes con brecha digital',
     'resena_historica': 'La fundación opera desde 2018 impulsando la inclusión.',
@@ -317,6 +319,66 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         propuesta = Propuesta.objects.get(proceso=self.proceso)
         self.assertEqual(propuesta.estado, EstadoTramite.EN_REVISION)
         self.assertNotIn('ronograma', self.client.get(url).content.decode())
+
+    def test_valores_fuera_de_la_lista_se_rechazan(self):
+        """D3: Zona «Marte» no es una opción de la lista y no se guarda."""
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'X', 'zona': 'Marte'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        self.assertFalse(Propuesta.objects.filter(proceso=self.proceso).exists())
+
+    def test_guardar_conserva_los_valores_de_antes_de_las_listas(self):
+        """Un valor escrito a mano antes de las listas se muestra como «(valor anterior)» y no se borra."""
+        propuesta = Propuesta.objects.create(
+            proceso=self.proceso, periodo_academico=self.periodo, titulo='Vieja',
+            estado=EstadoTramite.BORRADOR, codigo='PROP-D3-01',
+            zona='Periférica', area='Área temática vieja', unidad='Barrio Centro',
+        )
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        html = self.client.get(url).content.decode()
+        self.assertIn('Periférica (valor anterior)', html)
+        self.assertIn('Barrio Centro (valor anterior)', html)
+        resp = self.client.post(url, {
+            'accion': 'guardar', 'titulo': 'Vieja editada',
+            'zona': 'Periférica', 'area': 'Área temática vieja', 'unidad': 'Barrio Centro',
+        })
+        self.assertEqual(resp.status_code, 302)
+        propuesta.refresh_from_db()
+        self.assertEqual((propuesta.titulo, propuesta.zona, propuesta.unidad), ('Vieja editada', 'Periférica', 'Barrio Centro'))
+
+    def test_unidad_solo_acepta_las_opciones_del_area_escogida(self):
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Desarrollo curricular'})
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Promoción y prevención'})
+        self.assertEqual(resp.status_code, 302)
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Otro'})
+        self.assertEqual(resp.status_code, 302)
+        # Y el mapa que recibe la pantalla dice con qué Área sale cada Unidad.
+        mapa = self.client.get(url).context['form'].mapa_listas['unidad']
+        self.assertEqual(mapa['depende_de'], 'area')
+        con_salud = [o['valor'] for o in mapa['opciones'] if not o['padres'] or 'Salud' in o['padres']]
+        self.assertEqual(con_salud, ['Promoción y prevención', 'Otro'])
+        self.assertContains(self.client.get(url), 'Primero escoge ')
+
+    def test_opcion_inactiva_no_sale_en_formulario_nuevo_pero_si_en_la_propuesta_que_la_tenia(self):
+        from apps.parametrizacion.models import OpcionLista
+        OpcionLista.objects.filter(lista__clave='zona', valor='Urbana').update(estado='Inactivo')
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        self.assertNotContains(self.client.get(url), '>Urbana<')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'zona': 'Urbana'})
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        Propuesta.objects.create(
+            proceso=self.proceso, periodo_academico=self.periodo, titulo='Con Urbana',
+            estado=EstadoTramite.BORRADOR, codigo='PROP-D3-02', zona='Urbana',
+        )
+        self.assertContains(self.client.get(url), 'Urbana (valor anterior)')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Con Urbana', 'zona': 'Urbana'})
+        self.assertEqual(resp.status_code, 302)
 
     def test_d11_los_textos_largos_admiten_20000_caracteres(self):
         """D11: 20.000 caracteres se guardan; 20.001 dan el mensaje y no se guardan."""
