@@ -9,13 +9,13 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.parametrizacion.models import VersionPlantilla
+from apps.parametrizacion.formularios import avance, campos_activos, leer_valor
+from apps.parametrizacion.models import FormularioAdministrable, VersionPlantilla
 from apps.parametrizacion.servicios import periodo_vigente_de
 from apps.personas.models import DirectorCarrera, EstadoInscripcion, Estudiante
 from apps.personas.services import inscripcion_activa
 from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
-    CAMPOS_OBLIGATORIOS_ENVIO,
     ESTADOS_EDITABLES,
     MSG_01_01,
     MSG_01_02,
@@ -56,15 +56,10 @@ def _obtener_proceso_estudiante(usuario, inscripcion=None):
 
 
 def _calcular_avance_propuesta(propuesta) -> int:
-    """Calcula el porcentaje de avance (0-100 %) según campos obligatorios diligenciados."""
+    """Porcentaje (0-100 %) de los campos obligatorios activos diligenciados (D4)."""
     if not propuesta:
         return 0
-    llenos = 0
-    for campo in CAMPOS_OBLIGATORIOS_ENVIO:
-        val = getattr(propuesta, campo, None)
-        if val is not None and str(val).strip():
-            llenos += 1
-    return round(100 * llenos / len(CAMPOS_OBLIGATORIOS_ENVIO)) if CAMPOS_OBLIGATORIOS_ENVIO else 0
+    return avance(propuesta, FormularioAdministrable.PROPUESTA)
 
 
 def _obtener_director_carrera(carrera):
@@ -145,8 +140,8 @@ def inicio(request):
 
                     initial_data = {}
                     if propuesta:
-                        for c in CAMPOS_OBLIGATORIOS_ENVIO:
-                            initial_data[c] = getattr(propuesta, c, '')
+                        for c in campos_activos(FormularioAdministrable.PROPUESTA):
+                            initial_data[c.clave] = leer_valor(propuesta, c)
                     initial_data.update(datos_extraidos)
                     form = PropuestaMontajeForm(initial=initial_data, instance=propuesta)
                     messages.success(

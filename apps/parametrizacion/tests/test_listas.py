@@ -1,7 +1,7 @@
 """Parametrización · Listas desplegables (decisión D3 del PO)."""
 from django.urls import reverse
 
-from apps.parametrizacion.listas import mapa_para_pantalla, opciones_activas
+from apps.parametrizacion.listas import opciones_activas
 from apps.parametrizacion.models import ListaOpciones, OpcionLista
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.propuestas.tests.test_montaje import BaseMontajeTestCase
@@ -33,7 +33,7 @@ class ListasDesplegablesTests(BaseMontajeTestCase):
         self.assertEqual(opciones_activas('sector', 'Salud'), ['Entidad privada', 'Entidad pública', 'Unipamplona'])
         self.assertIn('Básica primaria', opciones_activas('sector', 'Educación'))
         self.assertEqual(opciones_activas('sector_entidad'), ['Público', 'Privado'])
-        self.assertEqual(mapa_para_pantalla('unidad')['depende_de'], 'area')
+        self.assertEqual(ListaOpciones.objects.get(clave='unidad').depende_de.clave, 'area')
 
     def test_solo_el_admo_entra(self):
         self.client.force_login(self.user_director)

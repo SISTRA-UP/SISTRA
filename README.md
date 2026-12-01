@@ -206,7 +206,7 @@ Las apps están organizadas **por tema, no por requisito**, porque varios requis
 | App | Tablas (`models.py`) | Requisito → tu archivo en `views/`, `forms/` y `templates/` |
 | --- | --- | --- |
 | `usuarios` | `rol`, `permiso`, `rol_permiso`, `usuario` | SISTRA-10 → `roles` · SISTRA-13 → `logueo` |
-| `parametrizacion` | `facultad`, `carrera`, `periodo_academico`, `periodo_carrera`, `actividad`, `tipo_rechazo`, `lista_opciones`, `opcion_lista`, `opcion_lista_padre`, `parametro`, `plantilla`, `version_plantilla` | SISTRA-11 → `parametrizacion` |
+| `parametrizacion` | `facultad`, `carrera`, `periodo_academico`, `periodo_carrera`, `actividad`, `tipo_rechazo`, `lista_opciones`, `opcion_lista`, `opcion_lista_padre`, `campo_formulario`, `parametro`, `plantilla`, `version_plantilla` | SISTRA-11 → `parametrizacion` |
 | `personas` | `estudiante`, `director`, `estudiante_carrera`, `director_carrera` | SISTRA-10 → `registro_estudiantes` |
 | `procesos` | `proceso_trabajo_social`, `proceso_actividad` | Sin pantallas propias; la usan SISTRA-01, 06 y 14 |
 | `propuestas` | `propuesta` | SISTRA-01 → `montaje` · SISTRA-02 → `aprobacion` |

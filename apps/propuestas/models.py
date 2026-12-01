@@ -85,6 +85,8 @@ class Propuesta(models.Model):
     area = models.TextField(blank=True)
     sector = models.TextField(blank=True)
     unidad = models.TextField(blank=True)
+    # D4: respuestas de los campos que agregue el ADMO, por su clave.
+    datos_extra = models.JSONField(default=dict, blank=True)
     fecha_inicio = models.DateField(blank=True, null=True)
     fecha_fin = models.DateField(blank=True, null=True)
     estado = models.CharField(

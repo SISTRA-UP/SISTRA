@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static formularios_administrables %}
 
 {% block titulo %}Montaje de Informe - SISTRA-UP{% endblock %}
 
@@ -161,9 +161,11 @@
                     {% for field in form %}
                         <div class="mb-4">
                             <label for="{{ field.id_for_label }}" class="form-label fw-bold d-block mb-1" style="font-size: 15px; color: var(--sistra-texto, #1F2430);">
-                                {{ field.label|title }}
+                                {{ field.label }}{% if field.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
-                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">Obligatorio al enviar (mínimo 50 caracteres). Puedes guardar borrador con campos vacíos.</small>
+                            {% with ayuda=form|ayuda_del_campo:field %}
+                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">{{ ayuda }}{% if field.field.config.minimo_caracteres %} <span data-contador-de="{{ field.id_for_label }}">{{ field.value|default:""|length }}</span> escritos.{% endif %}{% if field.field.es_obligatorio_envio %} Obligatorio al enviar; puedes guardar borrador con campos vacíos.{% endif %}</small>
+                            {% endwith %}
                             
                             {% if bloqueado %}
                                 {{ field }}
@@ -178,7 +180,7 @@
                             {% endif %}
 
                             <div id="error-{{ field.id_for_label }}" class="invalid-feedback" style="display: none; color: #B42318; font-size: 13px;">
-                                Completa este campo (mínimo {{ minimo_caracteres }} caracteres).
+                                Completa este campo.
                             </div>
 
                             {% if field.errors %}
@@ -281,10 +283,14 @@
 {% block js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const MINIMO = {{ minimo_caracteres }};
-    const MAXIMO = {{ maximo_caracteres }};
+    // D4: los campos salen de Parametrización › Formularios. Cuentan para el
+    // avance los obligatorios (data-required); cada uno trae su mínimo y su máximo.
     const MSG_MAXIMO = '{{ msg_maximo_caracteres|escapejs }}';
-    const campos = ['id_resultados', 'id_conclusiones', 'id_recomendaciones'];
+    const formulario = document.getElementById('form-informe');
+    const campos = formulario ? Array.from(formulario.querySelectorAll('[data-required]')).map(function (el) { return el.id; }) : [];
+    const todos = formulario ? Array.from(formulario.querySelectorAll('input[id^="id_"], textarea[id^="id_"], select[id^="id_"]')).map(function (el) { return el.id; }) : [];
+    const minimoDe = function (el) { return parseInt(el.dataset.minimo || '1', 10); };
+    const maximoDe = function (el) { return parseInt(el.getAttribute('maxlength') || '20000', 10); };
     const barra = document.getElementById('barra-progreso');
     const badge = document.getElementById('badge-avance');
     const btnEnviar = document.getElementById('btn-enviar');
@@ -296,13 +302,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!barra || !badge || !btnEnviar) return;
 
     const estadoInicial = {};
-    campos.forEach(function(id) {
+    todos.forEach(function(id) {
         const el = document.getElementById(id);
         if (el) estadoInicial[id] = el.value;
     });
 
     function hayCambiosSinGuardar() {
-        return campos.some(function(id) {
+        return todos.some(function(id) {
             const el = document.getElementById(id);
             return el && el.value !== estadoInicial[id];
         });
@@ -316,7 +322,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!el) return;
 
             const valor = el.value.trim();
-            
+            const MINIMO = minimoDe(el);
+            const MAXIMO = maximoDe(el);
+
             if (valor.length >= MINIMO) {
                 llenos++;
             }
@@ -333,7 +341,7 @@ document.addEventListener('DOMContentLoaded', function() {
                         if (valor.length > MAXIMO) {
                             errorDiv.textContent = MSG_MAXIMO;
                         } else {
-                            errorDiv.textContent = 'Completa este campo (mínimo ' + MINIMO + ' caracteres).';
+                            errorDiv.textContent = MINIMO > 1 ? 'Completa este campo (mínimo ' + MINIMO + ' caracteres).' : 'Completa este campo.';
                         }
                     }
                     el.classList.remove('is-valid');
@@ -353,7 +361,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        const avance = Math.round((llenos / campos.length) * 100);
+        const avance = campos.length ? Math.round((llenos / campos.length) * 100) : 100;
         barra.style.width = avance + '%';
         badge.textContent = avance + '%';
         badge.setAttribute('aria-valuenow', avance);
@@ -386,6 +394,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (el) {
             el.addEventListener('input', function() {
                 el.classList.add('touched');
+                const contador = document.querySelector('[data-contador-de="' + id + '"]');
+                if (contador) contador.textContent = el.value.length;
                 calcularAvance();
             });
             el.addEventListener('change', function() {

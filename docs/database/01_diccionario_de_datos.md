@@ -158,6 +158,38 @@ formularios nuevos, pero los trámites que la tienen la conservan.
 Con qué opciones de la lista padre se muestra cada opción. Sin filas, se
 muestra siempre.
 
+### 1.9 `campo_formulario`
+
+Campos de los formularios de la propuesta y del informe, administrados
+por el ADMO (decisión D4 del PO, 01/12/2026).
+
+  Campo                   Tipo PostgreSQL   Restricción / descripción
+  ----------------------- ----------------- ---------------------------
+  `id_campo_formulario`   BIGINT IDENTITY   PK
+  `formulario`            VARCHAR(15)       NOT NULL; propuesta/informe
+  `clave`                 VARCHAR(60)       NOT NULL; no cambia nunca
+  `etiqueta`              VARCHAR(150)      NOT NULL
+  `ayuda`                 VARCHAR(300)      NOT NULL, DEFAULT ''
+  `tipo`                  VARCHAR(15)       NOT NULL; texto/texto_largo/lista/fecha/numero
+  `id_lista_opciones`     BIGINT            FK a `lista_opciones`; NOT NULL si el tipo es lista
+  `seccion`               VARCHAR(60)       NOT NULL
+  `orden`                 INTEGER           NOT NULL, >= 0
+  `obligatorio`           BOOLEAN           NOT NULL
+  `estado`                VARCHAR(10)       NOT NULL; Activo/Inactivo
+  `eliminado`             BOOLEAN           NOT NULL, DEFAULT FALSE
+  `fijo`                  BOOLEAN           NOT NULL; solo el título
+  `minimo_caracteres`     INTEGER           NULL
+  `columna`               VARCHAR(60)       NOT NULL, DEFAULT ''
+
+UNIQUE (`formulario`, `clave`). Los campos del BRD guardan su valor en la
+columna de siempre (`columna`) y por eso sus tipos están limitados: el
+título solo es texto corto, las fechas solo fecha, `entidad`,
+`sector_entidad` y `unidad_regional` texto corto o lista, y las demás
+columnas de texto texto corto, texto largo o lista. Los campos que agrega
+el ADMO no tienen columna y se guardan en `datos_extra[clave]` de la
+propuesta o del informe. Un campo quitado que ya tiene datos queda
+`eliminado` y deja de verse; si nadie lo había llenado, se borra la fila.
+
 ## 2. Usuarios, roles y permisos
 
 ### 2.1 `usuario`
@@ -391,6 +423,10 @@ catálogo.
 
   `unidad_regional`            VARCHAR(150)            NOT NULL, DEFAULT ''
 
+  `datos_extra`                JSONB                   NOT NULL, DEFAULT '{}';
+                                                       respuestas de los campos
+                                                       que agrega el ADMO (D4)
+
   `area`                       TEXT                    NOT NULL
 
   `sector`                     TEXT                    NOT NULL
@@ -460,6 +496,9 @@ formulario.
   `conclusiones`           TEXT                    NOT NULL
 
   `recomendaciones`        TEXT                    NOT NULL
+
+  `datos_extra`            JSONB                   NOT NULL, DEFAULT '{}';
+                                                   campos que agrega el ADMO (D4)
 
   `estado`                 VARCHAR(30)             NOT NULL; mismos
                                                    estados de propuesta
@@ -671,29 +710,30 @@ permitir una sola versión vigente por plantilla.
 7.  `lista_opciones`
 8.  `opcion_lista`
 9.  `opcion_lista_padre`
-10. `usuario`
-11. `rol`
-12. `permiso`
-13. `rol_permiso`
-14. `estudiante`
-15. `director`
-16. `estudiante_carrera`
-17. `director_carrera`
-18. `proceso_trabajo_social`
-19. `proceso_actividad`
-20. `propuesta`
-21. `informe`
-22. `historial_estado`
-23. `cargue_up`
-24. `historial_cargue_up`
-25. `documento_extra`
-26. `notificacion`
-27. `auditoria`
-28. `parametro`
-29. `plantilla`
-30. `version_plantilla`
+10. `campo_formulario`
+11. `usuario`
+12. `rol`
+13. `permiso`
+14. `rol_permiso`
+15. `estudiante`
+16. `director`
+17. `estudiante_carrera`
+18. `director_carrera`
+19. `proceso_trabajo_social`
+20. `proceso_actividad`
+21. `propuesta`
+22. `informe`
+23. `historial_estado`
+24. `cargue_up`
+25. `historial_cargue_up`
+26. `documento_extra`
+27. `notificacion`
+28. `auditoria`
+29. `parametro`
+30. `plantilla`
+31. `version_plantilla`
 
-**Total: 30 tablas.**
+**Total: 31 tablas.**
 
 ## 10. Observaciones para la implementación
 

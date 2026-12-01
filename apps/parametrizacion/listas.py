@@ -1,8 +1,8 @@
 """Listas desplegables administrables (decisión D3 del PO).
 
-Las opciones viven en las tablas `lista_opciones` y `opcion_lista`; el
-formulario de la propuesta, sus validaciones y el JavaScript leen de aquí,
-así que ninguna lista queda escrita a mano en el código.
+Las opciones viven en las tablas `lista_opciones` y `opcion_lista`. Qué
+campo usa cada lista lo dice Parametrización › Formularios (D4), así que
+ninguna lista queda escrita a mano en el código.
 """
 
 from django.db import transaction
@@ -10,18 +10,7 @@ from django.db.models import Q
 
 from apps.usuarios.models import Estado
 
-from .models import ListaOpciones, OpcionLista
-
-# Campo de la propuesta → clave de su lista. Es fijo en este paso; el
-# formulario administrable (PR-07) lo saca de la configuración.
-CAMPOS_PROPUESTA_CON_LISTA = {
-    'zona': 'zona',
-    'unidad_regional': 'unidad_regional',
-    'area': 'area',
-    'sector': 'sector',
-    'unidad': 'unidad',
-    'sector_entidad': 'sector_entidad',
-}
+from .models import OpcionLista
 
 
 def opciones_activas(clave, valor_padre=None):
@@ -38,59 +27,55 @@ def opciones_activas(clave, valor_padre=None):
     return list(opciones.order_by('orden', 'id_opcion_lista').values_list('valor', flat=True))
 
 
-def mapa_para_pantalla(clave):
-    """Lo que necesita el JavaScript para pintar una lista, con sus dependencias.
+def modelo_del_formulario(formulario):
+    from apps.informes.models import Informe
+    from apps.propuestas.models import Propuesta
 
-    `{'depende_de': 'area' | None, 'opciones': [{'valor': ..., 'padres': [...]}]}`
-    """
-    lista = ListaOpciones.objects.filter(clave=clave).select_related('depende_de').first()
-    if lista is None:
-        return {'depende_de': None, 'opciones': []}
-    opciones = (
-        lista.opciones.filter(estado=Estado.ACTIVO)
-        .prefetch_related('padres')
-        .order_by('orden', 'id_opcion_lista')
-    )
-    return {
-        'depende_de': lista.depende_de.clave if lista.depende_de else None,
-        'opciones': [
-            {'valor': opcion.valor, 'padres': [padre.valor for padre in opcion.padres.all()]}
-            for opcion in opciones
-        ],
-    }
+    return Propuesta if formulario == 'propuesta' else Informe
 
 
 def campos_que_usan(lista):
-    """Los campos de la propuesta que guardan valores de esta lista."""
-    return [campo for campo, clave in CAMPOS_PROPUESTA_CON_LISTA.items() if clave == lista.clave]
+    """Los campos de los formularios que guardan valores de esta lista (D4).
+
+    Incluye los inactivos: los trámites que ya tienen el dato lo conservan.
+    """
+    from .models import CampoFormulario
+
+    return list(CampoFormulario.objects.filter(lista=lista, eliminado=False))
+
+
+def _filtro(campo, valor):
+    if campo.columna:
+        return Q(**{campo.columna: valor})
+    return Q(**{f'datos_extra__{campo.clave}': valor})
 
 
 def usos(opcion):
-    """Cuántas propuestas tienen guardado este valor en un campo de su lista."""
-    from apps.propuestas.models import Propuesta
-
-    campos = campos_que_usan(opcion.lista)
-    if not campos:
-        return 0
-    condicion = Q()
-    for campo in campos:
-        condicion |= Q(**{campo: opcion.valor})
-    return Propuesta.objects.filter(condicion).count()
+    """Cuántos trámites (propuestas e informes) tienen guardado este valor."""
+    total = 0
+    for campo in campos_que_usan(opcion.lista):
+        total += modelo_del_formulario(campo.formulario).objects.filter(_filtro(campo, opcion.valor)).count()
+    return total
 
 
 def renombrar(opcion, nuevo):
-    """Cambia el valor y lo reemplaza en las propuestas que lo tenían.
+    """Cambia el valor y lo reemplaza en los trámites que lo tenían.
 
     Las opciones hijas apuntan a sus padres por id, así que siguen bien sin
     tocarlas. Todo va en una transacción: o cambia todo o no cambia nada.
     """
-    from apps.propuestas.models import Propuesta
-
     anterior = opcion.valor
     with transaction.atomic():
         opcion.valor = nuevo
         opcion.save(update_fields=['valor'])
         actualizadas = 0
         for campo in campos_que_usan(opcion.lista):
-            actualizadas += Propuesta.objects.filter(**{campo: anterior}).update(**{campo: nuevo})
+            modelo = modelo_del_formulario(campo.formulario)
+            if campo.columna:
+                actualizadas += modelo.objects.filter(**{campo.columna: anterior}).update(**{campo.columna: nuevo})
+                continue
+            for tramite in modelo.objects.select_for_update().filter(_filtro(campo, anterior)):
+                tramite.datos_extra[campo.clave] = nuevo
+                tramite.save(update_fields=['datos_extra'])
+                actualizadas += 1
     return actualizadas

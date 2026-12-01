@@ -1,20 +1,21 @@
 """Formulario de montaje de informe (SISTRA-06).
 
-Validaciones:
-- Cada campo: mínimo 50 al enviar y máximo 20.000 siempre (D11 del PO).
+Validaciones (los campos y su mínimo salen de Parametrización, D4):
+- Cada campo: su mínimo al enviar y máximo 20.000 siempre (D11 del PO).
 - Guardar borrador: no exige mínimo, solo máximo.
 """
 
 from django import forms
-from django.core.exceptions import ValidationError
-
 from apps.informes.models import Informe
+from apps.parametrizacion.formularios import FormularioAdministrableMixin
+from apps.parametrizacion.models import FormularioAdministrable
 
 
 # ─── Mensajes del BRD (tabla de mensajes del SISTRA-06) ───
 MSG_06_01 = 'Tu informe se guardó como borrador.'
 MSG_06_02 = 'Tu informe se envió y quedó en revisión.'
 MSG_06_03 = 'Completa este campo (mínimo 50 caracteres).'
+MSG_06_03_VACIO = 'Completa este campo.'
 MSG_06_04 = 'Este informe está en revisión y no se puede modificar.'
 MSG_06_05 = (
     'Podrás montar tu informe cuando tu Director marque tu propuesta '
@@ -26,67 +27,27 @@ MAXIMO_CARACTERES = 20000
 MSG_MAXIMO_CARACTERES = 'Máximo 20.000 caracteres.'
 
 
-class InformeForm(forms.ModelForm):
-    """Formulario para diligenciar el informe de Trabajo Social."""
+class InformeForm(FormularioAdministrableMixin, forms.ModelForm):
+    """Formulario del informe de Trabajo Social.
 
-    # Sobrescribir los campos con max_length explícito
-    resultados = forms.CharField(
-        widget=forms.Textarea(
-            attrs={
-                'class': 'form-control',
-                'rows': 6,
-                'placeholder': 'Describa los resultados obtenidos...',
-                'maxlength': MAXIMO_CARACTERES,
-            }
-        ),
-        max_length=MAXIMO_CARACTERES,
-        required=False,
-        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
-    )
-    conclusiones = forms.CharField(
-        widget=forms.Textarea(
-            attrs={
-                'class': 'form-control',
-                'rows': 6,
-                'placeholder': 'Escriba las conclusiones...',
-                'maxlength': MAXIMO_CARACTERES,
-            }
-        ),
-        max_length=MAXIMO_CARACTERES,
-        required=False,
-        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
-    )
-    recomendaciones = forms.CharField(
-        widget=forms.Textarea(
-            attrs={
-                'class': 'form-control',
-                'rows': 6,
-                'placeholder': 'Incluya recomendaciones...',
-                'maxlength': MAXIMO_CARACTERES,
-            }
-        ),
-        max_length=MAXIMO_CARACTERES,
-        required=False,
-        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
-    )
+    Los campos salen de Parametrización › Formularios › Informe (decisión D4
+    del PO). Guardar borrador acepta campos vacíos; enviar exige los
+    obligatorios activos y su mínimo de caracteres.
+    """
+
+    nombre_formulario = FormularioAdministrable.INFORME
 
     class Meta:
         model = Informe
-        fields = ['resultados', 'conclusiones', 'recomendaciones']
+        fields = []
 
     def __init__(self, *args, accion=None, **kwargs):
-        """Recibe la acción ('guardar_borrador' o 'enviar') para validar mínimo."""
+        """Recibe la acción ('guardar_borrador' o 'enviar') para validar mínimos."""
         super().__init__(*args, **kwargs)
         self.accion = accion
+        self.armar_campos()
 
     def clean(self):
-        """Valida mínimo 50 caracteres SOLO cuando la acción es 'enviar'."""
         cleaned_data = super().clean()
-
-        if self.accion == 'enviar':
-            for campo in ['resultados', 'conclusiones', 'recomendaciones']:
-                valor = (cleaned_data.get(campo) or '').strip()
-                if len(valor) < MINIMO_CARACTERES:
-                    self.add_error(campo, MSG_06_03)
-
+        self.validar_campos(cleaned_data, enviar=self.accion == 'enviar', mensaje_vacio=MSG_06_03_VACIO)
         return cleaned_data

@@ -26,6 +26,8 @@ from apps.informes.forms.montaje import (
     MSG_MAXIMO_CARACTERES,
 )
 from apps.informes.models import Informe
+from apps.parametrizacion.formularios import avance
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.permisos import requiere_permiso
@@ -50,17 +52,10 @@ ESTADOS_BLOQUEADOS = [
 
 
 def _calcular_avance(informe):
-    """Calcula el % de avance. Un campo cuenta como lleno si tiene >= 50 caracteres."""
-    campos = ['resultados', 'conclusiones', 'recomendaciones']
-    llenos = 0
-    for campo in campos:
-        if isinstance(informe, dict):
-            valor = informe.get(campo, '') or ''
-        else:
-            valor = getattr(informe, campo, '') or ''
-        if len(valor.strip()) >= MINIMO_CARACTERES:
-            llenos += 1
-    return int((llenos / len(campos)) * 100)
+    """% de obligatorios activos completos (D4). Recibe el informe o los datos limpios."""
+    if isinstance(informe, dict):
+        return avance(None, FormularioAdministrable.INFORME, informe)
+    return avance(informe, FormularioAdministrable.INFORME)
 
 
 def _registrar_auditoria(usuario, informe, accion, resultado, detalle):

@@ -28,7 +28,6 @@ from apps.personas.models import (
 )
 from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
-    CAMPOS_OBLIGATORIOS_ENVIO,
     MSG_01_03,
     MSG_01_04,
     MSG_01_05,

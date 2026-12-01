@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import alertas, documentos, estados, facultades_carreras, listas, parametrizacion, periodos
+from .views import alertas, documentos, estados, facultades_carreras, formularios, listas, parametrizacion, periodos
 
 app_name = 'parametrizacion'
 
@@ -27,6 +27,14 @@ urlpatterns = [
     path('estados/rechazos/nuevo/', estados.CrearTipoRechazoView.as_view(), name='rechazo_nuevo'),
     path('estados/rechazos/<int:pk>/editar/', estados.EditarTipoRechazoView.as_view(), name='rechazo_editar'),
     path('estados/rechazos/<int:pk>/eliminar/', estados.EliminarTipoRechazoView.as_view(), name='rechazo_eliminar'),
+    # Formularios (D4)
+    path('formularios/', formularios.FormulariosView.as_view(), name='formularios'),
+    path('formularios/campos/nuevo/', formularios.CampoGuardarView.as_view(), name='campo_nuevo'),
+    path('formularios/campos/<int:pk>/editar/', formularios.CampoGuardarView.as_view(), name='campo_editar'),
+    path('formularios/campos/<int:pk>/mover/', formularios.CampoMoverView.as_view(), name='campo_mover'),
+    path('formularios/campos/<int:pk>/estado/', formularios.CampoEstadoView.as_view(), name='campo_estado'),
+    path('formularios/campos/<int:pk>/obligatorio/', formularios.CampoObligatorioView.as_view(), name='campo_obligatorio'),
+    path('formularios/campos/<int:pk>/quitar/', formularios.CampoQuitarView.as_view(), name='campo_quitar'),
     # Listas desplegables (D3)
     path('listas/', listas.ListasView.as_view(), name='listas'),
     path('listas/nueva/', listas.NuevaListaView.as_view(), name='lista_nueva'),

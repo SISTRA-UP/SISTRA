@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load formularios_administrables %}
 
 {% block titulo %}
     Montaje de Propuesta de Trabajo Social · SISTRA-UP
@@ -116,227 +117,34 @@
                 </div>
             {% endif %}
 
-            <!-- Sección 1: Información General -->
+            {# D4: las secciones y los campos salen de Parametrización › Formularios. #}
+            {% for numero, titulo, campos in form.secciones %}
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-primary text-white fw-semibold">
-                    1. Información General del Proyecto
+                    {{ numero }}. {{ titulo }}
                 </div>
                 <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.titulo.id_for_label }}" class="form-label fw-bold">
-                            {{ form.titulo.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.titulo }}
-                        {% if form.titulo.errors %}
-                            <div class="text-danger small mt-1">{{ form.titulo.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-6 col-sm-12">
-                            <label for="{{ form.entidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.entidad.label }} <span class="text-danger">*</span>
+                    <div class="row g-3">
+                        {% for campo in campos %}
+                        <div class="{% if campo.field.config.tipo == 'texto_largo' or campo.field.config.fijo %}col-12{% else %}col-md-6 col-sm-12{% endif %}">
+                            <label for="{{ campo.id_for_label }}" class="form-label fw-bold">
+                                {{ campo.label }}{% if campo.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
-                            {{ form.entidad }}
-                            {% if form.entidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.entidad.errors.0 }}</div>
+                            {{ campo }}
+                            {% with ayuda=form|ayuda_del_campo:campo %}
+                            {% if ayuda or campo.field.config.minimo_caracteres %}
+                            <div class="form-text">{{ ayuda }}{% if campo.field.config.minimo_caracteres %} <span data-contador-de="{{ campo.id_for_label }}">{{ campo.value|default:""|length }}</span> escritos.{% endif %}</div>
+                            {% endif %}
+                            {% endwith %}
+                            {% if campo.errors %}
+                                <div class="text-danger small mt-1">{{ campo.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-6 col-sm-12">
-                            <label for="{{ form.sector_entidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.sector_entidad.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.sector_entidad }}
-                            {% if form.sector_entidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.sector_entidad.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4 col-sm-12">
-                            <label for="{{ form.sector.id_for_label }}" class="form-label fw-bold">
-                                {{ form.sector.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.sector }}
-                            {% if form.sector.errors %}
-                                <div class="text-danger small mt-1">{{ form.sector.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-6">
-                            <label for="{{ form.fecha_inicio.id_for_label }}" class="form-label fw-bold">
-                                {{ form.fecha_inicio.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.fecha_inicio }}
-                            {% if form.fecha_inicio.errors %}
-                                <div class="text-danger small mt-1">{{ form.fecha_inicio.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-6">
-                            <label for="{{ form.fecha_fin.id_for_label }}" class="form-label fw-bold">
-                                {{ form.fecha_fin.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.fecha_fin }}
-                            {% if form.fecha_fin.errors %}
-                                <div class="text-danger small mt-1">{{ form.fecha_fin.errors.0 }}</div>
-                            {% endif %}
-                        </div>
+                        {% endfor %}
                     </div>
                 </div>
             </div>
-
-            <!-- Sección 2: Ubicación y Población -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    2. Ubicación y Caracterización de la Población
-                </div>
-                <div class="card-body">
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-3 col-sm-6">
-                            <label for="{{ form.zona.id_for_label }}" class="form-label fw-bold">
-                                {{ form.zona.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.zona }}
-                            {% if form.zona.errors %}
-                                <div class="text-danger small mt-1">{{ form.zona.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-3 col-sm-6">
-                            <label for="{{ form.unidad_regional.id_for_label }}" class="form-label fw-bold">
-                                {{ form.unidad_regional.label }}
-                            </label>
-                            {{ form.unidad_regional }}
-                            {% if form.unidad_regional.errors %}
-                                <div class="text-danger small mt-1">{{ form.unidad_regional.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-3 col-sm-6">
-                            <label for="{{ form.area.id_for_label }}" class="form-label fw-bold">
-                                {{ form.area.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.area }}
-                            {% if form.area.errors %}
-                                <div class="text-danger small mt-1">{{ form.area.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-3 col-sm-6">
-                            <label for="{{ form.unidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.unidad.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.unidad }}
-                            {% if form.unidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.unidad.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.poblacion_beneficiada.id_for_label }}" class="form-label fw-bold">
-                            {{ form.poblacion_beneficiada.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.poblacion_beneficiada }}
-                        {% if form.poblacion_beneficiada.errors %}
-                            <div class="text-danger small mt-1">{{ form.poblacion_beneficiada.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.identificacion_poblacion.id_for_label }}" class="form-label fw-bold">
-                            {{ form.identificacion_poblacion.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.identificacion_poblacion }}
-                        {% if form.identificacion_poblacion.errors %}
-                            <div class="text-danger small mt-1">{{ form.identificacion_poblacion.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección 3: Formulación y Diagnóstico -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    3. Formulación y Diagnóstico del Proyecto
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.resena_historica.id_for_label }}" class="form-label fw-bold">
-                            {{ form.resena_historica.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.resena_historica }}
-                        {% if form.resena_historica.errors %}
-                            <div class="text-danger small mt-1">{{ form.resena_historica.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.identificacion_necesidad.id_for_label }}" class="form-label fw-bold">
-                            {{ form.identificacion_necesidad.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.identificacion_necesidad }}
-                        {% if form.identificacion_necesidad.errors %}
-                            <div class="text-danger small mt-1">{{ form.identificacion_necesidad.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.justificacion.id_for_label }}" class="form-label fw-bold">
-                            {{ form.justificacion.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.justificacion }}
-                        {% if form.justificacion.errors %}
-                            <div class="text-danger small mt-1">{{ form.justificacion.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.objetivos.id_for_label }}" class="form-label fw-bold">
-                            {{ form.objetivos.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.objetivos }}
-                        {% if form.objetivos.errors %}
-                            <div class="text-danger small mt-1">{{ form.objetivos.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección 4: Metodología e Impacto -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    4. Metodología e Impacto Esperado
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.referente_teorico.id_for_label }}" class="form-label fw-bold">
-                            {{ form.referente_teorico.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.referente_teorico }}
-                        {% if form.referente_teorico.errors %}
-                            <div class="text-danger small mt-1">{{ form.referente_teorico.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.propuesta_social.id_for_label }}" class="form-label fw-bold">
-                            {{ form.propuesta_social.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.propuesta_social }}
-                        {% if form.propuesta_social.errors %}
-                            <div class="text-danger small mt-1">{{ form.propuesta_social.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.impacto_social.id_for_label }}" class="form-label fw-bold">
-                            {{ form.impacto_social.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.impacto_social }}
-                        {% if form.impacto_social.errors %}
-                            <div class="text-danger small mt-1">{{ form.impacto_social.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
 
             <!-- Botones de Acción -->
             {% if not bloqueado %}
@@ -395,6 +203,14 @@
 
 {% block js %}
 {{ form.mapa_listas|json_script:"listas-propuesta" }}
+<script>
+// D4: «Mínimo N caracteres. N escritos.» se actualiza al escribir.
+document.querySelectorAll('[data-contador-de]').forEach(function (contador) {
+    var campo = document.getElementById(contador.dataset.contadorDe);
+    if (!campo) return;
+    campo.addEventListener('input', function () { contador.textContent = campo.value.length; });
+});
+</script>
 <script>
 // D3: listas que dependen de otra (Sector y Unidad dependen de Área). Las
 // opciones salen de Parametrización; aquí no hay listas escritas a mano.

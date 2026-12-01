@@ -319,3 +319,61 @@ class OpcionLista(models.Model):
 
     def __str__(self):
         return self.valor
+
+
+class FormularioAdministrable(models.TextChoices):
+    PROPUESTA = 'propuesta', 'Propuesta'
+    INFORME = 'informe', 'Informe'
+
+
+class TipoCampo(models.TextChoices):
+    TEXTO = 'texto', 'Texto corto'
+    TEXTO_LARGO = 'texto_largo', 'Texto largo'
+    LISTA = 'lista', 'Lista desplegable'
+    FECHA = 'fecha', 'Fecha'
+    NUMERO = 'numero', 'Número'
+
+
+class CampoFormulario(models.Model):
+    """Un campo del formulario de la propuesta o del informe (decisión D4 del PO).
+
+    Los campos del BRD guardan su valor en la columna de siempre (`columna`);
+    los que agregue el ADMO, en `datos_extra[clave]` de la propuesta o el informe.
+    """
+
+    id_campo_formulario = models.BigAutoField(primary_key=True)
+    formulario = models.CharField(max_length=15, choices=FormularioAdministrable)
+    # Se genera del nombre al crearlo y no cambia nunca.
+    clave = models.SlugField(max_length=60)
+    etiqueta = models.CharField(max_length=150)
+    ayuda = models.CharField(max_length=300, blank=True)
+    tipo = models.CharField(max_length=15, choices=TipoCampo)
+    lista = models.ForeignKey(
+        ListaOpciones, on_delete=models.PROTECT, null=True, blank=True,
+        db_column='id_lista_opciones', related_name='campos',
+    )
+    seccion = models.CharField(max_length=60)
+    orden = models.PositiveIntegerField(default=0)
+    obligatorio = models.BooleanField(default=True)
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.ACTIVO)
+    eliminado = models.BooleanField(default=False)
+    # Solo el título: no se quita, no se inactiva y no cambia de tipo.
+    fijo = models.BooleanField(default=False)
+    minimo_caracteres = models.PositiveIntegerField(null=True, blank=True)
+    # Columna de propuesta o informe donde se guarda; vacío = datos_extra.
+    columna = models.CharField(max_length=60, blank=True)
+
+    class Meta:
+        db_table = 'campo_formulario'
+        verbose_name = 'campo de formulario'
+        verbose_name_plural = 'campos de formulario'
+        constraints = [
+            models.UniqueConstraint(fields=['formulario', 'clave'], name='campo_formulario_clave_unica'),
+            models.CheckConstraint(
+                condition=~Q(tipo='lista') | Q(lista__isnull=False),
+                name='campo_formulario_lista_si_es_lista',
+            ),
+        ]
+
+    def __str__(self):
+        return self.etiqueta
