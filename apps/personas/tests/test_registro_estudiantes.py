@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.parametrizacion.models import Carrera, Facultad, Parametro
 from apps.personas.forms.registro_estudiantes import (
+    COLUMNAS_DEL_CSV,
     enviar_credenciales,
     maximo_de_filas_csv,
     reenviar_credenciales,
@@ -1816,4 +1817,77 @@ class DominioInstitucionalDelCorreo(BaseRegistro):
         )
         respuesta = self.subir(contenido)
         self.assertEqual(respuesta.context['resumen']['registrados'], 1)
+        self.assertTrue(self.inscripciones_de('ana.gil@unipamplona.edu.co').exists())
+
+
+class PlantillaDelCargueMasivo(BaseRegistro):
+    """El botón que descarga la plantilla del CSV.
+
+    La descarga la sirve **Parametrización**
+    (`parametrizacion:plantilla_csv_estudiantes`), no esta app: aquí se
+    comprueba que mi pantalla la ofrezca a quien puede usarla, y que lo que
+    entrega siga sirviendo para cargar.
+
+    **Alcance real de las dos pruebas de contrato:** cubren el CSV que esa
+    vista **genera** cuando no hay plantilla cargada, que es el único camino
+    que se puede ejercitar desde aquí. El día que el ADMO suba la plantilla
+    oficial, lo que entregue el botón es un archivo de datos, y que sus
+    columnas cuadren con `COLUMNAS_DEL_CSV` tiene que validarlo quien lo
+    recibe, en Parametrización. Queda como duda abierta para SISTRA-11.
+    """
+
+    URL_PLANTILLA = 'parametrizacion:plantilla_csv_estudiantes'
+
+    def descargar_plantilla(self):
+        respuesta = self.client.get(reverse(self.URL_PLANTILLA))
+        self.assertEqual(respuesta.status_code, 200)
+        if getattr(respuesta, 'streaming', False):
+            crudo = b''.join(respuesta.streaming_content)
+        else:
+            crudo = respuesta.content
+        return crudo.decode('utf-8-sig')
+
+    def test_la_pestana_de_csv_ofrece_descargar_la_plantilla(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, reverse(self.URL_PLANTILLA))
+        self.assertContains(respuesta, 'Descargar plantilla')
+
+    def test_sin_el_permiso_del_csv_no_se_ofrece_la_plantilla(self):
+        # El botón vive dentro de la pestaña «Archivo CSV» y se esconde con
+        # ella: quien no puede cargar el archivo tampoco ve de dónde bajarlo.
+        solo_registrar = Rol.objects.create(nombre='Solo registrar')
+        RolPermiso.objects.create(
+            rol=solo_registrar,
+            permiso=Permiso.objects.get(nombre='estudiante.registrar'),
+        )
+        usuario = self.crear_usuario(
+            'solo.registrar@unipamplona.edu.co', 'Solo Registrar', '1044444444', solo_registrar
+        )
+        self.asignar_carrera(usuario, self.otra_carrera)
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(self.url)
+        # La pantalla tiene que haber llegado a dibujar las pestañas: si el
+        # Director se quedara sin carrera, la vista devuelve 200 con la rama
+        # «No tienes una carrera asignada» y el `assertNotContains` pasaría
+        # sin haber probado nada del permiso.
+        self.assertContains(respuesta, 'Uno a uno')
+        self.assertNotContains(respuesta, reverse(self.URL_PLANTILLA))
+
+    def test_la_plantilla_trae_las_columnas_que_exige_el_parser(self):
+        cabecera = next(csv.reader(self.descargar_plantilla().splitlines()))
+        self.assertEqual(
+            tuple(columna.strip().lower() for columna in cabecera), COLUMNAS_DEL_CSV
+        )
+
+    def test_la_plantilla_descargada_sirve_para_cargar(self):
+        # Lo que de verdad promete el botón: que el archivo que entrega se
+        # pueda llenar y subir sin tocarle nada a la cabecera.
+        plantilla = self.descargar_plantilla().strip()
+        contenido = plantilla + '\nAna Gil,2000000001,ana.gil@unipamplona.edu.co,'
+
+        respuesta = self.subir(contenido)
+
+        self.assertEqual(respuesta.context['resumen']['registrados'], 1)
+        self.assertEqual(respuesta.context['resumen']['errores'], [])
         self.assertTrue(self.inscripciones_de('ana.gil@unipamplona.edu.co').exists())
