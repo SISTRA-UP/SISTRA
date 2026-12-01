@@ -306,7 +306,7 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             'proceso__estudiante_carrera__carrera',
             'periodo_academico',
             'version_plantilla',
-        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo', 'cronograma'),
+        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo'),
         pk=id_propuesta,
         proceso__estudiante_carrera__carrera=asignacion.carrera,
     )
@@ -391,17 +391,6 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             else ''
         ),
         'tiene_documento': True,
-        'cronograma': [
-            {
-                'orden': a.orden,
-                'nombre': a.nombre,
-                'descripcion': a.descripcion,
-                'fecha_inicio': a.fecha_inicio.strftime('%d/%m/%Y') if a.fecha_inicio else '',
-                'fecha_fin': a.fecha_fin.strftime('%d/%m/%Y') if a.fecha_fin else '',
-                'responsable': a.responsable,
-            }
-            for a in propuesta.cronograma.all()
-        ],
         'historial': historial_lista,
     }
     return JsonResponse(datos)

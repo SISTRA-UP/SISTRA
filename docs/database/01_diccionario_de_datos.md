@@ -279,7 +279,7 @@ UNIQUE (`id_proceso`, `id_actividad`). La primera etapa inicia En curso
 y las siguientes Pendiente, una vez que la profesora confirme el
 catálogo.
 
-## 5. Propuestas, informes y cronogramas
+## 5. Propuestas e informes
 
 ### 5.1 `propuesta`
 
@@ -415,23 +415,7 @@ parcial. Un nuevo informe comienza en versión 1; una corrección y
 reentrega del mismo informe incrementa `version_entrega`. El periodo de
 creación se conserva al reenviar.
 
-### 5.3 `actividad_cronograma`
-
-Registra las actividades planificadas dentro de una propuesta; no
-equivale a las etapas generales del proceso.
-
-  Campo                       Tipo PostgreSQL   Restricción / descripción
-  --------------------------- ----------------- ----------------------------
-  `id_actividad_cronograma`   BIGINT IDENTITY   PK
-  `id_propuesta`              BIGINT            FK a `propuesta`, NOT NULL
-  `nombre`                    VARCHAR(200)      NOT NULL
-  `descripcion`               TEXT              NULL
-  `fecha_inicio`              DATE              NOT NULL
-  `fecha_fin`                 DATE              NOT NULL
-  `orden`                     SMALLINT          NOT NULL
-  `responsable`               VARCHAR(200)      NULL
-
-UNIQUE (`id_propuesta`, `orden`); validar fecha_fin \>= fecha_inicio.
+La tabla `actividad_cronograma` se eliminó el 01/12/2026: el PO decidió quitar el cronograma de actividades de la propuesta.
 
 ## 6. Historiales y cargas en UP
 
@@ -625,18 +609,17 @@ permitir una sola versión vigente por plantilla.
 15. `proceso_actividad`
 16. `propuesta`
 17. `informe`
-18. `actividad_cronograma`
-19. `historial_estado`
-20. `cargue_up`
-21. `historial_cargue_up`
-22. `documento_extra`
-23. `notificacion`
-24. `auditoria`
-25. `parametro`
-26. `plantilla`
-27. `version_plantilla`
+18. `historial_estado`
+19. `cargue_up`
+20. `historial_cargue_up`
+21. `documento_extra`
+22. `notificacion`
+23. `auditoria`
+24. `parametro`
+25. `plantilla`
+26. `version_plantilla`
 
-**Total: 27 tablas.**
+**Total: 26 tablas.**
 
 ## 10. Observaciones para la implementación
 

@@ -36,7 +36,7 @@ from apps.propuestas.forms.montaje import (
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
-from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta, SectorEntidad
+from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
 from apps.propuestas.services.montaje import (
     CAMPOS_PLANTILLA_REQUERIDOS,
     PlantillaInvalidaError,
@@ -302,6 +302,22 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         if prop:
             self.assertNotEqual(prop.estado, EstadoTramite.EN_REVISION)
 
+    def test_d2_la_propuesta_se_envia_sin_actividades_y_la_pantalla_no_las_muestra(self):
+        """D2 del PO: la propuesta se envía sin actividades planificadas y la pantalla no las pide."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        self.assertNotIn('ronograma', self.client.get(url).content.decode())
+        hoy = timezone.localdate()
+        resp = self.client.post(url, {
+            **DATOS_COMPLETOS_ENVIO,
+            'fecha_inicio': str(hoy),
+            'fecha_fin': str(hoy + timedelta(days=90)),
+        })
+        self.assertEqual(resp.status_code, 302)
+        propuesta = Propuesta.objects.get(proceso=self.proceso)
+        self.assertEqual(propuesta.estado, EstadoTramite.EN_REVISION)
+        self.assertNotIn('ronograma', self.client.get(url).content.decode())
+
     def test_enviar_completo_exitoso_y_notifica_y_auditoria(self):
         """Al completar todos los campos, el envío pasa a EN_REVISION, notifica y audita."""
         self.client.force_login(self.user_estudiante)
@@ -312,16 +328,6 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             **DATOS_COMPLETOS_ENVIO,
             'fecha_inicio': str(hoy),
             'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Diagnóstico inicial',
-            'cronograma-0-descripcion': 'Visita comunitaria',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=15)),
-            'cronograma-0-responsable': 'Estudiante',
         }
 
         resp = self.client.post(url, data)
@@ -621,207 +627,11 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, MSG_01_05)
 
-    def test_guardar_borrador_sin_actividades_permitido(self):
-        """R1 (D5): El borrador se puede guardar sin actividades en el cronograma."""
-        self.client.force_login(self.user_estudiante)
-        resp = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Borrador sin cronograma',
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '',
-            'cronograma-0-nombre': '',
-            'cronograma-0-fecha_inicio': '',
-            'cronograma-0-fecha_fin': '',
-        })
-        self.assertEqual(resp.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-        self.assertEqual(propuesta.estado, EstadoTramite.BORRADOR)
-        self.assertEqual(propuesta.cronograma.count(), 0)
 
-    def test_enviar_sin_actividades_bloqueado_por_d5(self):
-        """R1 (D5): No se permite enviar la propuesta sin al menos una actividad en el cronograma."""
-        from apps.propuestas.forms.montaje import MSG_R1_SIN_ACTIVIDADES
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        data = {
-            **DATOS_COMPLETOS_ENVIO,
-            'fecha_inicio': str(hoy),
-            'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '',
-            'cronograma-0-nombre': '',
-            'cronograma-0-fecha_inicio': '',
-            'cronograma-0-fecha_fin': '',
-        }
-        resp = self.client.post(reverse('propuestas:montaje'), data)
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_R1_SIN_ACTIVIDADES)
-        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
 
-        auditoria = Auditoria.objects.filter(
-            usuario=self.user_estudiante,
-            accion='Enviar propuesta',
-            resultado='Fallo',
-        ).latest('fecha_hora')
-        self.assertIsNotNone(auditoria)
-        self.assertIn('Sin actividades en el cronograma', auditoria.detalle)
 
-    def test_cronograma_fecha_fin_anterior_a_inicio_muestra_msg_01_06(self):
-        """R1: Una actividad con fecha_fin < fecha_inicio muestra MSG-01-06."""
-        from apps.propuestas.forms.montaje import MSG_01_06
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        resp = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con error cronograma',
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Actividad inválida',
-            'cronograma-0-fecha_inicio': str(hoy + timedelta(days=10)),
-            'cronograma-0-fecha_fin': str(hoy),
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_01_06)
 
-    def test_cronograma_agregar_y_quitar_actividades_y_orden_unico(self):
-        """R1: Se pueden agregar múltiples actividades, quitar una y validar orden único."""
-        from apps.propuestas.models import ActividadCronograma
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        # Agregar 2 actividades con el mismo orden -> error
-        resp_dup = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta orden duplicado',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-1-orden': '1',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_dup.status_code, 200)
-        self.assertContains(resp_dup, 'El orden debe ser único')
 
-        # Agregar 2 actividades válidas
-        resp_ok = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con 2 actividades',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-1-orden': '2',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_ok.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-        self.assertEqual(propuesta.cronograma.count(), 2)
-        acts = list(propuesta.cronograma.order_by('orden'))
-
-        # Quitar la primera actividad mediante DELETE
-        resp_del = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con 1 actividad',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '2',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-id_actividad_cronograma': str(acts[0].pk),
-            'cronograma-0-propuesta': str(propuesta.pk),
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-0-DELETE': 'on',
-            'cronograma-1-id_actividad_cronograma': str(acts[1].pk),
-            'cronograma-1-propuesta': str(propuesta.pk),
-            'cronograma-1-orden': '2',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_del.status_code, 302)
-        self.assertEqual(ActividadCronograma.objects.filter(propuesta=propuesta).count(), 1)
-        self.assertEqual(propuesta.cronograma.first().nombre, 'Act 2')
-
-    def test_enviar_con_cronograma_visible_en_sistra_02(self):
-        """R1: Al enviar la propuesta con cronograma, SISTRA-02 detalle_propuesta lo muestra."""
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        data = {
-            **DATOS_COMPLETOS_ENVIO,
-            'fecha_inicio': str(hoy),
-            'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Taller comunitario',
-            'cronograma-0-descripcion': 'Sesión de apertura',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=10)),
-            'cronograma-0-responsable': 'Estudiante Deyson',
-        }
-        resp = self.client.post(reverse('propuestas:montaje'), data)
-        self.assertEqual(resp.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-
-        self.client.force_login(self.user_director)
-        resp_det = self.client.get(reverse('propuestas:detalle_propuesta', args=[propuesta.pk]))
-        self.assertEqual(resp_det.status_code, 200)
-        payload = resp_det.json()
-        self.assertEqual(len(payload['cronograma']), 1)
-        self.assertEqual(payload['cronograma'][0]['nombre'], 'Taller comunitario')
-        self.assertEqual(payload['cronograma'][0]['responsable'], 'Estudiante Deyson')
-
-    def test_cronograma_rechaza_html_en_sus_campos_de_texto(self):
-        """R1 + R3: nombre, descripción y responsable del cronograma no aceptan HTML."""
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        for campo in ('nombre', 'descripcion', 'responsable'):
-            with self.subTest(campo=campo):
-                datos = {
-                    'accion': 'guardar',
-                    'titulo': 'Borrador con cronograma',
-                    'cronograma-TOTAL_FORMS': '1',
-                    'cronograma-INITIAL_FORMS': '0',
-                    'cronograma-MIN_NUM_FORMS': '0',
-                    'cronograma-MAX_NUM_FORMS': '1000',
-                    'cronograma-0-orden': '1',
-                    'cronograma-0-nombre': 'Diagnóstico',
-                    'cronograma-0-descripcion': 'Visitas a la comunidad',
-                    'cronograma-0-responsable': 'Estudiante',
-                    'cronograma-0-fecha_inicio': str(hoy),
-                    'cronograma-0-fecha_fin': str(hoy + timedelta(days=15)),
-                }
-                datos[f'cronograma-0-{campo}'] = '<script>alert(1)</script>'
-                resp = self.client.post(reverse('propuestas:montaje'), datos)
-                self.assertEqual(resp.status_code, 200)
-                formset = resp.context['cronograma_formset']
-                self.assertIn(MSG_SIN_HTML, formset.forms[0].errors.get(campo, []))
-                self.assertFalse(ActividadCronograma.objects.exists())
 
     def test_limite_tamano_docx_parametrizado_en_2_mb(self):
         """E10: Con propuesta.max_mb_docx=2, un .docx de 3 MB se rechaza y el mensaje indica 2 MB."""

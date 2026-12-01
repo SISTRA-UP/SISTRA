@@ -22,9 +22,7 @@ from apps.propuestas.forms.montaje import (
     MSG_01_04,
     MSG_01_07,
     MSG_01_08,
-    MSG_R1_SIN_ACTIVIDADES,
     CargaPlantillaWordForm,
-    CronogramaFormSet,
     PropuestaMontajeForm,
 )
 from apps.propuestas.models import EstadoTramite, Propuesta
@@ -87,20 +85,6 @@ def _registrar_auditoria(usuario, accion, resultado, id_registro=None, detalle='
         resultado=resultado,
         fecha_hora=timezone.now(),
     )
-
-
-def _crear_cronograma_formset(request_post=None, instance=None, bloqueado=False):
-    """Crea el formset de cronograma, deshabilitado si la propuesta está bloqueada."""
-    kwargs = {'instance': instance, 'prefix': 'cronograma'}
-    if request_post:
-        formset = CronogramaFormSet(request_post, **kwargs)
-    else:
-        formset = CronogramaFormSet(**kwargs)
-    if bloqueado:
-        for f in formset.forms:
-            for field in f.fields.values():
-                field.disabled = True
-    return formset
 
 
 @requiere_permiso('propuesta.montar')
@@ -196,7 +180,6 @@ def inicio(request):
                     'form': form,
                     'propuesta': propuesta,
                     'word_form': word_form,
-                    'cronograma_formset': _crear_cronograma_formset(instance=propuesta),
                     'progreso': form.calcular_avance(),
                     'bloqueado': form.bloqueado,
                     'carrera': proceso.estudiante_carrera.carrera,
@@ -215,45 +198,8 @@ def inicio(request):
             return redirect('propuestas:montaje')
 
         form = PropuestaMontajeForm(request.POST, instance=propuesta, accion=accion)
-        tiene_cronograma_post = 'cronograma-TOTAL_FORMS' in request.POST
-        cronograma_formset = _crear_cronograma_formset(
-            request.POST if tiene_cronograma_post else None,
-            instance=propuesta,
-        )
-        cronograma_valido = cronograma_formset.is_valid() if tiene_cronograma_post else True
 
-        if form.is_valid() and cronograma_valido:
-            # D5: al enviar, debe haber al menos una actividad
-            if accion == 'enviar':
-                if tiene_cronograma_post:
-                    actividades_validas = sum(
-                        1 for f in cronograma_formset.forms
-                        if f.cleaned_data and not f.cleaned_data.get('DELETE', False)
-                        and f.cleaned_data.get('nombre')
-                    )
-                else:
-                    actividades_validas = propuesta.cronograma.count() if propuesta else 0
-                if actividades_validas == 0:
-                    _registrar_auditoria(
-                        request.user,
-                        'Enviar propuesta',
-                        'Fallo',
-                        id_registro=propuesta.pk if propuesta else None,
-                        detalle='Sin actividades en el cronograma.',
-                    )
-                    messages.error(request, MSG_R1_SIN_ACTIVIDADES)
-                    return render(
-                        request, 'propuestas/montaje/inicio.html',
-                        {
-                            'form': form,
-                            'propuesta': propuesta,
-                            'word_form': CargaPlantillaWordForm(),
-                            'cronograma_formset': cronograma_formset,
-                            'progreso': form.calcular_avance(),
-                            'bloqueado': False,
-                            'carrera': proceso.estudiante_carrera.carrera,
-                        },
-                    )
+        if form.is_valid():
             try:
                 with transaction.atomic():
                     # Bloquea el proceso para que dos envíos no creen dos propuestas
@@ -342,9 +288,6 @@ def inicio(request):
                         instancia.estado = EstadoTramite.EN_REVISION
                         instancia.fecha_envio = timezone.now()
                         instancia.save()
-                        if tiene_cronograma_post:
-                            cronograma_formset.instance = instancia
-                            cronograma_formset.save()
 
                         HistorialEstado.objects.create(
                             propuesta=instancia,
@@ -380,9 +323,6 @@ def inicio(request):
                     else:
                         # Guardar borrador
                         instancia.save()
-                        if tiene_cronograma_post:
-                            cronograma_formset.instance = instancia
-                            cronograma_formset.save()
                         _registrar_auditoria(
                             request.user,
                             'Crear propuesta' if es_nueva else 'Guardar borrador',
@@ -399,7 +339,6 @@ def inicio(request):
                         'form': form,
                         'propuesta': propuesta,
                         'word_form': CargaPlantillaWordForm(),
-                        'cronograma_formset': cronograma_formset,
                         'progreso': form.calcular_avance(),
                         'bloqueado': False,
                         'carrera': proceso.estudiante_carrera.carrera,
@@ -415,8 +354,6 @@ def inicio(request):
     # -----------------------------------------------------------------
     else:
         form = PropuestaMontajeForm(instance=propuesta)
-        bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
-        cronograma_formset = _crear_cronograma_formset(instance=propuesta, bloqueado=bloqueado)
 
     progreso = _calcular_avance_propuesta(propuesta) if propuesta else form.calcular_avance()
     bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
@@ -437,7 +374,6 @@ def inicio(request):
             'form': form,
             'propuesta': propuesta,
             'word_form': CargaPlantillaWordForm(),
-            'cronograma_formset': cronograma_formset,
             'progreso': progreso,
             'bloqueado': bloqueado,
             'observacion_director': observacion_director,

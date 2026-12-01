@@ -1048,9 +1048,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     document.getElementById('det-entidad').value = data.entidad || 'No registrada';
                     document.getElementById('det-sector-entidad').value = data.sector_entidad || 'No registrado';
                     
-                    const fechasCrono = data.cronograma && data.cronograma.length > 0;
-                    document.getElementById('det-fecha-inicio').value = data.fecha_inicio || (fechasCrono ? data.cronograma[0].fecha_inicio : 'No registrado');
-                    document.getElementById('det-fecha-fin').value = data.fecha_fin || (fechasCrono ? data.cronograma[data.cronograma.length - 1].fecha_fin : 'No registrado');
+                    document.getElementById('det-fecha-inicio').value = data.fecha_inicio || 'No registrado';
+                    document.getElementById('det-fecha-fin').value = data.fecha_fin || 'No registrado';
 
                     // Visor y descarga de documento PDF (EX-06)
                     const btnDescargar = document.getElementById('det-btn-descargar');
@@ -1084,35 +1083,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     document.getElementById('det-sector-ubi').value = data.sector || 'No registrado';
                     document.getElementById('det-unidad').value = data.unidad || 'No registrada';
 
-                    // 3. Cronograma de actividades (Pestaña 3)
-                    const cronoBadge = document.getElementById('det-crono-badge');
-                    const cronoTbody = document.getElementById('det-cronograma-tbody');
-                    const cronoVacio = document.getElementById('det-cronograma-vacio');
-                    cronoTbody.innerHTML = '';
-                    if (data.cronograma && data.cronograma.length > 0) {
-                        cronoBadge.textContent = data.cronograma.length;
-                        cronoVacio.style.display = 'none';
-                        data.cronograma.forEach(act => {
-                            const tr = document.createElement('tr');
-                            [
-                                ['text-center fw-semibold text-muted', act.orden],
-                                ['fw-semibold text-dark', act.nombre],
-                                ['text-secondary', act.descripcion || '-'],
-                                ['text-nowrap', act.fecha_inicio || '-'],
-                                ['text-nowrap', act.fecha_fin || '-'],
-                                ['text-secondary', act.responsable || '-'],
-                            ].forEach(([clase, valor]) => {
-                                const td = document.createElement('td');
-                                td.className = clase;
-                                td.textContent = valor;
-                                tr.appendChild(td);
-                            });
-                            cronoTbody.appendChild(tr);
-                        });
-                    } else {
-                        cronoBadge.textContent = '0';
-                        cronoVacio.style.display = 'block';
-                    }
 
                     // 4. Historial de revisiones (Pestaña 4)
                     const histBadge = document.getElementById('det-hist-badge');

@@ -6,10 +6,9 @@ import re
 
 from django import forms
 from django.core.exceptions import ValidationError
-from django.forms import BaseInlineFormSet, inlineformset_factory
 
 from apps.parametrizacion.servicios import obtener_entero
-from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta, SectorEntidad
+from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
 
 # ---------------------------------------------------------------------------
 # Mensajes oficiales del BRD SISTRA-01
@@ -209,99 +208,3 @@ class CargaPlantillaWordForm(forms.Form):
         if not archivo.name.lower().endswith('.docx') or archivo.size > max_mb * 1024 * 1024:
             raise ValidationError(f"{MSG_01_04.rstrip('.')} ({max_mb} MB).")
         return archivo
-
-
-# ---------------------------------------------------------------------------
-# R1 · Cronograma de actividades (decisión D5 del 21/11)
-# ---------------------------------------------------------------------------
-MSG_R1_SIN_ACTIVIDADES = (
-    'Debes agregar al menos una actividad al cronograma para enviar la propuesta a revisión.'
-)
-
-
-class ActividadCronogramaForm(forms.ModelForm):
-    """Formulario para cada fila del cronograma de actividades (R1).
-
-    Valida que fecha_fin >= fecha_inicio con MSG-01-06.
-    """
-
-    class Meta:
-        model = ActividadCronograma
-        fields = ['orden', 'nombre', 'descripcion', 'fecha_inicio', 'fecha_fin', 'responsable']
-        widgets = {
-            'orden': forms.NumberInput(attrs={
-                'class': 'form-control form-control-sm',
-                'min': '1',
-                'style': 'width: 70px;',
-            }),
-            'nombre': forms.TextInput(attrs={
-                'class': 'form-control form-control-sm',
-                'placeholder': 'Nombre de la actividad',
-            }),
-            'descripcion': forms.Textarea(attrs={
-                'class': 'form-control form-control-sm',
-                'rows': '2',
-                'placeholder': 'Descripción (opcional)',
-            }),
-            'fecha_inicio': forms.DateInput(format='%Y-%m-%d', attrs={
-                'class': 'form-control form-control-sm',
-                'type': 'date',
-            }),
-            'fecha_fin': forms.DateInput(format='%Y-%m-%d', attrs={
-                'class': 'form-control form-control-sm',
-                'type': 'date',
-            }),
-            'responsable': forms.TextInput(attrs={
-                'class': 'form-control form-control-sm',
-                'placeholder': 'Responsable (opcional)',
-            }),
-        }
-        labels = {
-            'orden': '#',
-            'nombre': 'Actividad',
-            'descripcion': 'Descripción',
-            'fecha_inicio': 'Inicio',
-            'fecha_fin': 'Fin',
-            'responsable': 'Responsable',
-        }
-
-    def clean(self):
-        cleaned = super().clean()
-        # R3: los textos del cronograma tampoco aceptan HTML ni scripts.
-        for nombre in ('nombre', 'descripcion', 'responsable'):
-            valor = cleaned.get(nombre)
-            if isinstance(valor, str) and _ETIQUETA_HTML.search(valor):
-                self.add_error(nombre, MSG_SIN_HTML)
-        inicio = cleaned.get('fecha_inicio')
-        fin = cleaned.get('fecha_fin')
-        if inicio and fin and fin < inicio:
-            self.add_error('fecha_fin', MSG_01_06)
-        return cleaned
-
-
-class BaseCronogramaFormSet(BaseInlineFormSet):
-    """Valida que el orden de las actividades no se repita en el cronograma."""
-
-    def clean(self):
-        ordenes = set()
-        for form in self.forms:
-            if not hasattr(form, 'cleaned_data') or not form.cleaned_data or form.cleaned_data.get('DELETE', False):
-                continue
-            orden = form.cleaned_data.get('orden')
-            if orden is not None:
-                if orden in ordenes:
-                    form.add_error('orden', 'El orden debe ser único para cada actividad.')
-                ordenes.add(orden)
-        super().clean()
-
-
-CronogramaFormSet = inlineformset_factory(
-    Propuesta,
-    ActividadCronograma,
-    form=ActividadCronogramaForm,
-    formset=BaseCronogramaFormSet,
-    extra=1,
-    can_delete=True,
-    min_num=0,
-    validate_min=False,
-)

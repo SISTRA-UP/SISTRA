@@ -1,7 +1,7 @@
-"""Propuestas de Trabajo Social y su cronograma de actividades.
+"""Propuestas de Trabajo Social.
 
-Tablas del diccionario de datos (docs/database/01_diccionario_de_datos.md,
-secciones 5.1 y 5.3): propuesta y actividad_cronograma.
+Tabla del diccionario de datos (docs/database/01_diccionario_de_datos.md,
+sección 5.1): propuesta.
 """
 
 from django.db import models
@@ -126,41 +126,3 @@ class Propuesta(models.Model):
 
     def __str__(self):
         return f'{self.codigo} · {self.titulo}'
-
-
-class ActividadCronograma(models.Model):
-    """Actividad planificada dentro de una propuesta (no es una etapa del proceso)."""
-
-    id_actividad_cronograma = models.BigAutoField(primary_key=True)
-    # El índice lo cubre la restricción única (propuesta, orden).
-    propuesta = models.ForeignKey(
-        Propuesta,
-        on_delete=models.PROTECT,
-        db_column='id_propuesta',
-        db_index=False,
-        related_name='cronograma',
-    )
-    nombre = models.CharField(max_length=200)
-    descripcion = models.TextField(blank=True)
-    fecha_inicio = models.DateField()
-    fecha_fin = models.DateField()
-    orden = models.SmallIntegerField()
-    responsable = models.CharField(max_length=200, blank=True)
-
-    class Meta:
-        db_table = 'actividad_cronograma'
-        verbose_name = 'actividad del cronograma'
-        verbose_name_plural = 'actividades del cronograma'
-        ordering = ['propuesta', 'orden']
-        constraints = [
-            models.UniqueConstraint(
-                fields=['propuesta', 'orden'], name='actividad_cronograma_orden_unico'
-            ),
-            models.CheckConstraint(
-                condition=Q(fecha_fin__gte=F('fecha_inicio')),
-                name='actividad_cronograma_fechas_en_orden',
-            ),
-        ]
-
-    def __str__(self):
-        return f'{self.orden}. {self.nombre}'

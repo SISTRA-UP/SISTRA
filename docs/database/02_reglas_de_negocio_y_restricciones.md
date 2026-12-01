@@ -250,16 +250,14 @@ impedir saltos de estado no autorizados.
 13. El Director actual de la carrera puede corregir verificaciones
     hechas por Directores anteriores.
 
-## 11. Etapas del proceso y cronograma
+## 11. Etapas del proceso
 
-Se mantienen tres conceptos distintos:
+Se mantienen dos conceptos distintos:
 
 -   `actividad`: catálogo de etapas generales del proceso de Trabajo
     Social.
 -   `proceso_actividad`: avance de cada proceso en las etapas del
     catálogo.
--   `actividad_cronograma`: actividades planificadas dentro de cada
-    propuesta, con descripción, fechas, orden y responsable.
 
 La cantidad y nombres de las etapas generales están pendientes de
 confirmación de la profesora. No se fija por ahora un número, por
@@ -340,22 +338,20 @@ Se aprobaron estas reglas generales:
 8.  Una sola versión vigente por plantilla, usando índice único parcial.
 9.  Una actividad del catálogo no se repite dentro del mismo proceso
     (`UNIQUE (id_proceso, id_actividad)`).
-10. Un orden de actividad de cronograma no se repite dentro de la misma
-    propuesta.
-11. Las fechas finales no pueden ser anteriores a las iniciales.
-12. `version_entrega` debe ser mayor que cero.
-13. `cargue_up` debe relacionarse con exactamente una propuesta o un
+10. Las fechas finales no pueden ser anteriores a las iniciales.
+11. `version_entrega` debe ser mayor que cero.
+12. `cargue_up` debe relacionarse con exactamente una propuesta o un
     informe.
-14. `historial_estado` debe relacionarse con exactamente una propuesta o
+13. `historial_estado` debe relacionarse con exactamente una propuesta o
     un informe.
-15. Una notificación puede ser general o asociarse a una propuesta o a
+14. Una notificación puede ser general o asociarse a una propuesta o a
     un informe; no debe asociarse simultáneamente a ambos.
-16. Fechas de verificación coherentes con la declaración de carga.
-17. Rechazo en UP exige observación.
-18. Correcciones de decisiones exigen motivo.
-19. La fecha de finalización de asignación de Director no puede ser
+15. Fechas de verificación coherentes con la declaración de carga.
+16. Rechazo en UP exige observación.
+17. Correcciones de decisiones exigen motivo.
+18. La fecha de finalización de asignación de Director no puede ser
     anterior a su fecha de inicio.
-20. Los porcentajes de avance no se almacenan: Django los calcula a
+19. Los porcentajes de avance no se almacenan: Django los calcula a
     partir de campos obligatorios.
 
 Para propuestas/informes, un registro activo se define como no archivado
