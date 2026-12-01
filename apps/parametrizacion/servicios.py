@@ -5,10 +5,13 @@ uno propio; así no hace falta sembrar filas (la tabla exige un usuario).
 Los demás módulos leen con `obtener`, `obtener_entero` y `color_semaforo`.
 """
 from django.db import transaction
+from django.db.models import Q
 
 from apps.seguimiento.models import Auditoria
 
-from .models import Parametro
+from apps.usuarios.models import Estado
+
+from .models import Carrera, EstadoPeriodo, Parametro, PeriodoAcademico
 
 # clave: (valor inicial, o None si el equipo aún no lo definió, descripción)
 PARAMETROS_POR_DEFECTO = {
@@ -78,3 +81,66 @@ def color_semaforo(dias_en_revision):
     if dias <= obtener_entero('semaforo.amarillo_hasta_dias'):
         return 'amarillo'
     return 'rojo'
+
+
+# ---------------------------------------------------------------------------
+# Periodo académico por carrera (decisión D6 del PO)
+# ---------------------------------------------------------------------------
+
+def periodos_vigentes():
+    """Los periodos vigentes, con sus carreras ya cargadas."""
+    return (
+        PeriodoAcademico.objects.filter(estado=EstadoPeriodo.VIGENTE)
+        .prefetch_related('carreras')
+        .order_by('-fecha_inicio', 'nombre')
+    )
+
+
+def periodo_vigente_de(carrera):
+    """El periodo vigente que aplica a esa carrera, o None si no tiene."""
+    if carrera is None:
+        return None
+    return (
+        PeriodoAcademico.objects.filter(estado=EstadoPeriodo.VIGENTE)
+        .filter(Q(aplica_todas=True) | Q(carreras=carrera))
+        .distinct()
+        .order_by('-fecha_inicio', 'nombre')
+        .first()
+    )
+
+
+def carreras_en_conflicto(periodo, aplica_todas, carreras):
+    """Las carreras que ya tienen otro periodo vigente, con ese periodo.
+
+    `periodo` es el que se está guardando (None si es nuevo); `carreras` son
+    las marcadas cuando no aplica a todas. Devuelve una lista de pares
+    (carrera, otro_periodo) ordenada por el nombre de la carrera. Solo cuentan
+    las carreras activas: una inactiva no recibe propuestas.
+    """
+    otros = periodos_vigentes()
+    if periodo is not None and periodo.pk:
+        otros = otros.exclude(pk=periodo.pk)
+    activas = Carrera.objects.filter(estado=Estado.ACTIVO)
+    if aplica_todas:
+        buscadas = list(activas)
+    else:
+        ids = [carrera.pk for carrera in carreras]
+        buscadas = list(activas.filter(pk__in=ids))
+    choques = []
+    for carrera in sorted(buscadas, key=lambda c: c.nombre):
+        for otro in otros:
+            if otro.aplica_todas or carrera in otro.carreras.all():
+                choques.append((carrera, otro))
+                break
+    return choques
+
+
+def carreras_sin_periodo_vigente():
+    """Las carreras activas que hoy no pueden recibir propuestas."""
+    vigentes = list(periodos_vigentes())
+    if any(periodo.aplica_todas for periodo in vigentes):
+        return []
+    cubiertas = {carrera.pk for periodo in vigentes for carrera in periodo.carreras.all()}
+    return list(
+        Carrera.objects.filter(estado=Estado.ACTIVO).exclude(pk__in=cubiertas).order_by('nombre')
+    )

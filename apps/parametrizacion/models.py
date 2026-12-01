@@ -73,6 +73,12 @@ class PeriodoAcademico(models.Model):
     fecha_cierre_informe = models.DateField()
     estado = models.CharField(max_length=15, choices=EstadoPeriodo)
     fecha_creacion = models.DateTimeField(default=timezone.now, editable=False)
+    # Decisión D6 del PO: cada periodo dice a qué carreras aplica. Con
+    # `aplica_todas` aplica a todas, también a las que se creen después.
+    aplica_todas = models.BooleanField(default=True)
+    carreras = models.ManyToManyField(
+        Carrera, blank=True, through='PeriodoCarrera', related_name='periodos'
+    )
 
     class Meta:
         db_table = 'periodo_academico'
@@ -96,16 +102,32 @@ class PeriodoAcademico(models.Model):
                 condition=Q(fecha_cierre_informe__gt=F('fecha_cierre_propuesta')),
                 name='periodo_cierre_informe_posterior',
             ),
-            # Un solo periodo Vigente a la vez (BRD RN-11-02).
-            models.UniqueConstraint(
-                fields=['estado'],
-                condition=Q(estado=EstadoPeriodo.VIGENTE),
-                name='periodo_un_solo_vigente',
-            ),
+            # Ya no hay un solo vigente en todo el sistema: la regla es un
+            # solo vigente por carrera (D6), y la cuida el formulario con
+            # `servicios.carreras_en_conflicto`, porque depende de la tabla
+            # periodo_carrera y no se puede escribir como restricción.
         ]
 
     def __str__(self):
         return self.nombre
+
+
+class PeriodoCarrera(models.Model):
+    """Carreras a las que aplica un periodo que no es para todas (D6)."""
+
+    id_periodo_carrera = models.BigAutoField(primary_key=True)
+    periodo = models.ForeignKey(
+        PeriodoAcademico, on_delete=models.CASCADE, db_column='id_periodo_academico'
+    )
+    carrera = models.ForeignKey(Carrera, on_delete=models.PROTECT, db_column='id_carrera')
+
+    class Meta:
+        db_table = 'periodo_carrera'
+        verbose_name = 'carrera del periodo'
+        verbose_name_plural = 'carreras del periodo'
+        constraints = [
+            models.UniqueConstraint(fields=['periodo', 'carrera'], name='periodo_carrera_unico'),
+        ]
 
 
 class Actividad(models.Model):

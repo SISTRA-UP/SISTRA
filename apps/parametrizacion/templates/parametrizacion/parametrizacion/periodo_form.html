@@ -19,21 +19,9 @@
         </div>
         {% endif %}
 
-        {% if conflicto %}
-        <div class="alert alert-warning" role="alert">
-            El periodo <strong>{{ conflicto.nombre }}</strong> está vigente.
-            Pasará a Cerrado si guarda este periodo como vigente.
-            <div class="form-check mt-2">
-                <input class="form-check-input" type="checkbox" name="confirmar" value="1" id="confirmar">
-                <label class="form-check-label" for="confirmar">
-                    Entiendo y quiero continuar
-                </label>
-            </div>
-        </div>
-        {% endif %}
-
         <div class="row g-3">
             {% for campo in form %}
+            {% if campo.name != 'alcance' and campo.name != 'carreras' %}
             <div class="col-md-6">
                 <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">
                     {{ campo.label }}<span class="text-danger" aria-hidden="true"> *</span>
@@ -46,8 +34,37 @@
                 <div class="invalid-feedback d-block">{{ error }}</div>
                 {% endfor %}
             </div>
+            {% endif %}
             {% endfor %}
         </div>
+
+        {# D6: cada periodo dice a qué carreras aplica. #}
+        <fieldset class="mt-4" id="periodo-alcance">
+            <legend class="form-label fw-semibold fs-6">
+                {{ form.alcance.label }}<span class="text-danger" aria-hidden="true"> *</span>
+            </legend>
+            {% for opcion in form.alcance %}
+            <div class="form-check form-check-inline">
+                {{ opcion.tag }}
+                <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+            </div>
+            {% endfor %}
+            <div class="row g-2 mt-1" id="periodo-carreras">
+                {% for opcion in form.carreras %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="form-check">
+                        {{ opcion.tag }}
+                        <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="form-text mb-0">No hay carreras activas.</p>
+                {% endfor %}
+            </div>
+            {% for error in form.carreras.errors %}
+            <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+        </fieldset>
 
         <div class="d-flex justify-content-end gap-2 mt-4">
             <a class="btn btn-outline-secondary" href="{% url 'parametrizacion:periodos' %}">Cancelar</a>
@@ -55,4 +72,18 @@
         </div>
     </form>
 </section>
+<script>
+    // Con «Todas las carreras» las casillas no se usan: se deshabilitan.
+    (function () {
+        var radios = document.querySelectorAll('#periodo-alcance input[name="alcance"]');
+        var casillas = document.querySelectorAll('#periodo-carreras input[name="carreras"]');
+        function actualizar() {
+            var todas = document.querySelector('#periodo-alcance input[name="alcance"]:checked');
+            var deshabilitar = !todas || todas.value === 'todas';
+            casillas.forEach(function (casilla) { casilla.disabled = deshabilitar; });
+        }
+        radios.forEach(function (radio) { radio.addEventListener('change', actualizar); });
+        actualizar();
+    })();
+</script>
 {% endblock %}

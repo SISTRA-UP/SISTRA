@@ -412,7 +412,46 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         })
         # Debe renderizar el formulario con el mensaje (no redirigir)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'No hay un periodo académico vigente')
+        self.assertContains(resp, 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.')
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+    def _periodo(self, nombre, aplica_todas, *carreras):
+        hoy = timezone.localdate()
+        periodo = PeriodoAcademico.objects.create(
+            nombre=nombre,
+            fecha_inicio=hoy - timedelta(days=10),
+            fecha_fin=hoy + timedelta(days=150),
+            fecha_cierre_propuesta=hoy + timedelta(days=60),
+            fecha_cierre_informe=hoy + timedelta(days=120),
+            estado=EstadoPeriodo.VIGENTE,
+            aplica_todas=aplica_todas,
+        )
+        periodo.carreras.set(carreras)
+        return periodo
+
+    def test_d6_la_propuesta_queda_con_el_periodo_de_su_carrera(self):
+        """D6: con 2026-2 para otra carrera y 2026-2 Sistemas para la suya, toma el suyo."""
+        otra = Carrera.objects.create(facultad=self.facultad, nombre='Medicina', codigo='MED-1')
+        self.periodo.aplica_todas = False
+        self.periodo.save()
+        self.periodo.carreras.set([otra])
+        suyo = self._periodo('2026-2 Sistemas', False, self.carrera)
+
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'Con periodo'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(Propuesta.objects.get(proceso=self.proceso).periodo_academico, suyo)
+
+    def test_d6_si_solo_otra_carrera_tiene_periodo_no_se_crea_nada(self):
+        otra = Carrera.objects.create(facultad=self.facultad, nombre='Medicina', codigo='MED-1')
+        self.periodo.aplica_todas = False
+        self.periodo.save()
+        self.periodo.carreras.set([otra])
+
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'Sin periodo'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.')
         self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
 
     def test_crear_propuesta_asigna_version_plantilla(self):

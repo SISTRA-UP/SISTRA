@@ -23,6 +23,7 @@ MSG_01_06 = 'La fecha de fin no puede ser anterior a la de inicio.'
 MSG_01_07 = 'No pudimos guardar tu propuesta. Inténtalo de nuevo.'
 MSG_01_08 = 'Ya tienes una propuesta activa. Solo puedes crear otra si la actual fue rechazada.'
 MSG_SIN_HTML = 'No uses HTML ni scripts en el texto.'
+MSG_SIN_PERIODO_DE_LA_CARRERA = 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.'
 MSG_MAXIMO_TEXTO_LARGO = 'Máximo 20.000 caracteres.'
 
 # Decisión D11 del PO: cada campo de texto largo admite hasta 20.000 caracteres.

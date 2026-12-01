@@ -170,6 +170,36 @@ class DashboardVistasTests(TestCase):
         self.assertContains(respuesta, 'Notificaciones')
         self.assertContains(respuesta, 'Estudiante Test')
 
+    def test_d6_cada_rol_ve_el_periodo_de_su_carrera(self):
+        from datetime import date
+
+        from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico
+
+        otra = Carrera.objects.create(facultad=self.carrera.facultad, nombre='Medicina', codigo='MED-D6')
+        de_otra = PeriodoAcademico.objects.create(
+            nombre='2026-2 Medicina', fecha_inicio=date(2026, 8, 1), fecha_fin=date(2026, 12, 15),
+            fecha_cierre_propuesta=date(2026, 9, 1), fecha_cierre_informe=date(2026, 11, 30),
+            estado=EstadoPeriodo.VIGENTE, aplica_todas=False,
+        )
+        de_otra.carreras.set([otra])
+        suyo = PeriodoAcademico.objects.create(
+            nombre='2026-2 Sistemas', fecha_inicio=date(2026, 8, 1), fecha_fin=date(2026, 12, 15),
+            fecha_cierre_propuesta=date(2026, 9, 15), fecha_cierre_informe=date(2026, 11, 20),
+            estado=EstadoPeriodo.VIGENTE, aplica_todas=False,
+        )
+        suyo.carreras.set([self.carrera])
+        for usuario, ruta in ((self.estudiante_user, 'dashboard:estudiante'), (self.director_user, 'dashboard:director')):
+            self.client.force_login(usuario)
+            respuesta = self.client.get(reverse(ruta))
+            self.assertEqual(respuesta.context['periodo_vigente'], suyo)
+            self.assertContains(respuesta, 'Cierre propuestas: 15/09/2026')
+            self.assertContains(respuesta, 'Cierre informes: 20/11/2026')
+            self.assertNotContains(respuesta, '2026-2 Medicina')
+        self.client.force_login(self.admin)
+        respuesta = self.client.get(reverse('dashboard:administrador'))
+        self.assertContains(respuesta, '2026-2 Medicina')
+        self.assertContains(respuesta, '2026-2 Sistemas')
+
     def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
         # Los filtros se envían al panel de cada rol, no a dashboard:inicio, que redirige.
         url = reverse('dashboard:director')

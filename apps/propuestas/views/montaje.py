@@ -9,7 +9,8 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico, VersionPlantilla
+from apps.parametrizacion.models import VersionPlantilla
+from apps.parametrizacion.servicios import periodo_vigente_de
 from apps.personas.models import DirectorCarrera, EstadoInscripcion, Estudiante
 from apps.personas.services import inscripcion_activa
 from apps.procesos.models import ProcesoTrabajoSocial
@@ -22,6 +23,7 @@ from apps.propuestas.forms.montaje import (
     MSG_01_04,
     MSG_01_07,
     MSG_01_08,
+    MSG_SIN_PERIODO_DE_LA_CARRERA,
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
@@ -225,15 +227,10 @@ def inicio(request):
                                 },
                             )
 
-                        # Periodo vigente — sin fallback
-                        periodo_activo = PeriodoAcademico.objects.filter(
-                            estado=EstadoPeriodo.VIGENTE
-                        ).order_by('-fecha_inicio').first()
+                        # Periodo vigente de la carrera del estudiante (D6), sin fallback
+                        periodo_activo = periodo_vigente_de(proceso.estudiante_carrera.carrera)
                         if not periodo_activo:
-                            messages.error(
-                                request,
-                                'No hay un periodo académico vigente. Comunícate con tu Director.',
-                            )
+                            messages.error(request, MSG_SIN_PERIODO_DE_LA_CARRERA)
                             return render(
                                 request, 'propuestas/montaje/inicio.html',
                                 {

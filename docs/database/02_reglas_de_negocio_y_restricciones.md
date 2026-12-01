@@ -335,6 +335,9 @@ Se aprobaron estas reglas generales:
 5.  Una propuesta activa por proceso.
 6.  Un informe activo por propuesta.
 7.  Un solo Director activo por carrera, usando índice único parcial.
+    Una carrera tiene un solo periodo académico vigente a la vez
+    (decisión D6 del PO, reemplaza RN-11-02); lo valida Django al guardar
+    el periodo, porque depende de `periodo_carrera`.
 8.  Una sola versión vigente por plantilla, usando índice único parcial.
 9.  Una actividad del catálogo no se repite dentro del mismo proceso
     (`UNIQUE (id_proceso, id_actividad)`).

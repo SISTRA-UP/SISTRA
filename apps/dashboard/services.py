@@ -7,12 +7,8 @@ from django.urls import NoReverseMatch, reverse
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
 from apps.informes.views.aprobacion_semaforo import calcular_semaforo_informe
-from apps.parametrizacion.models import (
-    Actividad,
-    Carrera,
-    EstadoPeriodo,
-    PeriodoAcademico,
-)
+from apps.parametrizacion.models import Actividad, Carrera
+from apps.parametrizacion.servicios import periodo_vigente_de, periodos_vigentes
 from apps.personas.models import (
     Director,
     DirectorCarrera,
@@ -95,10 +91,6 @@ def _notificaciones_no_leidas(usuario, limite=10):
         .select_related('propuesta', 'informe')
         .order_by('-fecha_creacion')[:limite]
     )
-
-
-def _periodo_vigente():
-    return PeriodoAcademico.objects.filter(estado=EstadoPeriodo.VIGENTE).first()
 
 
 def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
@@ -264,7 +256,9 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
         'titulo_panel': 'Mi Trabajo Social',
         'subtitulo_panel': 'Consulta el estado de tu propuesta, informe y avance del proceso',
         'tipo_panel': 'estudiante',
-        'periodo_vigente': _periodo_vigente(),
+        'periodo_vigente': periodo_vigente_de(
+            inscripcion_actual.carrera if inscripcion_actual else None
+        ),
         'inscripciones': inscripciones,
         'inscripcion_actual': inscripcion_actual,
         'proceso': proceso,
@@ -518,7 +512,7 @@ def construir_contexto_director(usuario, filtros):
         'titulo_panel': 'Mis estudiantes',
         'subtitulo_panel': 'Seguimiento por carrera, estados de revisión y tiempos de respuesta',
         'tipo_panel': 'director',
-        'periodo_vigente': _periodo_vigente(),
+        'periodo_vigente': periodo_vigente_de(asignaciones[0].carrera if asignaciones else None),
         'asignaciones_director': asignaciones,
         'umbrales': umbrales,
         'tarjetas': tarjetas,
@@ -720,7 +714,8 @@ def construir_contexto_administrador(usuario, filtros):
         'titulo_panel': 'Administración',
         'subtitulo_panel': 'Panorama institucional de facultades, carreras, procesos y usuarios',
         'tipo_panel': 'administrador',
-        'periodo_vigente': _periodo_vigente(),
+        # El ADMO no tiene carrera: ve todos los vigentes con sus carreras.
+        'periodos_vigentes': list(periodos_vigentes()),
         'tarjetas': tarjetas,
         'resumen_carreras': resumen_carreras,
         'usuarios_listado': usuarios_listado,

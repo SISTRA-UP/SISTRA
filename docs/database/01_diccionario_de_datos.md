@@ -64,11 +64,32 @@ misma facultad mediante `UNIQUE (id_facultad, nombre)`.
   `fecha_cierre_informe`     DATE              NOT NULL
   `estado`                   VARCHAR(15)       NOT NULL; Vigente/Cerrado
   `fecha_creacion`           TIMESTAMP         NOT NULL, DEFAULT CURRENT_TIMESTAMP
+  `aplica_todas`             BOOLEAN           NOT NULL, DEFAULT TRUE
 
 Orden de las fechas: `fecha_fin` no anterior a `fecha_inicio`;
 `fecha_cierre_propuesta` dentro del periodo, y `fecha_cierre_informe`
-posterior a `fecha_cierre_propuesta` (BRD SISTRA-11). Solo puede haber un
-periodo Vigente a la vez (BRD RN-11-02), mediante un índice único parcial.
+posterior a `fecha_cierre_propuesta` (BRD SISTRA-11). El formulario exige
+además que los dos cierres queden entre el inicio y el fin.
+
+Periodo por carrera (decisión D6 del PO, 01/12/2026): con `aplica_todas`
+el periodo aplica a todas las carreras; si no, solo a las de
+`periodo_carrera`. Una carrera tiene un solo periodo Vigente a la vez.
+Reemplaza la regla RN-11-02 de un solo periodo Vigente en todo el
+sistema: el índice único parcial `periodo_un_solo_vigente` se quitó y la
+regla la valida Django al guardar el periodo, porque depende de
+`periodo_carrera`.
+
+### 1.3.1 `periodo_carrera`
+
+Carreras a las que aplica un periodo que no es para todas.
+
+  Campo                    Tipo PostgreSQL   Restricción / descripción
+  ------------------------ ----------------- --------------------------------------
+  `id_periodo_carrera`     BIGINT IDENTITY   PK
+  `id_periodo_academico`   BIGINT            FK a `periodo_academico`, NOT NULL, ON DELETE CASCADE
+  `id_carrera`             BIGINT            FK a `carrera`, NOT NULL
+
+UNIQUE (`id_periodo_academico`, `id_carrera`).
 
 ### 1.4 `actividad`
 
@@ -595,31 +616,32 @@ permitir una sola versión vigente por plantilla.
 1.  `facultad`
 2.  `carrera`
 3.  `periodo_academico`
-4.  `actividad`
-5.  `tipo_rechazo`
-6.  `usuario`
-7.  `rol`
-8.  `permiso`
-9.  `rol_permiso`
-10. `estudiante`
-11. `director`
-12. `estudiante_carrera`
-13. `director_carrera`
-14. `proceso_trabajo_social`
-15. `proceso_actividad`
-16. `propuesta`
-17. `informe`
-18. `historial_estado`
-19. `cargue_up`
-20. `historial_cargue_up`
-21. `documento_extra`
-22. `notificacion`
-23. `auditoria`
-24. `parametro`
-25. `plantilla`
-26. `version_plantilla`
+4.  `periodo_carrera`
+5.  `actividad`
+6.  `tipo_rechazo`
+7.  `usuario`
+8.  `rol`
+9.  `permiso`
+10. `rol_permiso`
+11. `estudiante`
+12. `director`
+13. `estudiante_carrera`
+14. `director_carrera`
+15. `proceso_trabajo_social`
+16. `proceso_actividad`
+17. `propuesta`
+18. `informe`
+19. `historial_estado`
+20. `cargue_up`
+21. `historial_cargue_up`
+22. `documento_extra`
+23. `notificacion`
+24. `auditoria`
+25. `parametro`
+26. `plantilla`
+27. `version_plantilla`
 
-**Total: 26 tablas.**
+**Total: 27 tablas.**
 
 ## 10. Observaciones para la implementación
 
