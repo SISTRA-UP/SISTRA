@@ -318,14 +318,16 @@ class DescargaPlantillaPropuestaEstudianteView(EstudianteOAdministradorMixin, Vi
     """Descarga la versión vigente de la plantilla de propuesta para el Estudiante.
 
     Accesible al Estudiante y al Administrador (ADMO).
-    Si no hay versión vigente cargada, devuelve 404 para que el módulo
-    de propuestas sepa que aún no hay plantilla disponible.
+    Si no hay versión vigente cargada en Parametrización, genera y descarga
+    la plantilla oficial de Word por defecto.
     URL: parametrizacion:plantilla_propuesta_estudiante
     """
 
     def get(self, request):
+        from io import BytesIO
         from django.conf import settings
-        from django.http import Http404
+        from apps.propuestas.services.plantilla_word import generar_docx_plantilla_oficial
+
         plantilla = Plantilla.objects.filter(tipo='propuesta', estado='Activo').order_by('pk').first()
         if plantilla:
             version = plantilla.versiones.filter(es_vigente=True).order_by('-numero_version', 'pk').first()
@@ -337,4 +339,10 @@ class DescargaPlantillaPropuestaEstudianteView(EstudianteOAdministradorMixin, Vi
                         as_attachment=True,
                         filename=version.nombre_archivo,
                     )
-        raise Http404('No hay versión vigente de la plantilla de propuesta.')
+        contenido = generar_docx_plantilla_oficial()
+        return FileResponse(
+            BytesIO(contenido),
+            as_attachment=True,
+            filename='plantilla_propuesta_trabajo_social.docx',
+            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        )
