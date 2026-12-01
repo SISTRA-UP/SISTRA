@@ -1,7 +1,7 @@
 """Formulario de montaje de informe (SISTRA-06).
 
 Validaciones:
-- Cada campo: mínimo 50 y máximo 1000 caracteres al enviar.
+- Cada campo: mínimo 50 al enviar y máximo 20.000 siempre (D11 del PO).
 - Guardar borrador: no exige mínimo, solo máximo.
 """
 
@@ -22,7 +22,8 @@ MSG_06_05 = (
 )
 
 MINIMO_CARACTERES = 50
-MAXIMO_CARACTERES = 1000
+MAXIMO_CARACTERES = 20000
+MSG_MAXIMO_CARACTERES = 'Máximo 20.000 caracteres.'
 
 
 class InformeForm(forms.ModelForm):
@@ -40,7 +41,7 @@ class InformeForm(forms.ModelForm):
         ),
         max_length=MAXIMO_CARACTERES,
         required=False,
-        error_messages={'max_length': f'Máximo {MAXIMO_CARACTERES} caracteres.'},
+        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
     )
     conclusiones = forms.CharField(
         widget=forms.Textarea(
@@ -53,7 +54,7 @@ class InformeForm(forms.ModelForm):
         ),
         max_length=MAXIMO_CARACTERES,
         required=False,
-        error_messages={'max_length': f'Máximo {MAXIMO_CARACTERES} caracteres.'},
+        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
     )
     recomendaciones = forms.CharField(
         widget=forms.Textarea(
@@ -66,7 +67,7 @@ class InformeForm(forms.ModelForm):
         ),
         max_length=MAXIMO_CARACTERES,
         required=False,
-        error_messages={'max_length': f'Máximo {MAXIMO_CARACTERES} caracteres.'},
+        error_messages={'max_length': MSG_MAXIMO_CARACTERES},
     )
 
     class Meta:

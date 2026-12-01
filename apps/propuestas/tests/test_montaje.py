@@ -318,6 +318,21 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(propuesta.estado, EstadoTramite.EN_REVISION)
         self.assertNotIn('ronograma', self.client.get(url).content.decode())
 
+    def test_d11_los_textos_largos_admiten_20000_caracteres(self):
+        """D11: 20.000 caracteres se guardan; 20.001 dan el mensaje y no se guardan."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Largo', 'justificacion': 'J' * 20000})
+        self.assertEqual(resp.status_code, 302)
+        propuesta = Propuesta.objects.get(proceso=self.proceso)
+        self.assertEqual(len(propuesta.justificacion), 20000)
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Largo', 'justificacion': 'K' * 20001})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Máximo 20.000 caracteres.')
+        self.assertContains(resp, 'maxlength="20000"')
+        propuesta.refresh_from_db()
+        self.assertEqual(propuesta.justificacion, 'J' * 20000)
+
     def test_enviar_completo_exitoso_y_notifica_y_auditoria(self):
         """Al completar todos los campos, el envío pasa a EN_REVISION, notifica y audita."""
         self.client.force_login(self.user_estudiante)

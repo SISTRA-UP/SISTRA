@@ -5,6 +5,7 @@ Solo el responsable de este requisito edita este archivo.
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -15,6 +16,7 @@ from apps.personas.models import Director, DirectorCarrera
 # Un solo lugar para el dominio: lo define el login (SISTRA-13), que es quien lo exige.
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import ROL_ADMINISTRADOR, Estado, Permiso, Rol, RolPermiso
+from apps.usuarios.validadores import MSG_CEDULA, validar_cedula
 
 Usuario = get_user_model()
 
@@ -200,6 +202,8 @@ class UsuarioForm(forms.ModelForm):
         help_texts = {
             'correo_institucional': 'Con este correo entra al sistema (RG-14).',
         }
+        # Mismo mensaje que el resto de la regla (D10), también para la de 16.
+        error_messages = {'cedula': {'max_length': MSG_CEDULA}}
         widgets = {
             'nombre': forms.TextInput(attrs={'class': 'form-control', 'autofocus': True}),
             'cedula': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
@@ -248,6 +252,20 @@ class UsuarioForm(forms.ModelForm):
             .select_related('carrera')
             .first()
         )
+
+    def clean_cedula(self):
+        """Solo números, de 5 a 15 dígitos (D10), igual que en el registro.
+
+        Una cédula que ya estaba guardada y no se cambia se deja pasar: si no,
+        un usuario creado antes de esta regla no se podría volver a editar.
+        """
+        cedula = (self.cleaned_data.get('cedula') or '').strip()
+        if self.instance.pk and cedula == self.instance.cedula:
+            return cedula
+        try:
+            return validar_cedula(cedula)
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0], code='cedula_invalida')
 
     def clean_correo_institucional(self):
         """Solo el dominio institucional, y normalizado.

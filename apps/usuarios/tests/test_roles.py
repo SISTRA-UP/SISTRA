@@ -1014,6 +1014,32 @@ class CrearUsuarios(BaseRoles):
             campos, {'nombre', 'cedula', 'correo_institucional', 'rol', 'carrera'}
         )
 
+    def test_la_cedula_tiene_que_ser_de_5_a_15_numeros(self):
+        """D10: Usuarios da el mismo mensaje que el registro de estudiantes."""
+        for cedula in ('1234', '1234567890123456', '12a45', '\u00b9\u00b2\u00b3\u2074\u2075'):
+            respuesta = self.crear(cedula=cedula)
+            self.assertEqual(respuesta.status_code, 200, f'pasó la cédula {cedula}')
+            self.assertContains(respuesta, 'La cédula debe tener solo números, de 5 a 15 dígitos.')
+        self.assertFalse(Usuario.objects.filter(nombre='Laura Peña').exists())
+        for numero, cedula in enumerate(('12345', '123456789012345')):
+            self.crear(cedula=cedula, correo_institucional=f'laura.{numero}@unipamplona.edu.co')
+            self.assertTrue(Usuario.objects.filter(cedula=cedula).exists(), cedula)
+
+    def test_una_cedula_vieja_que_no_cambia_deja_editar(self):
+        """Un usuario creado antes de la regla de 5 dígitos se sigue pudiendo editar."""
+        viejo = self.crear_usuario('viejo@unipamplona.edu.co', nombre='Viejo', cedula='123')
+        formulario = UsuarioForm(
+            data={
+                'nombre': 'Viejo Corregido',
+                'cedula': '123',
+                'correo_institucional': 'viejo@unipamplona.edu.co',
+                'rol': viejo.rol_id,
+                'carrera': '',
+            },
+            instance=viejo,
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
+
     def test_sin_el_permiso_no_se_puede_crear(self):
         miron = self.crear_usuario(
             'solo.mira@unipamplona.edu.co',

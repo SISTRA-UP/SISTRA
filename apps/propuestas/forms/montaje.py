@@ -6,6 +6,7 @@ import re
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxLengthValidator
 
 from apps.parametrizacion.servicios import obtener_entero
 from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
@@ -22,6 +23,10 @@ MSG_01_06 = 'La fecha de fin no puede ser anterior a la de inicio.'
 MSG_01_07 = 'No pudimos guardar tu propuesta. Inténtalo de nuevo.'
 MSG_01_08 = 'Ya tienes una propuesta activa. Solo puedes crear otra si la actual fue rechazada.'
 MSG_SIN_HTML = 'No uses HTML ni scripts en el texto.'
+MSG_MAXIMO_TEXTO_LARGO = 'Máximo 20.000 caracteres.'
+
+# Decisión D11 del PO: cada campo de texto largo admite hasta 20.000 caracteres.
+MAXIMO_TEXTO_LARGO = 20000
 
 _ETIQUETA_HTML = re.compile(r'<[^>]*>|[<>]')
 
@@ -138,6 +143,12 @@ class PropuestaMontajeForm(forms.ModelForm):
 
         for nombre, campo in self.fields.items():
             campo.required = False  # En borrador ningún campo es obligatorio
+            if isinstance(campo.widget, forms.Textarea):
+                campo.max_length = MAXIMO_TEXTO_LARGO
+                campo.widget.attrs['maxlength'] = MAXIMO_TEXTO_LARGO
+                campo.validators.append(
+                    MaxLengthValidator(MAXIMO_TEXTO_LARGO, message=MSG_MAXIMO_TEXTO_LARGO)
+                )
             campo.es_obligatorio_envio = nombre in CAMPOS_OBLIGATORIOS_ENVIO
             if campo.es_obligatorio_envio:
                 campo.widget.attrs['data-required'] = 'true'

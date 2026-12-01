@@ -11,7 +11,6 @@ el CSV y el formulario se fueran separando con el tiempo.
 
 import csv
 import io
-import re
 import unicodedata
 from contextlib import contextmanager, suppress
 
@@ -32,6 +31,8 @@ from apps.seguimiento.models import Auditoria
 # Un solo lugar para el dominio: lo define el login (SISTRA-13), que es quien lo exige.
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import Estado, Rol
+# La regla de la cédula (D10) es la misma del CSV, el uno a uno y Usuarios.
+from apps.usuarios.validadores import CEDULA, MSG_CEDULA
 
 Usuario = get_user_model()
 
@@ -44,12 +45,6 @@ INSCRITO = 'inscrito'
 OMITIDO = 'omitido'
 
 COLUMNAS_DEL_CSV = ('nombre', 'cedula', 'correo', 'carrera')
-
-# `str.isdigit()` no sirve para validar una cédula: acepta superíndices (`1²3`)
-# y dígitos árabe-índicos (`١٢٣`), que quedarían guardados en la columna y nunca
-# volverían a coincidir con la cédula real. La cédula es la clave de identidad
-# de todo el contrato, así que se exige dígitos ASCII y nada más.
-CEDULA = re.compile(r'[0-9]{1,15}\Z')
 
 # Los dos límites del cargue los configura el ADMO en SISTRA-11 y aquí solo se
 # leen: el tamaño en MB y el máximo de filas (BRD §5.12, NUM-FILAS-CSV). Los
@@ -314,7 +309,7 @@ def _validar(nombre, cedula, correo):
     if not cedula:
         raise FilaInvalida('Falta la cédula.')
     if not CEDULA.match(cedula):
-        raise FilaInvalida('La cédula debe tener solo dígitos (máximo 15).')
+        raise FilaInvalida(MSG_CEDULA)
     if not correo:
         raise FilaInvalida('Falta el correo institucional.')
     if len(correo) > 254:
@@ -546,6 +541,8 @@ class RegistroEstudianteForm(forms.Form):
     )
     cedula = forms.CharField(
         max_length=15,
+        # Mismo mensaje que el resto de la regla (D10), también para la de 16.
+        error_messages={'max_length': MSG_CEDULA},
         label='Cédula',
         widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
     )

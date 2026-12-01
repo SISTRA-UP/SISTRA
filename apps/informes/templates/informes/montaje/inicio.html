@@ -282,7 +282,8 @@
 <script>
 document.addEventListener('DOMContentLoaded', function() {
     const MINIMO = {{ minimo_caracteres }};
-    const MAXIMO = 1000;
+    const MAXIMO = {{ maximo_caracteres }};
+    const MSG_MAXIMO = '{{ msg_maximo_caracteres|escapejs }}';
     const campos = ['id_resultados', 'id_conclusiones', 'id_recomendaciones'];
     const barra = document.getElementById('barra-progreso');
     const badge = document.getElementById('badge-avance');
@@ -330,7 +331,7 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (errorDiv) {
                         errorDiv.style.display = 'block';
                         if (valor.length > MAXIMO) {
-                            errorDiv.textContent = 'Máximo ' + MAXIMO + ' caracteres.';
+                            errorDiv.textContent = MSG_MAXIMO;
                         } else {
                             errorDiv.textContent = 'Completa este campo (mínimo ' + MINIMO + ' caracteres).';
                         }
