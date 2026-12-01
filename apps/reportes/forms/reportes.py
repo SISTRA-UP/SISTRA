@@ -46,6 +46,12 @@ class FormularioReporte(forms.Form):
         error_messages={'required': MSG_FECHAS_OBLIGATORIAS},
     )
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        hoy = timezone.localdate().isoformat()
+        self.fields['filterDateStart'].widget.attrs['max'] = hoy
+
     def clean(self):
         cleaned_data = super().clean()
 
