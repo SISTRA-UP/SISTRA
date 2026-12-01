@@ -423,6 +423,52 @@ def editar_usuario(request, id_usuario):
     )
 
 
+def _tramites_vigentes(**filtro):
+    """Propuestas no rechazadas ni archivadas cuyo proceso no terminó (D12).
+
+    El proceso termina cuando su informe queda «Aprobado en UP».
+    """
+    from apps.informes.models import Informe
+    from apps.propuestas.models import EstadoTramite, Propuesta
+
+    terminadas = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).values('propuesta_id')
+    return (
+        Propuesta.objects.filter(archivada=False, **filtro)
+        .exclude(estado=EstadoTramite.RECHAZADO)
+        .exclude(pk__in=terminadas)
+    )
+
+
+def _motivo_para_no_inactivar(usuario):
+    """El mensaje que impide inactivar a este usuario, o None (decisión D12 del PO)."""
+    from apps.informes.models import Informe
+    from apps.personas.models import DirectorCarrera
+    from apps.propuestas.models import EstadoTramite
+
+    propuesta = _tramites_vigentes(
+        proceso__estudiante_carrera__estudiante__usuario=usuario
+    ).order_by('-pk').first()
+    if propuesta is not None:
+        informe = (
+            Informe.objects.filter(propuesta=propuesta, archivado=False)
+            .exclude(estado=EstadoTramite.RECHAZADO).order_by('-pk').first()
+        )
+        tramite = informe or propuesta
+        return (
+            f'No se puede inactivar a {usuario.nombre}: tiene un trámite vigente '
+            f'({tramite.codigo} en {tramite.estado}).'
+        )
+    for asignacion in DirectorCarrera.objects.filter(
+        director__usuario=usuario, activo=True
+    ).select_related('carrera'):
+        if _tramites_vigentes(proceso__estudiante_carrera__carrera=asignacion.carrera).exists():
+            return (
+                f'No se puede inactivar a {usuario.nombre}: es el Director de '
+                f'{asignacion.carrera.nombre} y hay trámites vigentes. Asigna otro Director primero.'
+            )
+    return None
+
+
 @requiere_permiso('usuario.inactivar')
 @require_POST
 def cambiar_estado_usuario(request, id_usuario):
@@ -435,6 +481,16 @@ def cambiar_estado_usuario(request, id_usuario):
     if usuario.pk == request.user.pk:
         messages.error(request, 'No puedes inactivar tu propia cuenta.')
         return redirect('usuarios:usuarios')
+
+    if usuario.estado == Estado.ACTIVO:
+        motivo = _motivo_para_no_inactivar(usuario)
+        if motivo:
+            _auditar(
+                request, 'Cambiar estado de usuario', 'usuario', usuario.pk, motivo,
+                resultado=RESULTADO_FALLO,
+            )
+            messages.error(request, motivo)
+            return redirect('usuarios:usuarios')
 
     anterior = usuario.estado
     usuario.estado = _alternar(usuario.estado)

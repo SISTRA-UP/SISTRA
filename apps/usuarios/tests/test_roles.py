@@ -876,6 +876,62 @@ class InactivarUsuarios(BaseRoles):
         self.client.post(reverse('usuarios:usuario_estado', args=[self.estudiante.pk]))
         self.assertTrue(ProcesoTrabajoSocial.objects.filter(pk=proceso.pk).exists())
 
+    def crear_propuesta(self, estado, codigo='PROP-B1'):
+        from datetime import timedelta
+
+        from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico
+        from apps.propuestas.models import Propuesta
+
+        hoy = timezone.localdate()
+        periodo = PeriodoAcademico.objects.create(
+            nombre=f'2026-{codigo[-1]}', fecha_inicio=hoy, fecha_fin=hoy + timedelta(days=100),
+            fecha_cierre_propuesta=hoy + timedelta(days=30), fecha_cierre_informe=hoy + timedelta(days=90),
+            estado=EstadoPeriodo.CERRADO,
+        )
+        return Propuesta.objects.create(
+            proceso=self.crear_tramite(), periodo_academico=periodo, codigo=codigo,
+            titulo='Trámite', estado=estado,
+        )
+
+    def intentar_inactivar(self, usuario):
+        return self.client.post(reverse('usuarios:usuario_estado', args=[usuario.pk]), follow=True)
+
+    def test_d12_estudiante_con_tramite_vigente_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.EN_REVISION)
+        respuesta = self.intentar_inactivar(self.estudiante)
+        self.assertContains(respuesta, 'No se puede inactivar a Juan Ruiz: tiene un trámite vigente (PROP-B1 en En revisión).')
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.ACTIVO)
+        self.assertTrue(Auditoria.objects.filter(accion='Cambiar estado de usuario', resultado='Fallo').exists())
+
+    def test_d12_estudiante_con_la_propuesta_rechazada_si_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.RECHAZADO)
+        self.intentar_inactivar(self.estudiante)
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.INACTIVO)
+
+    def test_d12_el_director_de_una_carrera_con_tramites_vigentes_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.BORRADOR)
+        director = self.crear_usuario('carlos.rincon@unipamplona.edu.co', nombre='Carlos Rincón', cedula='1012345679', rol=Rol.objects.get(nombre='Director'))
+        DirectorCarrera.objects.create(
+            director=Director.objects.create(usuario=director), carrera=self.inscripcion.carrera,
+            fecha_inicio=timezone.localdate(), activo=True,
+        )
+        respuesta = self.intentar_inactivar(director)
+        self.assertContains(
+            respuesta,
+            'No se puede inactivar a Carlos Rincón: es el Director de Ingeniería de Sistemas y hay trámites vigentes. Asigna otro Director primero.',
+        )
+        self.assertContains(respuesta, 'No se puede inactivar a un estudiante con un trámite vigente ni a un Director que sea el único activo de su carrera.')
+        director.refresh_from_db()
+        self.assertEqual(director.estado, Estado.ACTIVO)
+
     def test_la_pantalla_ofrece_inactivar(self):
         respuesta = self.client.get(reverse('usuarios:usuarios'))
         self.assertEqual(respuesta.status_code, 200)
