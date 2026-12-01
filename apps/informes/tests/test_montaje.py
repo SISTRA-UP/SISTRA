@@ -292,7 +292,28 @@ class MontajeInformeTests(TestCase):
         informe = Informe.objects.filter(propuesta=self.propuesta).first()
         self.assertTrue(Auditoria.objects.filter(id_registro_afectado=informe.id_informe, accion='Enviar informe').exists())
 
-
+    def test_mensaje_del_sistema_sale_una_sola_vez(self):
+        """R10: los mensajes los pinta solo la plantilla base, no se duplican en la tarjeta."""
+        self._login()
+        self._crear_informe(EstadoTramite.EN_REVISION)
+        
+        data = {
+            'accion': 'guardar_borrador', 
+            'resultados': TEXTO_VALIDO, 
+            'conclusiones': TEXTO_VALIDO, 
+            'recomendaciones': TEXTO_VALIDO
+        }
+        response = self.client.post(reverse('informes:montaje'), data, follow=True)
+        
+        mensajes = [str(m) for m in response.context['messages']]
+        self.assertTrue(mensajes, "No se encontraron mensajes en la respuesta")
+        
+        # Verifica que el mensaje solo aparezca 1 vez en todo el contenido HTML
+        self.assertEqual(
+            response.content.decode().count(mensajes[0]), 
+            1, 
+            f"El mensaje '{mensajes[0]}' aparece más de una vez en el HTML"
+        )
 # ==============================================================================
 # PRUEBAS DE CONCURRENCIA REAL (E3 y E4)
 # Se usa TransactionTestCase porque TestCase envuelve todo en una transacción
