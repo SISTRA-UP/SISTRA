@@ -27,6 +27,7 @@ urlpatterns = [
     path('estados/rechazos/nuevo/', estados.CrearTipoRechazoView.as_view(), name='rechazo_nuevo'),
     path('estados/rechazos/<int:pk>/editar/', estados.EditarTipoRechazoView.as_view(), name='rechazo_editar'),
     path('estados/rechazos/<int:pk>/eliminar/', estados.EliminarTipoRechazoView.as_view(), name='rechazo_eliminar'),
+    path('estados/rechazos/<int:pk>/mover/', estados.MoverTipoRechazoView.as_view(), name='rechazo_mover'),
     # Formularios (D4)
     path('formularios/', formularios.FormulariosView.as_view(), name='formularios'),
     path('formularios/campos/nuevo/', formularios.CampoGuardarView.as_view(), name='campo_nuevo'),

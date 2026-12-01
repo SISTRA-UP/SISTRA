@@ -70,7 +70,7 @@ class DecisionInformeForm(forms.Form):
         self.fields["tipo_rechazo"].queryset = (
             TipoRechazo.objects.filter(
                 estado=Estado.ACTIVO,
-            ).order_by("nombre")
+            ).order_by("orden", "nombre")
         )
 
     def clean(self):

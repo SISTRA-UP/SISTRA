@@ -117,6 +117,11 @@ Los valores concretos están pendientes de confirmación.
   `nombre`            VARCHAR(100)      NOT NULL, UNIQUE
   `descripcion`       TEXT              NULL
   `estado`            VARCHAR(15)       NOT NULL; Activo/Inactivo
+  `orden`             SMALLINT          NOT NULL, DEFAULT 0
+
+`orden` es el orden en que el Director ve las causales al rechazar
+(decisión D7 del PO, 01/12/2026); los que ya existían quedaron numerados
+por nombre. Un tipo usado en alguna decisión no se borra: se inactiva.
 
 ### 1.6 `lista_opciones`
 

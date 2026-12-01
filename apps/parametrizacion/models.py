@@ -167,6 +167,8 @@ class TipoRechazo(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.TextField(blank=True)
     estado = models.CharField(max_length=15, choices=Estado)
+    # D7: orden en que el Director ve las causales al rechazar.
+    orden = models.SmallIntegerField(default=0)
 
     class Meta:
         db_table = 'tipo_rechazo'

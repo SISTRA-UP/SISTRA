@@ -267,7 +267,7 @@ def bandeja(request: HttpRequest) -> HttpResponse:
             }
         )
 
-    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     contexto = {
         'asignacion': asignacion,

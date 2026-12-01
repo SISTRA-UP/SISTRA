@@ -60,7 +60,7 @@ class AccionMasivaForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     def clean_propuestas_ids(self) -> list[int]:
         # Soporta tanto lista de inputs en HTML (getlist) como cadena separada por comas
