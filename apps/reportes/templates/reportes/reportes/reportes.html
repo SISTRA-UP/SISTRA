@@ -105,6 +105,26 @@ document.addEventListener('DOMContentLoaded', function () {
     const textoBoton = document.getElementById('textoBoton');
     const alerta = document.getElementById('alertaProgreso');
 
+    const fechaDesde = document.getElementById('id_filterDateStart');
+    const fechaHasta = document.getElementById('id_filterDateEnd');
+
+    function actualizarFechaMinima() {
+        if (!fechaDesde || !fechaHasta) {
+            return;
+        }
+
+        if (fechaDesde.value) {
+            fechaHasta.min = fechaDesde.value;
+        } else {
+            fechaHasta.removeAttribute('min');
+        }
+    }
+
+    if (fechaDesde && fechaHasta) {
+        actualizarFechaMinima();
+        fechaDesde.addEventListener('change', actualizarFechaMinima);
+    }
+
     if (!formulario || !boton) {
         return;
     }
