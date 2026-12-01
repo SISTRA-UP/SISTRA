@@ -37,91 +37,6 @@
         min-height: 100vh;
     }
 
-    /* Header institucional */
-    .sistra-header {
-        background: linear-gradient(135deg, var(--up-azul) 0%, #004080 100%);
-        color: #fff;
-        position: relative;
-        box-shadow: 0 2px 12px rgba(0,51,102,0.18);
-    }
-    .sistra-header::after {
-        content: '';
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 6px;
-        background: linear-gradient(90deg, var(--up-rojo) 0%, var(--up-rojo) 35%, rgba(173, 51, 51, 0.45) 80%, transparent 100%);
-        clip-path: polygon(0 0, 100% calc(100% - 2px), 100% 100%, 0 100%);
-    }
-    .sistra-header-inner {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 10px 0;
-        gap: 16px;
-    }
-    .sistra-brand {
-        display: flex;
-        align-items: center;
-        gap: 14px;
-        text-decoration: none;
-        color: #fff;
-    }
-    .sistra-brand:hover { color: #fff; }
-    .sistra-logo-wrap {
-        width: 44px;
-        height: 44px;
-        background: rgba(255,255,255,0.15);
-        border-radius: 10px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 1.5rem;
-    }
-    .sistra-brand-text {
-        display: flex;
-        flex-direction: column;
-        line-height: 1.2;
-    }
-    .sistra-brand-name {
-        font-weight: 700;
-        font-size: 1.2rem;
-        letter-spacing: 1px;
-    }
-    .sistra-brand-sub {
-        font-size: 0.72rem;
-        color: rgba(255,255,255,0.75);
-        font-weight: 400;
-        letter-spacing: 0.3px;
-    }
-    .sistra-user-info {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-size: 0.875rem;
-        color: rgba(255,255,255,0.92);
-    }
-    .sistra-user-avatar {
-        width: 36px;
-        height: 36px;
-        border-radius: 50%;
-        background: rgba(255,255,255,0.18);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        flex-shrink: 0;
-        font-size: 1.15rem;
-    }
-    .sistra-user-name {
-        font-weight: 500;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 200px;
-    }
-
     /* Layout principal */
     .sistra-main {
         max-width: 1080px;
@@ -545,12 +460,6 @@
 
     /* Responsive */
     @media (max-width: 767.98px) {
-        .sistra-header-inner { padding: 8px 0; }
-        .sistra-brand-name { font-size: 1.05rem; }
-        .sistra-brand-sub { font-size: 0.65rem; }
-        .sistra-user-name { display: none; }
-        .sistra-logo-wrap { width: 38px; height: 38px; }
-
         .up-card { padding: 20px 16px; }
 
         .project-info-grid {
@@ -600,27 +509,6 @@
 {% endblock %}
 
 {% block contenido %}
-<!-- Header institucional -->
-<header class="sistra-header">
-    <div class="container sistra-header-inner">
-        <a href="/" class="sistra-brand" title="Ir a Inicio">
-            <div class="sistra-logo-wrap">
-                <i class="bi bi-mortarboard-fill"></i>
-            </div>
-            <div class="sistra-brand-text">
-                <span class="sistra-brand-name">SISTRA UP</span>
-                <span class="sistra-brand-sub">Universidad de Pamplona</span>
-            </div>
-        </a>
-        <div class="sistra-user-info">
-            <div class="sistra-user-avatar">
-                <i class="bi bi-person-fill"></i>
-            </div>
-            <span class="sistra-user-name">{% if request.user.nombre %}{{ request.user.nombre }}{% else %}{{ request.user.nombre_usuario|default:"Estudiante" }}{% endif %}</span>
-        </div>
-    </div>
-</header>
-
 <!-- Contenido principal -->
 <main class="sistra-main mt-4 mb-5">
 
