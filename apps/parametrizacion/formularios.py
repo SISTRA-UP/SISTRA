@@ -323,3 +323,26 @@ class FormularioAdministrableMixin:
         if datos is None and self.initial and self.instance and self.instance.pk:
             datos = {c.clave: self.initial.get(c.clave, self.valor_guardado(c)) for c in self.config}
         return avance(self.instance, self.nombre_formulario, datos)
+
+
+def campos_para_mostrar(instancia, formulario):
+    """[{etiqueta, valor, largo, tipo}] de los campos activos, en orden (D4).
+
+    Para el detalle del Director, el PDF y lo que ve el estudiante: las fechas
+    en dd/mm/aaaa y lo vacío como «—».
+    """
+    filas = []
+    for campo in campos_activos(formulario):
+        valor = _de_json(campo, leer_valor(instancia, campo))
+        if isinstance(valor, date):
+            texto = valor.strftime('%d/%m/%Y')
+        else:
+            texto = str(valor).strip() if valor not in (None, '') else ''
+        filas.append({
+            'clave': campo.clave,
+            'etiqueta': campo.etiqueta,
+            'valor': texto or '—',
+            'largo': campo.tipo == TipoCampo.TEXTO_LARGO,
+            'tipo': campo.tipo,
+        })
+    return filas

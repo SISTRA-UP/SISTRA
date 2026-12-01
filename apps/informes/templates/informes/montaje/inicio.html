@@ -64,18 +64,14 @@
                         <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Título</small>
                         <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.titulo }}</p>
                     </div>
+                    {# D4: hasta seis campos cortos activos de la propuesta. #}
+                    {% campos_cortos_de_la_propuesta propuesta as cortos %}
+                    {% for campo in cortos %}
                     <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Entidad</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.entidad }}</p>
+                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">{{ campo.etiqueta }}</small>
+                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ campo.valor }}</p>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Población Beneficiada</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.poblacion_beneficiada }}</p>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Zona</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.zona }}</p>
-                    </div>
+                    {% endfor %}
                     <div class="col-12 col-md-6">
                         <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Periodo Académico</small>
                         <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.periodo_academico.nombre }}</p>

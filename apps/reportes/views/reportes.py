@@ -111,9 +111,11 @@ def reportes(request):
     fecha_desde = formulario.cleaned_data['filterDateStart']
     fecha_hasta = formulario.cleaned_data['filterDateEnd']
 
+    filtros = formulario.filtros()
     detalle_rango = (
         f'Fecha desde: {fecha_desde:%d/%m/%Y} | '
         f'Fecha hasta: {fecha_hasta:%d/%m/%Y}'
+        + ''.join(f' | {clave}: {valor}' for clave, valor in filtros.items())
     )
 
     try:
@@ -121,6 +123,7 @@ def reportes(request):
             request.user,
             date_start=fecha_desde,
             date_end=fecha_hasta,
+            filtros=filtros,
         )
 
         if not datos['aprobados'] and not datos['rechazados']:

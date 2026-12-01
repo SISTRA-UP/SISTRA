@@ -1007,12 +1007,26 @@ document.addEventListener('DOMContentLoaded', function () {
                     document.getElementById('det-est-cedula').value = (data.estudiante && data.estudiante.cedula) || 'No registrado';
                     document.getElementById('det-est-programa').value = (data.estudiante && data.estudiante.programa) || data.programa || 'No registrado';
                     document.getElementById('det-titulo').value = data.titulo || 'Sin título registrado';
-                    document.getElementById('det-descripcion').value = data.objetivos || data.justificacion || 'No registrado';
-                    document.getElementById('det-entidad').value = data.entidad || 'No registrada';
-                    document.getElementById('det-sector-entidad').value = data.sector_entidad || 'No registrado';
-                    
-                    document.getElementById('det-fecha-inicio').value = data.fecha_inicio || 'No registrado';
-                    document.getElementById('det-fecha-fin').value = data.fecha_fin || 'No registrado';
+                    // D4: los campos salen de Formularios; cortos en la ficha, largos en Contenido.
+                    const pintarCampo = (contenedor, campo) => {
+                        const caja = document.createElement('div');
+                        const etiqueta = document.createElement('label');
+                        etiqueta.className = 'fl';
+                        etiqueta.textContent = campo.etiqueta;
+                        const valor = document.createElement(campo.largo ? 'textarea' : 'input');
+                        valor.className = 'ro';
+                        valor.readOnly = true;
+                        valor.value = campo.valor;
+                        valor.setAttribute('aria-label', campo.etiqueta);
+                        if (campo.largo) { valor.style.height = '90px'; valor.style.resize = 'none'; }
+                        caja.append(etiqueta, valor);
+                        contenedor.appendChild(caja);
+                    };
+                    const cortos = document.getElementById('det-campos-cortos');
+                    const largos = document.getElementById('det-campos-largos');
+                    cortos.replaceChildren();
+                    largos.replaceChildren();
+                    (data.campos || []).filter(c => c.clave !== 'titulo').forEach(c => pintarCampo(c.largo ? largos : cortos, c));
 
                     // Visor y descarga de documento PDF (EX-06)
                     const btnDescargar = document.getElementById('det-btn-descargar');
@@ -1032,19 +1046,6 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
 
                     // 2. Contenido detallado del proyecto (Pestaña 2)
-                    document.getElementById('det-objetivos-full').value = data.objetivos || 'Sin objetivos registrados en el formulario.';
-                    document.getElementById('det-justificacion-full').value = data.justificacion || 'Sin justificación registrada en el formulario.';
-                    document.getElementById('det-necesidad').value = data.identificacion_necesidad || 'Sin necesidad identificada.';
-                    document.getElementById('det-resena').value = data.resena_historica || 'Sin reseña histórica registrada.';
-                    document.getElementById('det-referente').value = data.referente_teorico || 'Sin referentes teóricos registrados.';
-                    document.getElementById('det-impacto').value = data.impacto_social || 'Sin impacto social registrado.';
-                    document.getElementById('det-propuesta-social').value = data.propuesta_social || 'Sin propuesta social registrada.';
-                    document.getElementById('det-poblacion-beneficiada').value = data.poblacion_beneficiada || 'No especificada';
-                    document.getElementById('det-identificacion-poblacion').value = data.identificacion_poblacion || 'No especificada';
-                    document.getElementById('det-zona').value = data.zona || 'No registrada';
-                    document.getElementById('det-area').value = data.area || 'No registrada';
-                    document.getElementById('det-sector-ubi').value = data.sector || 'No registrado';
-                    document.getElementById('det-unidad').value = data.unidad || 'No registrada';
 
 
                     // 4. Historial de revisiones (Pestaña 4)

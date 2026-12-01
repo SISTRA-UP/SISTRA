@@ -26,6 +26,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.parametrizacion.formularios import campos_para_mostrar
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
 from apps.parametrizacion.models import TipoRechazo
@@ -365,31 +367,8 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             if propuesta.periodo_academico
             else 'No especificado'
         ),
-        'entidad': propuesta.entidad or 'No especificada',
-        'sector_entidad': propuesta.sector_entidad or 'No especificado',
-        'poblacion_beneficiada': propuesta.poblacion_beneficiada or '',
-        'justificacion': propuesta.justificacion or '',
-        'objetivos': propuesta.objetivos or '',
-        'resena_historica': propuesta.resena_historica or '',
-        'identificacion_necesidad': propuesta.identificacion_necesidad or '',
-        'referente_teorico': propuesta.referente_teorico or '',
-        'impacto_social': propuesta.impacto_social or '',
-        'identificacion_poblacion': propuesta.identificacion_poblacion or '',
-        'propuesta_social': propuesta.propuesta_social or '',
-        'zona': propuesta.zona or 'No registrada',
-        'area': propuesta.area or 'No registrada',
-        'sector': propuesta.sector or 'No registrado',
-        'unidad': propuesta.unidad or 'No registrada',
-        'fecha_inicio': (
-            propuesta.fecha_inicio.strftime('%d/%m/%Y')
-            if propuesta.fecha_inicio
-            else ''
-        ),
-        'fecha_fin': (
-            propuesta.fecha_fin.strftime('%d/%m/%Y')
-            if propuesta.fecha_fin
-            else ''
-        ),
+        # D4: los campos activos del formulario, en orden, en lugar de una clave por campo.
+        'campos': campos_para_mostrar(propuesta, FormularioAdministrable.PROPUESTA),
         'tiene_documento': True,
         'historial': historial_lista,
     }

@@ -31,13 +31,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from apps.propuestas.services.montaje import ETIQUETAS_CAMPOS
-
-# ---------------------------------------------------------------------------
-# Definición de los 16 campos oficiales del formulario (SISTRA-01)
-# ---------------------------------------------------------------------------
-# Las mismas 16 etiquetas que lee la plantilla Word, en el mismo orden.
-CAMPOS_FORMULARIO_PROPUESTA: tuple[tuple[str, str], ...] = tuple(ETIQUETAS_CAMPOS.items())
+from apps.parametrizacion.formularios import campos_para_mostrar
 
 # Paleta institucional SISTRA / Universidad de Pamplona
 COLOR_PRIMARIO = colors.HexColor("#1B365D")      # Azul marino institucional
@@ -440,16 +434,12 @@ def generar_pdf_propuesta(propuesta: Any) -> bytes:
     estudiante = _obtener_nombre_estudiante(propuesta)
     carrera = _obtener_nombre_carrera(propuesta)
     periodo = _obtener_nombre_periodo(propuesta)
-    fecha_inicio = _formatear_fecha(getattr(propuesta, "fecha_inicio", None))
-    fecha_fin = _formatear_fecha(getattr(propuesta, "fecha_fin", None))
 
     metadatos = [
         ("Código", codigo),
         ("Estudiante", estudiante),
         ("Carrera", carrera),
         ("Periodo académico", periodo),
-        ("Fecha estimada de inicio", fecha_inicio),
-        ("Fecha estimada de finalización", fecha_fin),
     ]
 
     historia.extend(
@@ -461,11 +451,10 @@ def generar_pdf_propuesta(propuesta: Any) -> bytes:
         )
     )
 
-    # 2. Extracción de los 16 campos oficiales
-    campos_extraidos: list[tuple[str, str]] = []
-    for etiqueta, nombre_campo in CAMPOS_FORMULARIO_PROPUESTA:
-        valor = getattr(propuesta, nombre_campo, "")
-        campos_extraidos.append((etiqueta, valor))
+    # 2. Los campos activos de Formularios › Propuesta, en su orden (D4)
+    campos_extraidos = [
+        (campo["etiqueta"], campo["valor"]) for campo in campos_para_mostrar(propuesta, "propuesta")
+    ]
 
     historia.append(Paragraph("DETALLE DE LA PROPUESTA", estilos["Seccion"]))
     historia.extend(construir_tabla_campos(campos_extraidos, estilos=estilos))

@@ -433,6 +433,11 @@ class DecisionInformeTests(TestCase):
             respuesta,
             f'id="detalle-informe-{self.informe.pk}"',
         )
+        # D4: el detalle trae los campos del informe y una línea de la propuesta,
+        # no los campos de la propuesta.
+        self.assertContains(respuesta, "Propuesta aprobada:")
+        self.assertNotContains(respuesta, "Reseña histórica")
+        self.assertNotContains(respuesta, "Identificación de la necesidad")
 
     def test_bandeja_no_muestra_informe_de_otra_carrera(self):
         otra_carrera = Carrera.objects.create(

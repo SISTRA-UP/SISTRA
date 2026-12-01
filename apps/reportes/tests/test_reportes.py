@@ -3,7 +3,7 @@
 
 from datetime import timedelta
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.utils import timezone
 
 from apps.reportes.forms.reportes import (
@@ -13,7 +13,7 @@ from apps.reportes.forms.reportes import (
 )
 
 
-class FormularioReporteTests(SimpleTestCase):
+class FormularioReporteTests(TestCase):
     """Pruebas de validación del formulario de reportes."""
 
     def test_fechas_obligatorias(self):

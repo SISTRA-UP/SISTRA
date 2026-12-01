@@ -140,8 +140,9 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
         self.assertIn("Laura Marcela Pérez Gómez", texto_completo)
         self.assertIn("Ingeniería de Sistemas", texto_completo)
         self.assertIn("2026-1", texto_completo)
-        self.assertIn("Fecha estimada de inicio:", texto_normalizado)
-        self.assertIn("Fecha estimada de finalización:", texto_normalizado)
+        # D4: las fechas salen como campos del formulario, en su orden.
+        self.assertIn("Fecha estimada de inicio 15/01/2026", texto_normalizado)
+        self.assertIn("Fecha estimada de finalización 30/06/2026", texto_normalizado)
         self.assertIn("15/01/2026", texto_completo)
         self.assertIn("30/06/2026", texto_completo)
         self.assertIn("Propuesta de Trabajo Social", texto_completo)
@@ -200,7 +201,7 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
 
         reader = PdfReader(io.BytesIO(pdf_bytes))
         texto_completo = "".join(pagina.extract_text() or "" for pagina in reader.pages)
-        self.assertIn("No definida", texto_completo)
+        self.assertIn("Fecha estimada de inicio\n—", texto_completo)
 
 
     def test_generar_pdf_propuesta_con_campo_muy_largo(self):

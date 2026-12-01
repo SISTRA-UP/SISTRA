@@ -23,27 +23,6 @@ class PlantillaInvalidaError(Exception):
         self.detalle_auditoria = detalle_auditoria or mensaje
 
 
-# Etiquetas del BRD SISTRA-01. Solo las usa todavía el PDF (lo cambia el PR-09);
-# la plantilla de Word ya se arma y se lee desde Parametrización › Formularios.
-ETIQUETAS_CAMPOS: dict[str, str] = {
-    'Título de la propuesta': 'titulo',
-    'Entidad': 'entidad',
-    'Sector de la entidad': 'sector_entidad',
-    'Población beneficiada': 'poblacion_beneficiada',
-    'Identificación de la población': 'identificacion_poblacion',
-    'Reseña histórica': 'resena_historica',
-    'Identificación de la necesidad': 'identificacion_necesidad',
-    'Justificación': 'justificacion',
-    'Objetivos': 'objetivos',
-    'Referente teórico': 'referente_teorico',
-    'Propuesta social': 'propuesta_social',
-    'Impacto social': 'impacto_social',
-    'Zona': 'zona',
-    'Área': 'area',
-    'Sector': 'sector',
-    'Unidad': 'unidad',
-}
-
 MSG_PLANTILLA_ANTERIOR = (
     'Tu plantilla es de una versión anterior. Descarga la plantilla otra vez y copia tus respuestas.'
 )

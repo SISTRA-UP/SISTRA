@@ -870,3 +870,52 @@ class TestAislamientoReportes(TestCase):
                 detalle__contains='Error al generar el reporte',
             ).exists()
         )
+    # D13: columnas y filtros del reporte salen de Formularios › Propuesta.
+    def test_inactivar_entidad_la_quita_del_reporte_y_del_pdf(self):
+
+        from pypdf import PdfReader
+
+        from apps.parametrizacion.models import CampoFormulario
+        from apps.reportes.services.report_pdf_service import generar_pdf_trabajo_social
+
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin)
+        self.assertIn('Entidad', datos['columnas'])
+        CampoFormulario.objects.filter(formulario='propuesta', clave='entidad').update(estado='Inactivo')
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin)
+        self.assertNotIn('Entidad', datos['columnas'])
+        self.assertNotIn('Alcaldía A', datos['aprobados'][0]['valores'] + datos['aprobados'][1]['valores'])
+        # El resumen sigue contando entidades por sector: la columna existe.
+        self.assertEqual(datos['resumen']['entidades_publicas'], 1)
+        pdf = generar_pdf_trabajo_social(datos, 'Administrador', {'start': None, 'end': None})
+        texto = " ".join(p.extract_text() or "" for p in PdfReader(pdf).pages)
+        self.assertNotIn('Alcaldía A', texto)
+        self.assertIn('Zona', texto)
+
+    def test_un_campo_nuevo_de_lista_es_filtro_y_filtra(self):
+        from apps.parametrizacion.models import CampoFormulario, ListaOpciones, OpcionLista
+        from apps.reportes.forms.reportes import FormularioReporte
+
+        lista = ListaOpciones.objects.create(clave='tipo_entidad', nombre='Tipo de entidad')
+        for orden, valor in enumerate(('Colegio', 'Alcaldía'), start=1):
+            OpcionLista.objects.create(lista=lista, valor=valor, orden=orden)
+        CampoFormulario.objects.create(
+            formulario='propuesta', clave='tipo_de_entidad', etiqueta='Tipo de entidad',
+            tipo='lista', lista=lista, seccion='Información general', orden=50,
+        )
+        propuesta = Propuesta.objects.get(codigo='TEST-PROP-A')
+        propuesta.datos_extra = {'tipo_de_entidad': 'Alcaldía'}
+        propuesta.save(update_fields=['datos_extra'])
+
+        formulario = FormularioReporte()
+        self.assertIn('campo_tipo_de_entidad', formulario.fields)
+        self.assertEqual(
+            list(formulario.fields['campo_tipo_de_entidad'].choices),
+            [('', 'Todas'), ('Colegio', 'Colegio'), ('Alcaldía', 'Alcaldía')],
+        )
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'tipo_de_entidad': 'Alcaldía'})
+        self.assertEqual([r['titulo'] for r in datos['aprobados']], ['Propuesta de prueba TEST-PROP-A'])
+        self.assertIn('Tipo de entidad', datos['columnas'])
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'zona': 'Urbana'})
+        self.assertEqual(len(datos['aprobados']), 2)
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'zona': 'Rural'})
+        self.assertEqual(datos['aprobados'], [])

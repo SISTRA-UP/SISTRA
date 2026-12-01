@@ -161,6 +161,5 @@ class TestGenerarPDFInforme(TestCase):
         lector = PdfReader(io.BytesIO(pdf_bytes))
         texto = " ".join(p.extract_text() or "" for p in lector.pages)
 
-        self.assertIn("Sin resultados registrados", texto)
-        self.assertIn("Sin conclusiones registradas", texto)
-        self.assertIn("Sin recomendaciones registradas", texto)
+        # D4: los campos vacíos salen con «—», igual que en la propuesta.
+        self.assertIn("Resultados — Conclusiones — Recomendaciones —", " ".join(texto.split()))

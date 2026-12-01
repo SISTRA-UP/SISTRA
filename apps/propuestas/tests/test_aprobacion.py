@@ -2074,6 +2074,33 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         # D2 del PO: el detalle ya no trae actividades planificadas.
         self.assertFalse([clave for clave in datos if 'ronograma' in clave])
 
+    def test_d4_el_detalle_trae_los_campos_activos_y_sin_entidad_si_se_inactiva(self):
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        from apps.parametrizacion.models import CampoFormulario
+
+        prop = self.crear_propuesta(self.estudiante_1, 'PROP-D4-DET')
+        Propuesta.objects.filter(pk=prop.pk).update(entidad='Fundación Visible', objetivos='Objetivo largo')
+        self.client.force_login(self.user_director)
+        url = reverse('propuestas:detalle_propuesta', args=[prop.pk])
+        campos = self.client.get(url).json()['campos']
+        self.assertEqual(campos[0]['etiqueta'], 'Título de la propuesta')
+        por_etiqueta = {c['etiqueta']: c for c in campos}
+        self.assertEqual(por_etiqueta['Entidad']['valor'], 'Fundación Visible')
+        self.assertTrue(por_etiqueta['Objetivos']['largo'])
+        self.assertFalse(por_etiqueta['Zona']['largo'])
+        self.assertEqual(por_etiqueta['Unidad regional']['valor'], '—')
+
+        CampoFormulario.objects.filter(formulario='propuesta', clave='entidad').update(estado='Inactivo')
+        etiquetas = [c['etiqueta'] for c in self.client.get(url).json()['campos']]
+        self.assertNotIn('Entidad', etiquetas)
+        documento = self.client.get(reverse('propuestas:descargar_documento', args=[prop.pk]))
+        texto = ' '.join(p.extract_text() or '' for p in PdfReader(BytesIO(b''.join(documento.streaming_content))).pages)
+        self.assertNotIn('Fundación Visible', texto)
+        self.assertIn('Objetivo largo', texto)
+
     def test_descargar_documento_entrega_el_pdf_de_la_propuesta_del_estudiante(self):
         """SIS-51 · B1e: «Ver documento» entrega el PDF armado con los datos de la propuesta
         (no la plantilla en blanco del ADMO), en línea para la vista previa (EX-06)."""

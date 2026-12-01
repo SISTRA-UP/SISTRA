@@ -69,30 +69,8 @@
                                         <label class="fl">Título de la propuesta</label>
                                         <input class="ro" readonly id="det-titulo" value="">
                                     </div>
-                                    <div>
-                                        <label class="fl">Descripción y objetivos</label>
-                                        <textarea class="ro" style="height: 84px; resize: none;" readonly id="det-descripcion"></textarea>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Lugar o entidad</label>
-                                            <input class="ro" readonly id="det-entidad" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Sector entidad</label>
-                                            <input class="ro" readonly id="det-sector-entidad" value="">
-                                        </div>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Fecha de inicio</label>
-                                            <input class="ro" readonly id="det-fecha-inicio" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Fecha de fin</label>
-                                            <input class="ro" readonly id="det-fecha-fin" value="">
-                                        </div>
-                                    </div>
+                                    {# D4: los campos cortos del formulario, en dos columnas. #}
+                                    <div id="det-campos-cortos" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
                                 </div>
 
                                 {# Columna Derecha: Vista previa del documento PDF (EX-06) #}
@@ -130,75 +108,8 @@
 
                         {# PESTAÑA 2: CONTENIDO COMPLETO Y MARCO SOCIAL #}
                         <div class="tab-pane fade" id="tab-contenido-panel" role="tabpanel">
-                            <div style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;">
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Objetivos generales y específicos</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-objetivos-full"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Justificación</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-justificacion-full"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Identificación de la necesidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-necesidad"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Reseña histórica de la comunidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-resena"></textarea>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="fl">Referente teórico y metodológico</label>
-                                    <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-referente"></textarea>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Impacto social proyectado</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-impacto"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Propuesta social formulada</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-propuesta-social"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Población beneficiada</label>
-                                        <input class="ro" readonly id="det-poblacion-beneficiada" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Identificación de la población</label>
-                                        <input class="ro" readonly id="det-identificacion-poblacion" value="">
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
-                                    <div>
-                                        <label class="fl">Zona</label>
-                                        <input class="ro" readonly id="det-zona" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Área</label>
-                                        <input class="ro" readonly id="det-area" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Sector</label>
-                                        <input class="ro" readonly id="det-sector-ubi" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Unidad</label>
-                                        <input class="ro" readonly id="det-unidad" value="">
-                                    </div>
-                                </div>
-                            </div>
+                            {# D4: los textos largos del formulario, a lo ancho y en su orden. #}
+                            <div id="det-campos-largos" style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;"></div>
                         </div>
 
                         {# PESTAÑA 3: HISTORIAL DE REVISIONES Y DECISIONES #}
