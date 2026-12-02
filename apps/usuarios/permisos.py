@@ -11,12 +11,14 @@ from typing import NamedTuple
 from django.contrib.auth.decorators import login_required, permission_required
 from django.urls import NoReverseMatch, reverse
 
-# «Inicio» no es administración ni un paso del trámite, y en los mockups va
-# suelto arriba, sin rótulo: por eso su grupo no tiene título y el parcial no
-# le pinta encabezado.
+# «Inicio» y las pantallas del estudiante van sueltas arriba, sin rótulo: por
+# eso su grupo no tiene título y el parcial no le pinta encabezado. Los demás
+# grupos son los de la decisión D14 del PO, en este orden.
 GRUPO_SIN_ROTULO = ''
+GRUPO_REVISAR = 'Revisar'
+GRUPO_PLATAFORMA_UP = 'Plataforma UP'
+GRUPO_GESTION = 'Gestión'
 GRUPO_ADMINISTRACION = 'Administración'
-GRUPO_TRAMITES = 'Trámites'
 
 
 class Opcion(NamedTuple):
@@ -28,8 +30,55 @@ class Opcion(NamedTuple):
 
 # Cada opción se guarda con el permiso que sembró su propio requisito: no se
 # inventan permisos de módulos ajenos ni se decide nada por el nombre del rol.
+# El orden de esta tupla es el orden del menú, y el de los grupos sale de la
+# primera opción de cada uno.
 OPCIONES_DEL_MENU = (
     Opcion('dashboard.ver', 'dashboard:inicio', 'Inicio', GRUPO_SIN_ROTULO),
+    Opcion('propuesta.montar', 'propuestas:montaje', 'Mi propuesta', GRUPO_SIN_ROTULO),
+    Opcion('informe.montar', 'informes:montaje', 'Mi informe', GRUPO_SIN_ROTULO),
+    Opcion(
+        'cargue_up.avisar',
+        'cargue_up:cargue_propuesta',
+        'Cargue en la Plataforma UP',
+        GRUPO_SIN_ROTULO,
+    ),
+    Opcion(
+        'propuesta.aprobar',
+        'propuestas:aprobacion',
+        'Aprobación de propuestas',
+        GRUPO_REVISAR,
+    ),
+    Opcion(
+        'informe.aprobar',
+        'informes:aprobacion',
+        'Aprobación de informes',
+        GRUPO_REVISAR,
+    ),
+    Opcion(
+        'propuesta.aprobar',
+        'cargue_up:verificacion_propuesta',
+        'Verificar cargues de propuestas',
+        GRUPO_PLATAFORMA_UP,
+    ),
+    Opcion(
+        'informe.aprobar',
+        'cargue_up:verificacion_informe_lista',
+        'Verificar cargues de informes',
+        GRUPO_PLATAFORMA_UP,
+    ),
+    Opcion(
+        'informe.aprobar',
+        'cargue_up:documentos_extra_recibidos',
+        'Documentos extra recibidos',
+        GRUPO_PLATAFORMA_UP,
+    ),
+    Opcion(
+        'estudiante.registrar',
+        'personas:estudiantes',
+        'Registrar estudiantes',
+        GRUPO_GESTION,
+    ),
+    Opcion('reporte.descargar', 'reportes:reportes', 'Reportes', GRUPO_GESTION),
     Opcion('rol.ver', 'usuarios:roles', 'Roles y permisos', GRUPO_ADMINISTRACION),
     Opcion('usuario.ver', 'usuarios:usuarios', 'Usuarios', GRUPO_ADMINISTRACION),
     Opcion(
@@ -38,52 +87,8 @@ OPCIONES_DEL_MENU = (
         'Parametrización',
         GRUPO_ADMINISTRACION,
     ),
-    Opcion('reporte.descargar', 'reportes:reportes', 'Reportes', GRUPO_ADMINISTRACION),
-    Opcion(
-        'estudiante.registrar',
-        'personas:estudiantes',
-        'Registrar estudiantes',
-        GRUPO_TRAMITES,
-    ),
-    Opcion(
-        'propuesta.aprobar',
-        'propuestas:aprobacion',
-        'Aprobación de propuestas',
-        GRUPO_TRAMITES,
-    ),
-    Opcion(
-        'propuesta.aprobar',
-        'cargue_up:verificacion_propuesta',
-        'Verificar cargues de propuestas',
-        GRUPO_TRAMITES,
-    ),
-    Opcion('propuesta.montar', 'propuestas:montaje', 'Mi propuesta', GRUPO_TRAMITES),
-    Opcion('informe.montar', 'informes:montaje', 'Montar informe', GRUPO_TRAMITES),
-    Opcion(
-        'informe.aprobar',
-        'informes:aprobacion',
-        'Aprobación de informes',
-        GRUPO_TRAMITES,
-    ),
-    Opcion(
-        'informe.aprobar',
-        'cargue_up:verificacion_informe_lista',
-        'Verificar cargues de informes',
-        GRUPO_TRAMITES,
-    ),
-    Opcion(
-        'informe.aprobar',
-        'cargue_up:documentos_extra_recibidos',
-        'Documentos extra recibidos',
-        GRUPO_TRAMITES,
-    ),
-    Opcion(
-        'cargue_up.avisar',
-        'cargue_up:cargue_propuesta',
-        'Cargue en la Plataforma UP',
-        GRUPO_TRAMITES,
-    ),
 )
+
 
 def _grupos_del_catalogo():
     """Los grupos en el orden en que aparecen en el catálogo.

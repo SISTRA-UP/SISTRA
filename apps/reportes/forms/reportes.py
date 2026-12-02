@@ -21,8 +21,11 @@ MSG_FECHAS_OBLIGATORIAS = (
 )
 
 
+PREFIJO_FILTRO = 'campo_'
+
+
 class FormularioReporte(forms.Form):
-    """Valida el rango de fechas para generar el reporte."""
+    """Valida el rango de fechas y arma un filtro por cada lista de la propuesta (D13)."""
 
     filterDateStart = forms.DateField(
         label='Fecha desde',
@@ -45,6 +48,30 @@ class FormularioReporte(forms.Form):
         ),
         error_messages={'required': MSG_FECHAS_OBLIGATORIAS},
     )
+
+    def __init__(self, *args, **kwargs):
+        from apps.parametrizacion.formularios import opciones_de_lista
+        from apps.reportes.services.report_service import campos_de_filtro
+
+        super().__init__(*args, **kwargs)
+        self.campos_filtro = []
+        for campo in campos_de_filtro():
+            nombre = f'{PREFIJO_FILTRO}{campo.clave}'
+            self.fields[nombre] = forms.ChoiceField(
+                label=campo.etiqueta,
+                required=False,
+                choices=[('', 'Todas')] + [(v, v) for v, _ in opciones_de_lista(campo.lista)],
+                widget=forms.Select(attrs={'class': 'form-select'}),
+            )
+            self.campos_filtro.append(self[nombre])
+
+    def filtros(self):
+        """{clave del campo: opción escogida} sin los que quedaron en «Todas»."""
+        return {
+            nombre[len(PREFIJO_FILTRO):]: valor
+            for nombre, valor in self.cleaned_data.items()
+            if nombre.startswith(PREFIJO_FILTRO) and valor
+        }
 
     def clean(self):
         cleaned_data = super().clean()

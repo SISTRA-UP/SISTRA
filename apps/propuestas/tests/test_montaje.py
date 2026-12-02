@@ -5,7 +5,7 @@ Se ejecutan con: uv run python manage.py test apps.propuestas.tests.test_montaje
 """
 import io
 import zipfile
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -28,7 +28,6 @@ from apps.personas.models import (
 )
 from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
-    CAMPOS_OBLIGATORIOS_ENVIO,
     MSG_01_03,
     MSG_01_04,
     MSG_01_05,
@@ -36,9 +35,9 @@ from apps.propuestas.forms.montaje import (
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
-from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta, SectorEntidad
+from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
 from apps.propuestas.services.montaje import (
-    CAMPOS_PLANTILLA_REQUERIDOS,
+    MSG_PLANTILLA_ANTERIOR,
     PlantillaInvalidaError,
     extraer_datos_plantilla,
 )
@@ -87,20 +86,26 @@ ETIQUETAS_COMPLETAS = {
     'Propuesta social': 'Metodología de trabajo',
     'Impacto social': 'Impacto esperado',
     'Zona': 'Rural',
+    'Unidad regional': 'Pamplona',
     'Área': 'Educación',
-    'Sector': 'Social',
-    'Unidad': 'Vereda El Porvenir',
+    'Sector': 'Entidad pública',
+    'Unidad': 'Procesos',
+    # D1: fechas que todavía no pasan.
+    'Fecha estimada de inicio': (date.today() + timedelta(days=10)).strftime('%d/%m/%Y'),
+    'Fecha estimada de finalización': (date.today() + timedelta(days=90)).strftime('%d/%m/%Y'),
 }
 
 DATOS_COMPLETOS_ENVIO = {
     'accion': 'enviar',
     'titulo': 'Capacitación Digital en Comunidades Rurales',
     'entidad': 'Fundación Crecer',
+    # D3: valores de las listas desplegables sembradas.
     'sector_entidad': SectorEntidad.PRIVADO,
-    'sector': 'Tecnología y Educación',
+    'sector': 'Entidad privada',
     'zona': 'Rural',
-    'area': 'Desarrollo Comunitario',
-    'unidad': 'Vereda El Porvenir',
+    'unidad_regional': 'Pamplona',
+    'area': 'Desarrollo comunitario',
+    'unidad': 'Atención comunitaria',
     'poblacion_beneficiada': '80 familias campesinas',
     'identificacion_poblacion': 'Adultos y jóvenes con brecha digital',
     'resena_historica': 'La fundación opera desde 2018 impulsando la inclusión.',
@@ -302,6 +307,97 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         if prop:
             self.assertNotEqual(prop.estado, EstadoTramite.EN_REVISION)
 
+    def test_d2_la_propuesta_se_envia_sin_actividades_y_la_pantalla_no_las_muestra(self):
+        """D2 del PO: la propuesta se envía sin actividades planificadas y la pantalla no las pide."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        self.assertNotIn('ronograma', self.client.get(url).content.decode())
+        hoy = timezone.localdate()
+        resp = self.client.post(url, {
+            **DATOS_COMPLETOS_ENVIO,
+            'fecha_inicio': str(hoy),
+            'fecha_fin': str(hoy + timedelta(days=90)),
+        })
+        self.assertEqual(resp.status_code, 302)
+        propuesta = Propuesta.objects.get(proceso=self.proceso)
+        self.assertEqual(propuesta.estado, EstadoTramite.EN_REVISION)
+        self.assertNotIn('ronograma', self.client.get(url).content.decode())
+
+    def test_valores_fuera_de_la_lista_se_rechazan(self):
+        """D3: Zona «Marte» no es una opción de la lista y no se guarda."""
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'X', 'zona': 'Marte'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        self.assertFalse(Propuesta.objects.filter(proceso=self.proceso).exists())
+
+    def test_guardar_conserva_los_valores_de_antes_de_las_listas(self):
+        """Un valor escrito a mano antes de las listas se muestra como «(valor anterior)» y no se borra."""
+        propuesta = Propuesta.objects.create(
+            proceso=self.proceso, periodo_academico=self.periodo, titulo='Vieja',
+            estado=EstadoTramite.BORRADOR, codigo='PROP-D3-01',
+            zona='Periférica', area='Área temática vieja', unidad='Barrio Centro',
+        )
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        html = self.client.get(url).content.decode()
+        self.assertIn('Periférica (valor anterior)', html)
+        self.assertIn('Barrio Centro (valor anterior)', html)
+        resp = self.client.post(url, {
+            'accion': 'guardar', 'titulo': 'Vieja editada',
+            'zona': 'Periférica', 'area': 'Área temática vieja', 'unidad': 'Barrio Centro',
+        })
+        self.assertEqual(resp.status_code, 302)
+        propuesta.refresh_from_db()
+        self.assertEqual((propuesta.titulo, propuesta.zona, propuesta.unidad), ('Vieja editada', 'Periférica', 'Barrio Centro'))
+
+    def test_unidad_solo_acepta_las_opciones_del_area_escogida(self):
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Desarrollo curricular'})
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Promoción y prevención'})
+        self.assertEqual(resp.status_code, 302)
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'area': 'Salud', 'unidad': 'Otro'})
+        self.assertEqual(resp.status_code, 302)
+        # Y el mapa que recibe la pantalla dice con qué Área sale cada Unidad.
+        mapa = self.client.get(url).context['form'].mapa_listas['unidad']
+        self.assertEqual(mapa['depende_de'], 'area')
+        con_salud = [o['valor'] for o in mapa['opciones'] if not o['padres'] or 'Salud' in o['padres']]
+        self.assertEqual(con_salud, ['Promoción y prevención', 'Otro'])
+        self.assertContains(self.client.get(url), 'Primero escoge ')
+
+    def test_opcion_inactiva_no_sale_en_formulario_nuevo_pero_si_en_la_propuesta_que_la_tenia(self):
+        from apps.parametrizacion.models import OpcionLista
+        OpcionLista.objects.filter(lista__clave='zona', valor='Urbana').update(estado='Inactivo')
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        self.assertNotContains(self.client.get(url), '>Urbana<')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'X', 'zona': 'Urbana'})
+        self.assertContains(resp, 'Selecciona una opción de la lista.')
+        Propuesta.objects.create(
+            proceso=self.proceso, periodo_academico=self.periodo, titulo='Con Urbana',
+            estado=EstadoTramite.BORRADOR, codigo='PROP-D3-02', zona='Urbana',
+        )
+        self.assertContains(self.client.get(url), 'Urbana (valor anterior)')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Con Urbana', 'zona': 'Urbana'})
+        self.assertEqual(resp.status_code, 302)
+
+    def test_d11_los_textos_largos_admiten_20000_caracteres(self):
+        """D11: 20.000 caracteres se guardan; 20.001 dan el mensaje y no se guardan."""
+        self.client.force_login(self.user_estudiante)
+        url = reverse('propuestas:montaje')
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Largo', 'justificacion': 'J' * 20000})
+        self.assertEqual(resp.status_code, 302)
+        propuesta = Propuesta.objects.get(proceso=self.proceso)
+        self.assertEqual(len(propuesta.justificacion), 20000)
+        resp = self.client.post(url, {'accion': 'guardar', 'titulo': 'Largo', 'justificacion': 'K' * 20001})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Máximo 20.000 caracteres.')
+        self.assertContains(resp, 'maxlength="20000"')
+        propuesta.refresh_from_db()
+        self.assertEqual(propuesta.justificacion, 'J' * 20000)
+
     def test_enviar_completo_exitoso_y_notifica_y_auditoria(self):
         """Al completar todos los campos, el envío pasa a EN_REVISION, notifica y audita."""
         self.client.force_login(self.user_estudiante)
@@ -312,16 +408,6 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             **DATOS_COMPLETOS_ENVIO,
             'fecha_inicio': str(hoy),
             'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Diagnóstico inicial',
-            'cronograma-0-descripcion': 'Visita comunitaria',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=15)),
-            'cronograma-0-responsable': 'Estudiante',
         }
 
         resp = self.client.post(url, data)
@@ -391,7 +477,46 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         })
         # Debe renderizar el formulario con el mensaje (no redirigir)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'No hay un periodo académico vigente')
+        self.assertContains(resp, 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.')
+        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
+
+    def _periodo(self, nombre, aplica_todas, *carreras):
+        hoy = timezone.localdate()
+        periodo = PeriodoAcademico.objects.create(
+            nombre=nombre,
+            fecha_inicio=hoy - timedelta(days=10),
+            fecha_fin=hoy + timedelta(days=150),
+            fecha_cierre_propuesta=hoy + timedelta(days=60),
+            fecha_cierre_informe=hoy + timedelta(days=120),
+            estado=EstadoPeriodo.VIGENTE,
+            aplica_todas=aplica_todas,
+        )
+        periodo.carreras.set(carreras)
+        return periodo
+
+    def test_d6_la_propuesta_queda_con_el_periodo_de_su_carrera(self):
+        """D6: con 2026-2 para otra carrera y 2026-2 Sistemas para la suya, toma el suyo."""
+        otra = Carrera.objects.create(facultad=self.facultad, nombre='Medicina', codigo='MED-1')
+        self.periodo.aplica_todas = False
+        self.periodo.save()
+        self.periodo.carreras.set([otra])
+        suyo = self._periodo('2026-2 Sistemas', False, self.carrera)
+
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'Con periodo'})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(Propuesta.objects.get(proceso=self.proceso).periodo_academico, suyo)
+
+    def test_d6_si_solo_otra_carrera_tiene_periodo_no_se_crea_nada(self):
+        otra = Carrera.objects.create(facultad=self.facultad, nombre='Medicina', codigo='MED-1')
+        self.periodo.aplica_todas = False
+        self.periodo.save()
+        self.periodo.carreras.set([otra])
+
+        self.client.force_login(self.user_estudiante)
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'guardar', 'titulo': 'Sin periodo'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.')
         self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
 
     def test_crear_propuesta_asigna_version_plantilla(self):
@@ -431,61 +556,32 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertContains(resp, url_descarga)
         self.assertContains(resp, 'Descargar plantilla')
 
-    def test_estudiante_descarga_plantilla_y_autocompleta_16_campos(self):
-        """Como estudiante, descarga la plantilla, la diligencia, la sube con Autocompletar desde Word y ve los 16 campos llenos."""
-        import os
-        import tempfile
-        from django.test import override_settings
-        from apps.parametrizacion.models import Plantilla, VersionPlantilla
-        from apps.propuestas.services.plantilla_word import generar_docx_plantilla_oficial
+    def test_estudiante_descarga_plantilla_la_llena_y_autocompleta(self):
+        """D5: sin versiones subidas se descarga la plantilla generada; llenada y subida, autocompleta."""
+        from apps.parametrizacion.models import CampoFormulario, ListaOpciones, OpcionLista
 
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            doc_dir = os.path.join(tmp_dir, 'documentos')
-            os.makedirs(doc_dir, exist_ok=True)
-            ruta_rel = os.path.join('documentos', 'plantilla_propuesta_trabajo_social.docx')
-            with open(os.path.join(tmp_dir, ruta_rel), 'wb') as f:
-                f.write(generar_docx_plantilla_oficial())
-
-            plantilla = Plantilla.objects.create(
-                nombre='Plantilla Propuesta',
-                tipo='propuesta',
-                estado='Activo',
-            )
-            VersionPlantilla.objects.create(
-                plantilla=plantilla,
-                usuario=self.user_director,
-                numero_version=1,
-                nombre_archivo='plantilla_propuesta_trabajo_social.docx',
-                ruta_archivo=ruta_rel,
-                es_vigente=True,
-            )
-
-            with override_settings(MEDIA_ROOT=tmp_dir):
-                self.client.force_login(self.user_estudiante)
-                url_descarga = reverse('parametrizacion:plantilla_propuesta_estudiante')
-                resp_descarga = self.client.get(url_descarga)
-                self.assertEqual(resp_descarga.status_code, 200)
-                contenido_descargado = b''.join(resp_descarga.streaming_content)
-                self.assertTrue(len(contenido_descargado) > 0)
-
-        archivo = SimpleUploadedFile(
-            'plantilla_propuesta_trabajo_social.docx',
-            contenido_descargado,
-            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        lista = ListaOpciones.objects.create(clave='tipo_entidad', nombre='Tipo de entidad')
+        OpcionLista.objects.create(lista=lista, valor='Colegio', orden=1)
+        CampoFormulario.objects.create(
+            formulario='propuesta', clave='tipo_de_entidad', etiqueta='Tipo de entidad', tipo='lista',
+            lista=lista, seccion='Información general', orden=99,
         )
-        url_montaje = reverse('propuestas:montaje')
-        resp_post = self.client.post(
-            url_montaje,
-            {'accion': 'importar_word', 'archivo': archivo},
-            follow=True,
-        )
-        self.assertEqual(resp_post.status_code, 200)
-        self.assertContains(resp_post, 'Se autocompletaron')
-        form = resp_post.context['form']
-        for campo in CAMPOS_PLANTILLA_REQUERIDOS:
-            self.assertTrue(form.initial.get(campo), f'El campo {campo} debe estar lleno')
+        self.client.force_login(self.user_estudiante)
+        resp_descarga = self.client.get(reverse('parametrizacion:plantilla_propuesta_estudiante'))
+        self.assertEqual(resp_descarga.status_code, 200)
+        contenido = b''.join(resp_descarga.streaming_content)
+        with zipfile.ZipFile(io.BytesIO(contenido)) as z:
+            self.assertIn('Tipo de entidad', z.read('word/document.xml').decode('utf-8'))
+
+        etiquetas = {**ETIQUETAS_COMPLETAS, 'Tipo de entidad': 'colegio', 'Unidad': 'Barrio El Progreso'}
+        archivo = SimpleUploadedFile('llena.docx', _docx_con_etiquetas(etiquetas))
+        resp = self.client.post(reverse('propuestas:montaje'), {'accion': 'importar_word', 'archivo': archivo})
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'Se autocompletaron 19 campo(s) desde la plantilla. Revisa a mano: Unidad.')
+        form = resp.context['form']
+        self.assertEqual(form.initial.get('tipo_de_entidad'), 'Colegio')
+        self.assertFalse(form.initial.get('unidad'))
         self.assertTrue(form.initial.get('fecha_inicio'))
-        self.assertTrue(form.initial.get('fecha_fin'))
 
     def test_fechas_guardadas_vuelven_a_salir_al_abrir_propuesta(self):
         """Las fechas guardadas en la propuesta vuelven a renderizarse en formato ISO al reabrirla."""
@@ -506,8 +602,8 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertContains(resp, 'value="2026-12-01"')
         self.assertContains(resp, 'value="2026-12-31"')
 
-    def test_fecha_mala_en_word_vacia_fecha_guardada_previamente(self):
-        """Si la propuesta ya tenía fechas guardadas, un Word con fechas inválidas las deja vacías."""
+    def test_fecha_mala_en_word_no_borra_la_fecha_guardada(self):
+        """D5: una fecha que no se entiende en el Word no se llena, así que queda la guardada."""
         from datetime import date
 
         Propuesta.objects.create(
@@ -535,12 +631,9 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             {'accion': 'importar_word', 'archivo': archivo},
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Se autocompletaron 16 campo(s)')
-        self.assertNotContains(resp, 'value="2026-02-01"')
-        self.assertNotContains(resp, 'value="2026-06-30"')
-        form = resp.context['form']
-        self.assertEqual(form.initial.get('fecha_inicio'), '')
-        self.assertEqual(form.initial.get('fecha_fin'), '')
+        # D5: una fecha que no se entiende no se llena y se nombra; queda la guardada.
+        self.assertContains(resp, 'Revisa a mano: Fecha estimada de inicio, Fecha estimada de finalización.')
+        self.assertContains(resp, 'value="2026-02-01"')
 
     def test_carga_word_corrupto_rechaza_sin_error_500_y_audita_fallo(self):
         """Un Word con contenido corrupto se rechaza con MSG-01-03 sin error 500 y se audita Fallo."""
@@ -580,8 +673,7 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
             {'accion': 'importar_word', 'archivo': archivo},
         )
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_01_03)
-        self.assertContains(resp, 'Etiquetas no encontradas')
+        self.assertContains(resp, MSG_PLANTILLA_ANTERIOR)
 
         auditoria = Auditoria.objects.filter(
             usuario=self.user_estudiante,
@@ -621,207 +713,11 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, MSG_01_05)
 
-    def test_guardar_borrador_sin_actividades_permitido(self):
-        """R1 (D5): El borrador se puede guardar sin actividades en el cronograma."""
-        self.client.force_login(self.user_estudiante)
-        resp = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Borrador sin cronograma',
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '',
-            'cronograma-0-nombre': '',
-            'cronograma-0-fecha_inicio': '',
-            'cronograma-0-fecha_fin': '',
-        })
-        self.assertEqual(resp.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-        self.assertEqual(propuesta.estado, EstadoTramite.BORRADOR)
-        self.assertEqual(propuesta.cronograma.count(), 0)
 
-    def test_enviar_sin_actividades_bloqueado_por_d5(self):
-        """R1 (D5): No se permite enviar la propuesta sin al menos una actividad en el cronograma."""
-        from apps.propuestas.forms.montaje import MSG_R1_SIN_ACTIVIDADES
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        data = {
-            **DATOS_COMPLETOS_ENVIO,
-            'fecha_inicio': str(hoy),
-            'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '',
-            'cronograma-0-nombre': '',
-            'cronograma-0-fecha_inicio': '',
-            'cronograma-0-fecha_fin': '',
-        }
-        resp = self.client.post(reverse('propuestas:montaje'), data)
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_R1_SIN_ACTIVIDADES)
-        self.assertEqual(Propuesta.objects.filter(proceso=self.proceso).count(), 0)
 
-        auditoria = Auditoria.objects.filter(
-            usuario=self.user_estudiante,
-            accion='Enviar propuesta',
-            resultado='Fallo',
-        ).latest('fecha_hora')
-        self.assertIsNotNone(auditoria)
-        self.assertIn('Sin actividades en el cronograma', auditoria.detalle)
 
-    def test_cronograma_fecha_fin_anterior_a_inicio_muestra_msg_01_06(self):
-        """R1: Una actividad con fecha_fin < fecha_inicio muestra MSG-01-06."""
-        from apps.propuestas.forms.montaje import MSG_01_06
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        resp = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con error cronograma',
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Actividad inválida',
-            'cronograma-0-fecha_inicio': str(hoy + timedelta(days=10)),
-            'cronograma-0-fecha_fin': str(hoy),
-        })
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, MSG_01_06)
 
-    def test_cronograma_agregar_y_quitar_actividades_y_orden_unico(self):
-        """R1: Se pueden agregar múltiples actividades, quitar una y validar orden único."""
-        from apps.propuestas.models import ActividadCronograma
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        # Agregar 2 actividades con el mismo orden -> error
-        resp_dup = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta orden duplicado',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-1-orden': '1',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_dup.status_code, 200)
-        self.assertContains(resp_dup, 'El orden debe ser único')
 
-        # Agregar 2 actividades válidas
-        resp_ok = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con 2 actividades',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-1-orden': '2',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_ok.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-        self.assertEqual(propuesta.cronograma.count(), 2)
-        acts = list(propuesta.cronograma.order_by('orden'))
-
-        # Quitar la primera actividad mediante DELETE
-        resp_del = self.client.post(reverse('propuestas:montaje'), {
-            'accion': 'guardar',
-            'titulo': 'Propuesta con 1 actividad',
-            'cronograma-TOTAL_FORMS': '2',
-            'cronograma-INITIAL_FORMS': '2',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-id_actividad_cronograma': str(acts[0].pk),
-            'cronograma-0-propuesta': str(propuesta.pk),
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Act 1',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=5)),
-            'cronograma-0-DELETE': 'on',
-            'cronograma-1-id_actividad_cronograma': str(acts[1].pk),
-            'cronograma-1-propuesta': str(propuesta.pk),
-            'cronograma-1-orden': '2',
-            'cronograma-1-nombre': 'Act 2',
-            'cronograma-1-fecha_inicio': str(hoy + timedelta(days=6)),
-            'cronograma-1-fecha_fin': str(hoy + timedelta(days=10)),
-        })
-        self.assertEqual(resp_del.status_code, 302)
-        self.assertEqual(ActividadCronograma.objects.filter(propuesta=propuesta).count(), 1)
-        self.assertEqual(propuesta.cronograma.first().nombre, 'Act 2')
-
-    def test_enviar_con_cronograma_visible_en_sistra_02(self):
-        """R1: Al enviar la propuesta con cronograma, SISTRA-02 detalle_propuesta lo muestra."""
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        data = {
-            **DATOS_COMPLETOS_ENVIO,
-            'fecha_inicio': str(hoy),
-            'fecha_fin': str(hoy + timedelta(days=90)),
-            'cronograma-TOTAL_FORMS': '1',
-            'cronograma-INITIAL_FORMS': '0',
-            'cronograma-MIN_NUM_FORMS': '0',
-            'cronograma-MAX_NUM_FORMS': '1000',
-            'cronograma-0-orden': '1',
-            'cronograma-0-nombre': 'Taller comunitario',
-            'cronograma-0-descripcion': 'Sesión de apertura',
-            'cronograma-0-fecha_inicio': str(hoy),
-            'cronograma-0-fecha_fin': str(hoy + timedelta(days=10)),
-            'cronograma-0-responsable': 'Estudiante Deyson',
-        }
-        resp = self.client.post(reverse('propuestas:montaje'), data)
-        self.assertEqual(resp.status_code, 302)
-        propuesta = Propuesta.objects.get(proceso=self.proceso)
-
-        self.client.force_login(self.user_director)
-        resp_det = self.client.get(reverse('propuestas:detalle_propuesta', args=[propuesta.pk]))
-        self.assertEqual(resp_det.status_code, 200)
-        payload = resp_det.json()
-        self.assertEqual(len(payload['cronograma']), 1)
-        self.assertEqual(payload['cronograma'][0]['nombre'], 'Taller comunitario')
-        self.assertEqual(payload['cronograma'][0]['responsable'], 'Estudiante Deyson')
-
-    def test_cronograma_rechaza_html_en_sus_campos_de_texto(self):
-        """R1 + R3: nombre, descripción y responsable del cronograma no aceptan HTML."""
-        self.client.force_login(self.user_estudiante)
-        hoy = timezone.localdate()
-        for campo in ('nombre', 'descripcion', 'responsable'):
-            with self.subTest(campo=campo):
-                datos = {
-                    'accion': 'guardar',
-                    'titulo': 'Borrador con cronograma',
-                    'cronograma-TOTAL_FORMS': '1',
-                    'cronograma-INITIAL_FORMS': '0',
-                    'cronograma-MIN_NUM_FORMS': '0',
-                    'cronograma-MAX_NUM_FORMS': '1000',
-                    'cronograma-0-orden': '1',
-                    'cronograma-0-nombre': 'Diagnóstico',
-                    'cronograma-0-descripcion': 'Visitas a la comunidad',
-                    'cronograma-0-responsable': 'Estudiante',
-                    'cronograma-0-fecha_inicio': str(hoy),
-                    'cronograma-0-fecha_fin': str(hoy + timedelta(days=15)),
-                }
-                datos[f'cronograma-0-{campo}'] = '<script>alert(1)</script>'
-                resp = self.client.post(reverse('propuestas:montaje'), datos)
-                self.assertEqual(resp.status_code, 200)
-                formset = resp.context['cronograma_formset']
-                self.assertIn(MSG_SIN_HTML, formset.forms[0].errors.get(campo, []))
-                self.assertFalse(ActividadCronograma.objects.exists())
 
     def test_limite_tamano_docx_parametrizado_en_2_mb(self):
         """E10: Con propuesta.max_mb_docx=2, un .docx de 3 MB se rechaza y el mensaje indica 2 MB."""
@@ -924,153 +820,81 @@ class TestMontajeVistasYFlujos(BaseMontajeTestCase):
 # ---------------------------------------------------------------------------
 
 class TestServicioPlantillaWord(TestCase):
-    """Pruebas del parser de plantilla Word (.docx)."""
+    """Plantilla de Word armada y leída desde Formularios › Propuesta (D5)."""
 
     def test_validador_rechaza_archivos_no_docx(self):
-        """El formulario rechaza archivos que no sean .docx (MSG-01-04)."""
-        archivo = SimpleUploadedFile('documento.pdf', b'contenido')
-        form = CargaPlantillaWordForm(data={}, files={'archivo': archivo})
+        archivo = SimpleUploadedFile('propuesta.pdf', b'contenido')
+        form = CargaPlantillaWordForm(files={'archivo': archivo})
         self.assertFalse(form.is_valid())
-        from apps.propuestas.forms.montaje import MSG_01_04
-        self.assertIn(MSG_01_04.rstrip('.'), form.errors['archivo'][0])
 
     def test_word_sin_plantilla_sistra_se_rechaza_con_msg_03(self):
-        """Un Word que no es la plantilla de SISTRA se rechaza con MSG-01-03."""
-        # Documento con párrafos que no coinciden con ninguna etiqueta oficial
-        xml_content = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-            '<w:body>'
-            '<w:p><w:r><w:t>Problema: descripción del problema</w:t></w:r></w:p>'
-            '<w:p><w:r><w:t>Actividades: lista de actividades</w:t></w:r></w:p>'
-            '</w:body>'
-            '</w:document>'
-        ).encode('utf-8')
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-            z.writestr('word/document.xml', xml_content)
-        buf.seek(0)
-
-        with self.assertRaises(PlantillaInvalidaError):
-            extraer_datos_plantilla(buf)
-
-    def test_word_con_todas_las_etiquetas_llena_campos(self):
-        """Un Word con todas las etiquetas de SISTRA completa los campos correctamente."""
-        contenido = _docx_con_etiquetas(ETIQUETAS_COMPLETAS)
-        buf = io.BytesIO(contenido)
-        datos, avisos = extraer_datos_plantilla(buf)
-
-        self.assertEqual(datos.get('titulo'), 'Proyecto de prueba')
-        self.assertEqual(datos.get('entidad'), 'Fundación Test')
-        self.assertEqual(datos.get('sector_entidad'), SectorEntidad.PUBLICO)
-        self.assertEqual(datos.get('zona'), 'Rural')
-        self.assertEqual(datos.get('area'), 'Educación')
-        self.assertEqual(datos.get('sector'), 'Social')
-        self.assertEqual(datos.get('unidad'), 'Vereda El Porvenir')
-        self.assertEqual(avisos, [])
-
-    def test_sector_invalido_deja_vacio_y_avisa(self):
-        """Si el sector de la entidad no es Público ni Privado, se deja vacío y se avisa."""
-        etiquetas = {**ETIQUETAS_COMPLETAS, 'Sector de la entidad': 'Mixto'}
-        contenido = _docx_con_etiquetas(etiquetas)
-        datos, avisos = extraer_datos_plantilla(io.BytesIO(contenido))
-        self.assertNotIn('sector_entidad', datos)
-        self.assertTrue(any('Sector de la entidad' in av for av in avisos))
-
-    def test_extraccion_desde_docx_xml_valido(self):
-        """Genera un .docx mínimo con zipfile y valida extracción de campos presentes."""
-        # Solo un subconjunto de etiquetas → debe fallar la validación de plantilla
-        xml_content = (
-            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
-            '<w:body>'
-            '<w:p><w:r><w:t>Título de la propuesta: Alfabetización Digital Rural</w:t></w:r></w:p>'
-            '<w:p><w:r><w:t>Entidad: Asociación Progresar</w:t></w:r></w:p>'
-            '<w:p><w:r><w:t>Justificación: Necesidad sentida de la comunidad</w:t></w:r></w:p>'
-            '</w:body>'
-            '</w:document>'
-        ).encode('utf-8')
-
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
-            z.writestr('word/document.xml', xml_content)
-        buf.seek(0)
-
-        # Falta la mayoría de etiquetas → PlantillaInvalidaError
+        with zipfile.ZipFile(buf, 'w') as z:
+            z.writestr('otro.xml', '<x/>')
         with self.assertRaises(PlantillaInvalidaError) as ctx:
             extraer_datos_plantilla(buf)
-        self.assertIn('Etiquetas no encontradas', str(ctx.exception))
+        self.assertEqual(str(ctx.exception), MSG_01_03)
 
-    def test_sector_publico_sin_tilde_o_mayusculas_normaliza_a_valor_oficial(self):
-        """«publico» o «PÚBLICO» en la plantilla queda como el valor oficial «Público»."""
-        # 1. minúsculas sin tilde
-        etiquetas_min = {**ETIQUETAS_COMPLETAS, 'Sector de la entidad': 'publico'}
-        datos_min, avisos_min = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas_min)))
-        self.assertEqual(datos_min.get('sector_entidad'), SectorEntidad.PUBLICO)
-        self.assertEqual(datos_min.get('sector_entidad'), 'Público')
-        self.assertEqual(avisos_min, [])
+    def test_word_con_todas_las_etiquetas_llena_campos(self):
+        datos, sin_llenar = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(ETIQUETAS_COMPLETAS)))
+        self.assertEqual(sin_llenar, [])
+        self.assertEqual(datos['titulo'], 'Proyecto de prueba')
+        self.assertEqual(datos['sector'], 'Entidad pública')
+        self.assertEqual(datos['sector_entidad'], 'Público')
+        self.assertEqual(len(datos), 19)
 
-        # 2. mayúsculas con tilde
-        etiquetas_may = {**ETIQUETAS_COMPLETAS, 'Sector de la entidad': 'PÚBLICO'}
-        datos_may, avisos_may = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas_may)))
-        self.assertEqual(datos_may.get('sector_entidad'), SectorEntidad.PUBLICO)
-        self.assertEqual(datos_may.get('sector_entidad'), 'Público')
-        self.assertEqual(avisos_may, [])
+    def test_lista_se_compara_normalizada_y_si_no_coincide_no_se_llena(self):
+        etiquetas = {**ETIQUETAS_COMPLETAS, 'Sector de la entidad': 'publico', 'Unidad': 'Barrio El Progreso', 'Zona': 'Marte'}
+        datos, sin_llenar = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas)))
+        self.assertEqual(datos['sector_entidad'], 'Público')
+        self.assertNotIn('unidad', datos)
+        self.assertNotIn('zona', datos)
+        self.assertEqual(sin_llenar, ['Zona', 'Unidad'])
 
-        # 3. mayúsculas privado
-        etiquetas_priv = {**ETIQUETAS_COMPLETAS, 'Sector de la entidad': 'PRIVADO'}
-        datos_priv, avisos_priv = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas_priv)))
-        self.assertEqual(datos_priv.get('sector_entidad'), SectorEntidad.PRIVADO)
-        self.assertEqual(datos_priv.get('sector_entidad'), 'Privado')
-        self.assertEqual(avisos_priv, [])
+    def test_guia_sin_tocar_cuenta_como_vacia(self):
+        etiquetas = {**ETIQUETAS_COMPLETAS, 'Objetivos': '[Objetivo general y objetivos específicos]'}
+        datos, sin_llenar = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas)))
+        self.assertNotIn('objetivos', datos)
+        self.assertEqual(sin_llenar, [])
+
+    def test_sin_la_fila_de_un_obligatorio_da_el_mensaje_de_version_anterior(self):
+        etiquetas = {k: v for k, v in ETIQUETAS_COMPLETAS.items() if k != 'Impacto social'}
+        with self.assertRaises(PlantillaInvalidaError) as ctx:
+            extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas)))
+        self.assertEqual(str(ctx.exception), MSG_PLANTILLA_ANTERIOR)
+        self.assertIn('Impacto social', ctx.exception.detalle_auditoria)
 
     def test_word_contenido_corrupto_lanza_plantilla_invalida_error(self):
-        """Un Word con document.xml corrupto lanza PlantillaInvalidaError (no ParseError)."""
         buf = io.BytesIO()
-        with zipfile.ZipFile(buf, 'w', zipfile.ZIP_DEFLATED) as z:
+        with zipfile.ZipFile(buf, 'w') as z:
             z.writestr('word/document.xml', b'<w:document><w:body><unclosed')
-        buf.seek(0)
-
         with self.assertRaises(PlantillaInvalidaError):
             extraer_datos_plantilla(buf)
 
-    def test_fecha_mal_escrita_deja_campos_vacios_y_avisa(self):
-        """Un Word con fechas mal escritas deja ambos campos vacíos y genera avisos."""
-        etiquetas = {
-            **ETIQUETAS_COMPLETAS,
-            'Fecha estimada de inicio': '31/02/20x6',
-            'Fecha estimada de finalización': 'el lunes',
-        }
-        contenido = _docx_con_etiquetas(etiquetas)
-        datos, avisos = extraer_datos_plantilla(io.BytesIO(contenido))
-        self.assertEqual(datos['fecha_inicio'], '')
-        self.assertEqual(datos['fecha_fin'], '')
-        self.assertTrue(any('Fecha estimada de inicio' in av for av in avisos))
-        self.assertTrue(any('Fecha estimada de finalización' in av for av in avisos))
+    def test_fecha_que_no_se_entiende_o_que_ya_paso_no_se_llena(self):
+        etiquetas = {**ETIQUETAS_COMPLETAS, 'Fecha estimada de inicio': '31/02/2027', 'Fecha estimada de finalización': '01/01/2020'}
+        datos, sin_llenar = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas)))
+        self.assertNotIn('fecha_inicio', datos)
+        self.assertNotIn('fecha_fin', datos)
+        self.assertEqual(sin_llenar, ['Fecha estimada de inicio', 'Fecha estimada de finalización'])
 
-        # También rechaza fechas imposibles en calendario como 31/02/2026
-        etiquetas_calendario = {
-            **ETIQUETAS_COMPLETAS,
-            'Fecha estimada de inicio': '31/02/2026',
-            'Fecha estimada de finalización': '2026-02-31',
-        }
-        datos_cal, avisos_cal = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(etiquetas_calendario)))
-        self.assertEqual(datos_cal['fecha_inicio'], '')
-        self.assertEqual(datos_cal['fecha_fin'], '')
-        self.assertEqual(len(avisos_cal), 2)
+    def test_fecha_dd_mm_aaaa_se_normaliza(self):
+        datos, _ = extraer_datos_plantilla(io.BytesIO(_docx_con_etiquetas(ETIQUETAS_COMPLETAS)))
+        esperado = (date.today() + timedelta(days=10)).isoformat()
+        self.assertEqual(datos['fecha_inicio'], esperado)
 
-    def test_plantilla_oficial_usa_ejemplo_dd_mm_aaaa_y_se_normaliza(self):
-        """La plantilla oficial muestra fechas ejemplo en dd/mm/aaaa y se normalizan a ISO."""
+    def test_la_plantilla_tiene_una_fila_por_campo_activo_y_ninguna_por_los_inactivos(self):
+        from apps.parametrizacion.models import CampoFormulario
         from apps.propuestas.services.plantilla_word import generar_docx_plantilla_oficial
 
-        docx_bytes = generar_docx_plantilla_oficial()
-        with zipfile.ZipFile(io.BytesIO(docx_bytes)) as z:
-            xml_text = z.read('word/document.xml').decode('utf-8')
-        self.assertIn('01/02/2026', xml_text)
-        self.assertIn('30/06/2026', xml_text)
-        self.assertNotIn('2026-02-01', xml_text)
-
-        datos, avisos = extraer_datos_plantilla(io.BytesIO(docx_bytes))
-        self.assertEqual(datos.get('fecha_inicio'), '2026-02-01')
-        self.assertEqual(datos.get('fecha_fin'), '2026-06-30')
-        self.assertEqual(avisos, [])
+        CampoFormulario.objects.filter(formulario='propuesta', clave='entidad').update(estado='Inactivo')
+        with zipfile.ZipFile(io.BytesIO(generar_docx_plantilla_oficial())) as z:
+            xml = z.read('word/document.xml').decode('utf-8')
+        self.assertEqual(xml.count('<w:tr>'), 1 + 18)
+        self.assertNotIn('<w:t>Entidad</w:t>', xml)
+        self.assertIn('[Escoge: Público / Privado]', xml)
+        self.assertIn('[Escoge según el Área: ', xml)
+        self.assertIn('[dd/mm/aaaa]', xml)
+        # Y lo que se descarga se vuelve a leer sin errores.
+        datos, sin_llenar = extraer_datos_plantilla(io.BytesIO(generar_docx_plantilla_oficial()))
+        self.assertEqual((datos, sin_llenar), ({}, []))

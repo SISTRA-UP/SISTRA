@@ -9,12 +9,13 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico, VersionPlantilla
+from apps.parametrizacion.formularios import avance, campos_activos, leer_valor
+from apps.parametrizacion.models import FormularioAdministrable, VersionPlantilla
+from apps.parametrizacion.servicios import periodo_vigente_de
 from apps.personas.models import DirectorCarrera, EstadoInscripcion, Estudiante
 from apps.personas.services import inscripcion_activa
 from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
-    CAMPOS_OBLIGATORIOS_ENVIO,
     ESTADOS_EDITABLES,
     MSG_01_01,
     MSG_01_02,
@@ -22,9 +23,8 @@ from apps.propuestas.forms.montaje import (
     MSG_01_04,
     MSG_01_07,
     MSG_01_08,
-    MSG_R1_SIN_ACTIVIDADES,
+    MSG_SIN_PERIODO_DE_LA_CARRERA,
     CargaPlantillaWordForm,
-    CronogramaFormSet,
     PropuestaMontajeForm,
 )
 from apps.propuestas.models import EstadoTramite, Propuesta
@@ -56,15 +56,10 @@ def _obtener_proceso_estudiante(usuario, inscripcion=None):
 
 
 def _calcular_avance_propuesta(propuesta) -> int:
-    """Calcula el porcentaje de avance (0-100 %) según campos obligatorios diligenciados."""
+    """Porcentaje (0-100 %) de los campos obligatorios activos diligenciados (D4)."""
     if not propuesta:
         return 0
-    llenos = 0
-    for campo in CAMPOS_OBLIGATORIOS_ENVIO:
-        val = getattr(propuesta, campo, None)
-        if val is not None and str(val).strip():
-            llenos += 1
-    return round(100 * llenos / len(CAMPOS_OBLIGATORIOS_ENVIO)) if CAMPOS_OBLIGATORIOS_ENVIO else 0
+    return avance(propuesta, FormularioAdministrable.PROPUESTA)
 
 
 def _obtener_director_carrera(carrera):
@@ -87,20 +82,6 @@ def _registrar_auditoria(usuario, accion, resultado, id_registro=None, detalle='
         resultado=resultado,
         fecha_hora=timezone.now(),
     )
-
-
-def _crear_cronograma_formset(request_post=None, instance=None, bloqueado=False):
-    """Crea el formset de cronograma, deshabilitado si la propuesta está bloqueada."""
-    kwargs = {'instance': instance, 'prefix': 'cronograma'}
-    if request_post:
-        formset = CronogramaFormSet(request_post, **kwargs)
-    else:
-        formset = CronogramaFormSet(**kwargs)
-    if bloqueado:
-        for f in formset.forms:
-            for field in f.fields.values():
-                field.disabled = True
-    return formset
 
 
 @requiere_permiso('propuesta.montar')
@@ -146,28 +127,33 @@ def inicio(request):
             word_form = CargaPlantillaWordForm(request.POST, request.FILES)
             if word_form.is_valid():
                 try:
-                    datos_extraidos, avisos = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
-                    for aviso in avisos:
-                        messages.warning(request, aviso)
-
-                    completados = sum(1 for v in datos_extraidos.values() if v)
+                    datos_extraidos, sin_llenar = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
+                    completados = len(datos_extraidos)
                     _registrar_auditoria(
                         request.user, 'Cargar plantilla', 'Éxito',
                         id_registro=propuesta.pk if propuesta else None,
-                        detalle=f'Se leyeron {completados} campos.',
+                        detalle=f'Se leyeron {completados} campos.'
+                        + (f' Sin llenar: {", ".join(sin_llenar)}.' if sin_llenar else ''),
                     )
 
                     initial_data = {}
                     if propuesta:
-                        for c in CAMPOS_OBLIGATORIOS_ENVIO:
-                            initial_data[c] = getattr(propuesta, c, '')
+                        for c in campos_activos(FormularioAdministrable.PROPUESTA):
+                            initial_data[c.clave] = leer_valor(propuesta, c)
                     initial_data.update(datos_extraidos)
                     form = PropuestaMontajeForm(initial=initial_data, instance=propuesta)
-                    messages.success(
-                        request,
-                        f'Se autocompletaron {completados} campo(s) desde la plantilla Word. '
-                        'Revisa la información y pulsa «Guardar borrador».',
-                    )
+                    # D5: solo cuenta los campos que sí se llenaron y nombra los que no.
+                    if sin_llenar:
+                        messages.warning(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. '
+                            f'Revisa a mano: {", ".join(sin_llenar)}.',
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. Revísalos antes de enviar.',
+                        )
                 except PlantillaInvalidaError as err:
                     detalle = getattr(err, 'detalle_auditoria', str(err))
                     _registrar_auditoria(
@@ -196,7 +182,6 @@ def inicio(request):
                     'form': form,
                     'propuesta': propuesta,
                     'word_form': word_form,
-                    'cronograma_formset': _crear_cronograma_formset(instance=propuesta),
                     'progreso': form.calcular_avance(),
                     'bloqueado': form.bloqueado,
                     'carrera': proceso.estudiante_carrera.carrera,
@@ -215,45 +200,8 @@ def inicio(request):
             return redirect('propuestas:montaje')
 
         form = PropuestaMontajeForm(request.POST, instance=propuesta, accion=accion)
-        tiene_cronograma_post = 'cronograma-TOTAL_FORMS' in request.POST
-        cronograma_formset = _crear_cronograma_formset(
-            request.POST if tiene_cronograma_post else None,
-            instance=propuesta,
-        )
-        cronograma_valido = cronograma_formset.is_valid() if tiene_cronograma_post else True
 
-        if form.is_valid() and cronograma_valido:
-            # D5: al enviar, debe haber al menos una actividad
-            if accion == 'enviar':
-                if tiene_cronograma_post:
-                    actividades_validas = sum(
-                        1 for f in cronograma_formset.forms
-                        if f.cleaned_data and not f.cleaned_data.get('DELETE', False)
-                        and f.cleaned_data.get('nombre')
-                    )
-                else:
-                    actividades_validas = propuesta.cronograma.count() if propuesta else 0
-                if actividades_validas == 0:
-                    _registrar_auditoria(
-                        request.user,
-                        'Enviar propuesta',
-                        'Fallo',
-                        id_registro=propuesta.pk if propuesta else None,
-                        detalle='Sin actividades en el cronograma.',
-                    )
-                    messages.error(request, MSG_R1_SIN_ACTIVIDADES)
-                    return render(
-                        request, 'propuestas/montaje/inicio.html',
-                        {
-                            'form': form,
-                            'propuesta': propuesta,
-                            'word_form': CargaPlantillaWordForm(),
-                            'cronograma_formset': cronograma_formset,
-                            'progreso': form.calcular_avance(),
-                            'bloqueado': False,
-                            'carrera': proceso.estudiante_carrera.carrera,
-                        },
-                    )
+        if form.is_valid():
             try:
                 with transaction.atomic():
                     # Bloquea el proceso para que dos envíos no creen dos propuestas
@@ -279,15 +227,10 @@ def inicio(request):
                                 },
                             )
 
-                        # Periodo vigente — sin fallback
-                        periodo_activo = PeriodoAcademico.objects.filter(
-                            estado=EstadoPeriodo.VIGENTE
-                        ).order_by('-fecha_inicio').first()
+                        # Periodo vigente de la carrera del estudiante (D6), sin fallback
+                        periodo_activo = periodo_vigente_de(proceso.estudiante_carrera.carrera)
                         if not periodo_activo:
-                            messages.error(
-                                request,
-                                'No hay un periodo académico vigente. Comunícate con tu Director.',
-                            )
+                            messages.error(request, MSG_SIN_PERIODO_DE_LA_CARRERA)
                             return render(
                                 request, 'propuestas/montaje/inicio.html',
                                 {
@@ -342,9 +285,6 @@ def inicio(request):
                         instancia.estado = EstadoTramite.EN_REVISION
                         instancia.fecha_envio = timezone.now()
                         instancia.save()
-                        if tiene_cronograma_post:
-                            cronograma_formset.instance = instancia
-                            cronograma_formset.save()
 
                         HistorialEstado.objects.create(
                             propuesta=instancia,
@@ -380,9 +320,6 @@ def inicio(request):
                     else:
                         # Guardar borrador
                         instancia.save()
-                        if tiene_cronograma_post:
-                            cronograma_formset.instance = instancia
-                            cronograma_formset.save()
                         _registrar_auditoria(
                             request.user,
                             'Crear propuesta' if es_nueva else 'Guardar borrador',
@@ -399,7 +336,6 @@ def inicio(request):
                         'form': form,
                         'propuesta': propuesta,
                         'word_form': CargaPlantillaWordForm(),
-                        'cronograma_formset': cronograma_formset,
                         'progreso': form.calcular_avance(),
                         'bloqueado': False,
                         'carrera': proceso.estudiante_carrera.carrera,
@@ -415,8 +351,6 @@ def inicio(request):
     # -----------------------------------------------------------------
     else:
         form = PropuestaMontajeForm(instance=propuesta)
-        bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
-        cronograma_formset = _crear_cronograma_formset(instance=propuesta, bloqueado=bloqueado)
 
     progreso = _calcular_avance_propuesta(propuesta) if propuesta else form.calcular_avance()
     bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
@@ -430,6 +364,16 @@ def inicio(request):
         if ultimo_historial:
             observacion_director = ultimo_historial.observacion
 
+    # Aviso fijo cuando la última propuesta fue rechazada y no hay otra activa.
+    rechazo = None
+    if not propuesta:
+        rechazo = (
+            HistorialEstado.objects.filter(
+                propuesta__proceso=proceso, propuesta__archivada=False,
+                propuesta__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+            ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
+        )
+
     return render(
         request,
         'propuestas/montaje/inicio.html',
@@ -437,10 +381,10 @@ def inicio(request):
             'form': form,
             'propuesta': propuesta,
             'word_form': CargaPlantillaWordForm(),
-            'cronograma_formset': cronograma_formset,
             'progreso': progreso,
             'bloqueado': bloqueado,
             'observacion_director': observacion_director,
+            'rechazo': rechazo,
             'carrera': proceso.estudiante_carrera.carrera,
         },
     )

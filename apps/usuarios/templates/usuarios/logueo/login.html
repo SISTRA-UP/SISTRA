@@ -8,7 +8,7 @@
 {% endblock %}
 {% block mensajes %}{% endblock %}
 {% block contenido %}
-<main class="container-fluid px-0 login-page">
+<div class="container-fluid px-0 login-page">
     <div class="row g-0 min-vh-100">
         <section class="col-lg-6 access-story d-none d-lg-flex flex-column" aria-label="Información de SISTRA-UP">
             <a class="brand d-inline-flex align-items-center gap-2 text-decoration-none" href="{% url 'usuarios:login' %}" aria-label="SISTRA-UP, inicio">
@@ -109,7 +109,7 @@
             </div>
         </section>
     </div>
-</main>
+</div>
 {% endblock %}
 
 {% block js %}

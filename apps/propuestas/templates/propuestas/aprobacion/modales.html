@@ -1,7 +1,7 @@
 {# Modales oficiales de SISTRA-02 (Aprobación, Modificación, Rechazo, Reactivación y Ver Detalle) #}
 {# Estructurados con Bootstrap 5.3 y fidelidad visual 100% al Mockup Figma #}
 
-{# 1. Modal: Ver Detalle de Propuesta (900px, Ficha rápida, Detalle exhaustivo, Cronograma e Historial) #}
+{# 1. Modal: Ver Detalle de Propuesta (900px, Ficha rápida, Detalle exhaustivo e Historial) #}
 <div class="modal fade" id="modal-detalle" tabindex="-1" aria-labelledby="modalDetalleTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 920px;">
         <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25); overflow: hidden;">
@@ -18,7 +18,7 @@
                     </div>
                 </div>
 
-                {# Pestañas para navegación completa entre Ficha/PDF, Contenido Detallado, Cronograma e Historial #}
+                {# Pestañas para navegación completa entre Ficha/PDF, Contenido Detallado e Historial #}
                 <ul class="nav nav-tabs mb-3" id="det-pestanas" role="tablist" style="border-bottom: 1px solid var(--sistra-border); gap: 4px;">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active fw-semibold" id="tab-ficha-btn" data-bs-toggle="tab" data-bs-target="#tab-ficha-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-dark);">
@@ -28,11 +28,6 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-semibold" id="tab-contenido-btn" data-bs-toggle="tab" data-bs-target="#tab-contenido-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-muted);">
                             Contenido del Proyecto
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-semibold" id="tab-cronograma-btn" data-bs-toggle="tab" data-bs-target="#tab-cronograma-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-muted);">
-                            Cronograma (<span id="det-crono-badge">0</span>)
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -74,30 +69,8 @@
                                         <label class="fl">Título de la propuesta</label>
                                         <input class="ro" readonly id="det-titulo" value="">
                                     </div>
-                                    <div>
-                                        <label class="fl">Descripción y objetivos</label>
-                                        <textarea class="ro" style="height: 84px; resize: none;" readonly id="det-descripcion"></textarea>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Lugar o entidad</label>
-                                            <input class="ro" readonly id="det-entidad" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Sector entidad</label>
-                                            <input class="ro" readonly id="det-sector-entidad" value="">
-                                        </div>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Fecha de inicio</label>
-                                            <input class="ro" readonly id="det-fecha-inicio" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Fecha de fin</label>
-                                            <input class="ro" readonly id="det-fecha-fin" value="">
-                                        </div>
-                                    </div>
+                                    {# D4: los campos cortos del formulario, en dos columnas. #}
+                                    <div id="det-campos-cortos" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
                                 </div>
 
                                 {# Columna Derecha: Vista previa del documento PDF (EX-06) #}
@@ -135,104 +108,11 @@
 
                         {# PESTAÑA 2: CONTENIDO COMPLETO Y MARCO SOCIAL #}
                         <div class="tab-pane fade" id="tab-contenido-panel" role="tabpanel">
-                            <div style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;">
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Objetivos generales y específicos</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-objetivos-full"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Justificación</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-justificacion-full"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Identificación de la necesidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-necesidad"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Reseña histórica de la comunidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-resena"></textarea>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="fl">Referente teórico y metodológico</label>
-                                    <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-referente"></textarea>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Impacto social proyectado</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-impacto"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Propuesta social formulada</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-propuesta-social"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Población beneficiada</label>
-                                        <input class="ro" readonly id="det-poblacion-beneficiada" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Identificación de la población</label>
-                                        <input class="ro" readonly id="det-identificacion-poblacion" value="">
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
-                                    <div>
-                                        <label class="fl">Zona</label>
-                                        <input class="ro" readonly id="det-zona" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Área</label>
-                                        <input class="ro" readonly id="det-area" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Sector</label>
-                                        <input class="ro" readonly id="det-sector-ubi" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Unidad</label>
-                                        <input class="ro" readonly id="det-unidad" value="">
-                                    </div>
-                                </div>
-                            </div>
+                            {# D4: los textos largos del formulario, a lo ancho y en su orden. #}
+                            <div id="det-campos-largos" style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;"></div>
                         </div>
 
-                        {# PESTAÑA 3: CRONOGRAMA DE ACTIVIDADES #}
-                        <div class="tab-pane fade" id="tab-cronograma-panel" role="tabpanel">
-                            <div style="max-height: 480px; overflow-y: auto;">
-                                <div class="tabla-contenedor" style="border-radius: 8px;">
-                                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th style="width: 45px; text-align: center;">#</th>
-                                                <th style="width: 220px;">Actividad</th>
-                                                <th>Descripción</th>
-                                                <th style="width: 110px;">Inicio</th>
-                                                <th style="width: 110px;">Fin</th>
-                                                <th style="width: 160px;">Responsable</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="det-cronograma-tbody">
-                                            {# Filas inyectadas por JS #}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div id="det-cronograma-vacio" style="display: none; padding: 30px; text-align: center; color: var(--sistra-muted); font-size: 13px;">
-                                    Esta propuesta no registra actividades en el formulario web (el cronograma completo se encuentra en el documento PDF adjunto).
-                                </div>
-                            </div>
-                        </div>
-
-                        {# PESTAÑA 4: HISTORIAL DE REVISIONES Y DECISIONES #}
+                        {# PESTAÑA 3: HISTORIAL DE REVISIONES Y DECISIONES #}
                         <div class="tab-pane fade" id="tab-historial-panel" role="tabpanel">
                             <div style="max-height: 480px; overflow-y: auto; padding: 4px;">
                                 <div id="det-historial-lista">

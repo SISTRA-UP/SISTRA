@@ -232,7 +232,7 @@ class CargueUpSecurityAndViewsTestCase(TestCase):
         self.assertEqual(res.status_code, 200)
         self.assertTrue(res.context["puede_cargar"])
         self.assertEqual(res.context["estado_actual"], EstadoTramite.APROBADO)
-        self.assertContains(res, "Mi proyecto de horas sociales")
+        self.assertContains(res, "Mi propuesta en la Plataforma UP")
         self.assertContains(res, "Mi propuesta")
         self.assertNotContains(res, "Cargar el proyecto en la UP")
         url_descarga = reverse("cargue_up:descargar_propuesta", args=[self.propuesta_1.pk])

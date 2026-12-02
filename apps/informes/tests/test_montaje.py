@@ -19,7 +19,7 @@ from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, RESULTADO_BLOQUEAD
 
 TEXTO_VALIDO = 'A' * 100
 TEXTO_CORTO = 'A' * 10
-TEXTO_LARGO = 'A' * 1500
+TEXTO_LARGO = 'A' * 20001
 
 
 class MontajeInformeTests(TestCase):
@@ -254,13 +254,28 @@ class MontajeInformeTests(TestCase):
         self.assertIsNotNone(nuevo)
         self.assertNotEqual(nuevo.codigo, rechazado.codigo)
 
-    def test_mas_de_1000_caracteres_se_rechaza(self):
+    def test_mas_de_20000_caracteres_se_rechaza(self):
+        """D11: 20.001 caracteres no se guardan y sale el mensaje del máximo."""
         self._login()
         self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
         data = {'accion': 'guardar_borrador', 'resultados': TEXTO_LARGO, 'conclusiones': TEXTO_VALIDO, 'recomendaciones': TEXTO_VALIDO}
         response = self.client.post(reverse('informes:montaje'), data)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Máximo')
+        self.assertContains(response, 'Máximo 20.000 caracteres.')
+        informe = Informe.objects.get(propuesta=self.propuesta)
+        self.assertNotEqual(len(informe.resultados or ''), 20001)
+
+    def test_20000_caracteres_por_campo_se_guardan(self):
+        """D11: el informe admite 20.000 caracteres en cada campo."""
+        self._login()
+        self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
+        texto = 'A' * 20000
+        data = {'accion': 'guardar_borrador', 'resultados': texto, 'conclusiones': texto, 'recomendaciones': texto}
+        response = self.client.post(reverse('informes:montaje'), data)
+        self.assertEqual(response.status_code, 302)
+        informe = Informe.objects.get(propuesta=self.propuesta)
+        self.assertEqual(len(informe.resultados), 20000)
+        self.assertEqual(len(informe.recomendaciones), 20000)
 
     def test_menos_de_50_no_se_puede_enviar(self):
         self._login()

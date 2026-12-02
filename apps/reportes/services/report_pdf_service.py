@@ -228,17 +228,9 @@ def generar_pdf_trabajo_social(datos, rol_usuario, rango_fechas):
         estilos['TituloSeccion'],
     ))
 
-    encabezados = [
-        'Nro',
-        'Nombres',
-        'Título de la propuesta',
-        'Entidad',
-        'Población beneficiada',
-        'Zona',
-        'Área',
-        'Sector',
-        'Unidad',
-    ]
+    # D13: las columnas salen de los campos activos de la propuesta.
+    columnas = datos.get('columnas', [])
+    encabezados = ['Nro', 'Nombres', 'Título de la propuesta', *columnas]
 
     if incluir_carrera:
         encabezados.insert(2, 'Carrera')
@@ -253,12 +245,7 @@ def generar_pdf_trabajo_social(datos, rol_usuario, rango_fechas):
             _parrafo(indice, estilos['CeldaReporte']),
             _parrafo(item.get('nombre'), estilos['CeldaReporte']),
             _parrafo(item.get('titulo'), estilos['CeldaReporte']),
-            _parrafo(item.get('entidad'), estilos['CeldaReporte']),
-            _parrafo(item.get('poblacion_beneficiada'), estilos['CeldaReporte']),
-            _parrafo(item.get('zona'), estilos['CeldaReporte']),
-            _parrafo(item.get('area'), estilos['CeldaReporte']),
-            _parrafo(item.get('sector'), estilos['CeldaReporte']),
-            _parrafo(item.get('unidad'), estilos['CeldaReporte']),
+            *[_parrafo(valor, estilos['CeldaReporte']) for valor in item.get('valores', [])],
         ]
 
         if incluir_carrera:
@@ -269,17 +256,8 @@ def generar_pdf_trabajo_social(datos, rol_usuario, rango_fechas):
 
         aprobados_data.append(fila)
 
-    anchos_aprobados = [
-        9 * mm,
-        35 * mm,
-        43 * mm,
-        32 * mm,
-        35 * mm,
-        20 * mm,
-        20 * mm,
-        20 * mm,
-        20 * mm,
-    ]
+    # _tabla las encoge si no caben en la hoja.
+    anchos_aprobados = [9 * mm, 35 * mm, 43 * mm] + [24 * mm] * len(columnas)
 
     if incluir_carrera:
         anchos_aprobados.insert(2, 32 * mm)

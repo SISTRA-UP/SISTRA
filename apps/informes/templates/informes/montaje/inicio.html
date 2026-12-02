@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load static formularios_administrables %}
 
 {% block titulo %}Montaje de Informe - SISTRA-UP{% endblock %}
 
@@ -19,6 +19,11 @@
     {% else %}
 
         {% if mostrar_boton_crear %}
+        {% if rechazo %}
+        <div class="alert alert-danger mb-4" role="status">
+            El informe fue rechazado. Motivo: {{ rechazo.tipo_rechazo.nombre|default:rechazo.observacion }}. Tu Director puede reactivarlo.
+        </div>
+        {% endif %}
         <div class="card mb-4" style="border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: 12px; background-color: var(--sistra-superficie, #FFFFFF);">
             <div class="card-body text-center py-5" style="padding: 24px;">
                 <h5 class="sistra06-card-title">Crear Informe</h5>
@@ -64,18 +69,14 @@
                         <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Título</small>
                         <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.titulo }}</p>
                     </div>
+                    {# D4: hasta seis campos cortos activos de la propuesta. #}
+                    {% campos_cortos_de_la_propuesta propuesta as cortos %}
+                    {% for campo in cortos %}
                     <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Entidad</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.entidad }}</p>
+                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">{{ campo.etiqueta }}</small>
+                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ campo.valor }}</p>
                     </div>
-                    <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Población Beneficiada</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.poblacion_beneficiada }}</p>
-                    </div>
-                    <div class="col-12 col-md-6">
-                        <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Zona</small>
-                        <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.zona }}</p>
-                    </div>
+                    {% endfor %}
                     <div class="col-12 col-md-6">
                         <small class="d-block text-uppercase fw-bold mb-1" style="font-size: 13px; letter-spacing: 0.06em; color: var(--sistra-texto-suave, #4B5263);">Periodo Académico</small>
                         <p class="mb-0 fw-bold" style="font-size: 18px; color: var(--sistra-texto, #1F2430);">{{ propuesta.periodo_academico.nombre }}</p>
@@ -109,6 +110,15 @@
                 {% endif %}
             </div>
         </div>
+        {% endif %}
+
+        {# Avisos fijos según el estado del informe (textos de la demo). #}
+        {% if informe.estado == 'Aprobado' %}
+        <div class="alert alert-success mb-4" role="status">El informe está aprobado. Ahora súbelo a la Plataforma UP y avísale a tu Director.</div>
+        {% elif informe.estado == 'Subido en UP' %}
+        <div class="alert alert-info mb-4" role="status">El informe está aprobado y tu Director está verificando el cargue en la UP.</div>
+        {% elif informe.estado == 'Aprobado en UP' %}
+        <div class="alert alert-success mb-4" role="status">Tu informe quedó aprobado en la Plataforma UP. Terminaste el proceso de Trabajo Social.</div>
         {% endif %}
 
         <!-- Observación del Director -->
@@ -161,9 +171,11 @@
                     {% for field in form %}
                         <div class="mb-4">
                             <label for="{{ field.id_for_label }}" class="form-label fw-bold d-block mb-1" style="font-size: 15px; color: var(--sistra-texto, #1F2430);">
-                                {{ field.label|title }}
+                                {{ field.label }}{% if field.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
-                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">Obligatorio al enviar (mínimo 50 caracteres). Puedes guardar borrador con campos vacíos.</small>
+                            {% with ayuda=form|ayuda_del_campo:field %}
+                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">{{ ayuda }}{% if field.field.config.minimo_caracteres %} <span data-contador-de="{{ field.id_for_label }}">{{ field.value|default:""|length }}</span> escritos.{% endif %}{% if field.field.es_obligatorio_envio %} Obligatorio al enviar; puedes guardar borrador con campos vacíos.{% endif %}</small>
+                            {% endwith %}
                             
                             {% if bloqueado %}
                                 {{ field }}
@@ -178,7 +190,7 @@
                             {% endif %}
 
                             <div id="error-{{ field.id_for_label }}" class="invalid-feedback" style="display: none; color: #B42318; font-size: 13px;">
-                                Completa este campo (mínimo {{ minimo_caracteres }} caracteres).
+                                Completa este campo.
                             </div>
 
                             {% if field.errors %}
@@ -281,9 +293,14 @@
 {% block js %}
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-    const MINIMO = {{ minimo_caracteres }};
-    const MAXIMO = 1000;
-    const campos = ['id_resultados', 'id_conclusiones', 'id_recomendaciones'];
+    // D4: los campos salen de Parametrización › Formularios. Cuentan para el
+    // avance los obligatorios (data-required); cada uno trae su mínimo y su máximo.
+    const MSG_MAXIMO = '{{ msg_maximo_caracteres|escapejs }}';
+    const formulario = document.getElementById('form-informe');
+    const campos = formulario ? Array.from(formulario.querySelectorAll('[data-required]')).map(function (el) { return el.id; }) : [];
+    const todos = formulario ? Array.from(formulario.querySelectorAll('input[id^="id_"], textarea[id^="id_"], select[id^="id_"]')).map(function (el) { return el.id; }) : [];
+    const minimoDe = function (el) { return parseInt(el.dataset.minimo || '1', 10); };
+    const maximoDe = function (el) { return parseInt(el.getAttribute('maxlength') || '20000', 10); };
     const barra = document.getElementById('barra-progreso');
     const badge = document.getElementById('badge-avance');
     const btnEnviar = document.getElementById('btn-enviar');
@@ -295,13 +312,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (!barra || !badge || !btnEnviar) return;
 
     const estadoInicial = {};
-    campos.forEach(function(id) {
+    todos.forEach(function(id) {
         const el = document.getElementById(id);
         if (el) estadoInicial[id] = el.value;
     });
 
     function hayCambiosSinGuardar() {
-        return campos.some(function(id) {
+        return todos.some(function(id) {
             const el = document.getElementById(id);
             return el && el.value !== estadoInicial[id];
         });
@@ -315,7 +332,9 @@ document.addEventListener('DOMContentLoaded', function() {
             if (!el) return;
 
             const valor = el.value.trim();
-            
+            const MINIMO = minimoDe(el);
+            const MAXIMO = maximoDe(el);
+
             if (valor.length >= MINIMO) {
                 llenos++;
             }
@@ -330,9 +349,9 @@ document.addEventListener('DOMContentLoaded', function() {
                     if (errorDiv) {
                         errorDiv.style.display = 'block';
                         if (valor.length > MAXIMO) {
-                            errorDiv.textContent = 'Máximo ' + MAXIMO + ' caracteres.';
+                            errorDiv.textContent = MSG_MAXIMO;
                         } else {
-                            errorDiv.textContent = 'Completa este campo (mínimo ' + MINIMO + ' caracteres).';
+                            errorDiv.textContent = MINIMO > 1 ? 'Completa este campo (mínimo ' + MINIMO + ' caracteres).' : 'Completa este campo.';
                         }
                     }
                     el.classList.remove('is-valid');
@@ -352,7 +371,7 @@ document.addEventListener('DOMContentLoaded', function() {
             }
         });
 
-        const avance = Math.round((llenos / campos.length) * 100);
+        const avance = campos.length ? Math.round((llenos / campos.length) * 100) : 100;
         barra.style.width = avance + '%';
         badge.textContent = avance + '%';
         badge.setAttribute('aria-valuenow', avance);
@@ -385,6 +404,8 @@ document.addEventListener('DOMContentLoaded', function() {
         if (el) {
             el.addEventListener('input', function() {
                 el.classList.add('touched');
+                const contador = document.querySelector('[data-contador-de="' + id + '"]');
+                if (contador) contador.textContent = el.value.length;
                 calcularAvance();
             });
             el.addEventListener('change', function() {

@@ -26,6 +26,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.parametrizacion.formularios import campos_para_mostrar
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
 from apps.parametrizacion.models import TipoRechazo
@@ -265,7 +267,7 @@ def bandeja(request: HttpRequest) -> HttpResponse:
             }
         )
 
-    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     contexto = {
         'asignacion': asignacion,
@@ -306,7 +308,7 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             'proceso__estudiante_carrera__carrera',
             'periodo_academico',
             'version_plantilla',
-        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo', 'cronograma'),
+        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo'),
         pk=id_propuesta,
         proceso__estudiante_carrera__carrera=asignacion.carrera,
     )
@@ -365,43 +367,9 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             if propuesta.periodo_academico
             else 'No especificado'
         ),
-        'entidad': propuesta.entidad or 'No especificada',
-        'sector_entidad': propuesta.sector_entidad or 'No especificado',
-        'poblacion_beneficiada': propuesta.poblacion_beneficiada or '',
-        'justificacion': propuesta.justificacion or '',
-        'objetivos': propuesta.objetivos or '',
-        'resena_historica': propuesta.resena_historica or '',
-        'identificacion_necesidad': propuesta.identificacion_necesidad or '',
-        'referente_teorico': propuesta.referente_teorico or '',
-        'impacto_social': propuesta.impacto_social or '',
-        'identificacion_poblacion': propuesta.identificacion_poblacion or '',
-        'propuesta_social': propuesta.propuesta_social or '',
-        'zona': propuesta.zona or 'No registrada',
-        'area': propuesta.area or 'No registrada',
-        'sector': propuesta.sector or 'No registrado',
-        'unidad': propuesta.unidad or 'No registrada',
-        'fecha_inicio': (
-            propuesta.fecha_inicio.strftime('%d/%m/%Y')
-            if propuesta.fecha_inicio
-            else ''
-        ),
-        'fecha_fin': (
-            propuesta.fecha_fin.strftime('%d/%m/%Y')
-            if propuesta.fecha_fin
-            else ''
-        ),
+        # D4: los campos activos del formulario, en orden, en lugar de una clave por campo.
+        'campos': campos_para_mostrar(propuesta, FormularioAdministrable.PROPUESTA),
         'tiene_documento': True,
-        'cronograma': [
-            {
-                'orden': a.orden,
-                'nombre': a.nombre,
-                'descripcion': a.descripcion,
-                'fecha_inicio': a.fecha_inicio.strftime('%d/%m/%Y') if a.fecha_inicio else '',
-                'fecha_fin': a.fecha_fin.strftime('%d/%m/%Y') if a.fecha_fin else '',
-                'responsable': a.responsable,
-            }
-            for a in propuesta.cronograma.all()
-        ],
         'historial': historial_lista,
     }
     return JsonResponse(datos)

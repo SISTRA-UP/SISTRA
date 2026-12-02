@@ -433,6 +433,11 @@ class DecisionInformeTests(TestCase):
             respuesta,
             f'id="detalle-informe-{self.informe.pk}"',
         )
+        # D4: el detalle trae los campos del informe y una línea de la propuesta,
+        # no los campos de la propuesta.
+        self.assertContains(respuesta, "Propuesta aprobada:")
+        self.assertNotContains(respuesta, "Reseña histórica")
+        self.assertNotContains(respuesta, "Identificación de la necesidad")
 
     def test_bandeja_no_muestra_informe_de_otra_carrera(self):
         otra_carrera = Carrera.objects.create(
@@ -476,6 +481,17 @@ class DecisionInformeTests(TestCase):
             respuesta,
             "&lt;script&gt;",
         )
+
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        url = reverse("informes:aprobacion")
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {"buscar": "", "estado": "", "semaforo": ""})
+        codigos = lambda r: [informe.codigo for informe in r.context["pagina"]]
+        self.assertTrue(codigos(sin))
+        self.assertEqual(codigos(vacios), codigos(sin))
+        self.assertContains(sin, "data-busqueda-en-vivo")
+        nada = self.client.get(url, {"buscar": "texto-que-no-existe"})
+        self.assertContains(nada, "No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.")
 
     def test_filtro_estado_muestra_solo_coincidencias(self):
         url = reverse("informes:aprobacion")

@@ -188,7 +188,7 @@ class DocumentosViewTests(TestCase):
     def test_subir_version_guarda_en_documentos(self):
         """El archivo debe quedar dentro de MEDIA_ROOT/documentos/."""
         plantilla = Plantilla.objects.create(
-            nombre='Propuesta', tipo='propuesta', descripcion='', estado='Activo'
+            nombre='Informe', tipo='informe', descripcion='', estado='Activo'
         )
         archivo = io.BytesIO(b'contenido del archivo')
         archivo.name = 'plantilla.docx'
@@ -244,7 +244,7 @@ class DocumentosViewTests(TestCase):
     def test_archivo_mayor_a_10mb_rechazado(self):
         """Un archivo de más de 10 MB debe ser rechazado."""
         plantilla = Plantilla.objects.create(
-            nombre='Pesado', tipo='propuesta', descripcion='', estado='Activo'
+            nombre='Pesado', tipo='informe', descripcion='', estado='Activo'
         )
         archivo = io.BytesIO(b'x' * (10 * 1024 * 1024 + 1))
         archivo.name = 'grande.docx'
@@ -365,7 +365,7 @@ class DescargaPlantillaPropuestaEstudianteTests(TestCase):
 
     URL: parametrizacion:plantilla_propuesta_estudiante
     Reglas:
-      - Estudiante o Administrador → 200 si hay versión vigente, 404 si no hay.
+      - Estudiante o Administrador → 200 (versión vigente o plantilla oficial generada si no hay).
       - Otros roles autenticados → 403.
       - Usuario no autenticado → redirige al login (LoginRequiredMixin).
     """
@@ -417,21 +417,34 @@ class DescargaPlantillaPropuestaEstudianteTests(TestCase):
             es_vigente=True,
         )
 
-    def test_estudiante_descarga_propuesta_vigente(self):
-        """El Estudiante puede descargar la plantilla de propuesta si hay versión vigente."""
+    def test_aunque_haya_una_version_subida_se_descarga_la_generada(self):
+        """D5: la plantilla de propuesta se arma sola desde Formularios, no la subida a mano."""
         self._subir_version_propuesta()
         estudiante = self._crear_estudiante()
         self.client.force_login(estudiante)
         resp = self.client.get(reverse('parametrizacion:plantilla_propuesta_estudiante'))
         self.assertEqual(resp.status_code, 200)
-        self.assertIn('attachment', resp.get('Content-Disposition', ''))
+        self.assertIn('plantilla_propuesta_trabajo_social.docx', resp.get('Content-Disposition', ''))
+        self.assertNotEqual(b''.join(resp.streaming_content), b'contenido propuesta')
 
-    def test_sin_version_vigente_devuelve_404(self):
-        """Sin versión vigente cargada el Estudiante recibe 404."""
+    def test_la_plantilla_de_propuesta_no_se_sube_a_mano(self):
+        self.client.force_login(self.admin)
+        resp = self.client.get(reverse('parametrizacion:documentos_version', args=[self.plantilla.pk]), follow=True)
+        self.assertContains(resp, 'La plantilla de propuesta se arma sola con Formularios › Propuesta: no se sube a mano.')
+        pantalla = self.client.get(reverse('parametrizacion:documentos'))
+        self.assertContains(pantalla, 'Se arma sola con Formularios › Propuesta · 19 campos')
+        self.assertContains(pantalla, 'Ver campos')
+
+    def test_sin_version_vigente_descarga_plantilla_oficial(self):
+        """Sin versión vigente cargada, el Estudiante descarga la plantilla oficial generada."""
         estudiante = self._crear_estudiante()
         self.client.force_login(estudiante)
         resp = self.client.get(reverse('parametrizacion:plantilla_propuesta_estudiante'))
-        self.assertEqual(resp.status_code, 404)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('attachment', resp.get('Content-Disposition', ''))
+        self.assertIn('plantilla_propuesta_trabajo_social.docx', resp.get('Content-Disposition', ''))
+        contenido = b''.join(resp.streaming_content)
+        self.assertTrue(len(contenido) > 0)
 
     def test_no_autenticado_redirige(self):
         """Sin sesión, redirige al login (no 403)."""

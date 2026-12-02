@@ -21,9 +21,13 @@ from apps.informes.forms.montaje import (
     MSG_06_03,
     MSG_06_04,
     MSG_06_05,
+    MAXIMO_CARACTERES,
     MINIMO_CARACTERES,
+    MSG_MAXIMO_CARACTERES,
 )
 from apps.informes.models import Informe
+from apps.parametrizacion.formularios import avance
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.permisos import requiere_permiso
@@ -48,17 +52,10 @@ ESTADOS_BLOQUEADOS = [
 
 
 def _calcular_avance(informe):
-    """Calcula el % de avance. Un campo cuenta como lleno si tiene >= 50 caracteres."""
-    campos = ['resultados', 'conclusiones', 'recomendaciones']
-    llenos = 0
-    for campo in campos:
-        if isinstance(informe, dict):
-            valor = informe.get(campo, '') or ''
-        else:
-            valor = getattr(informe, campo, '') or ''
-        if len(valor.strip()) >= MINIMO_CARACTERES:
-            llenos += 1
-    return int((llenos / len(campos)) * 100)
+    """% de obligatorios activos completos (D4). Recibe el informe o los datos limpios."""
+    if isinstance(informe, dict):
+        return avance(None, FormularioAdministrable.INFORME, informe)
+    return avance(informe, FormularioAdministrable.INFORME)
 
 
 def _registrar_auditoria(usuario, informe, accion, resultado, detalle):
@@ -164,6 +161,9 @@ def inicio(request):
         return render(request, 'informes/montaje/inicio.html', {
             'sin_acceso': True,
             'mensaje_error': MSG_06_05,
+            'minimo_caracteres': MINIMO_CARACTERES,
+            'maximo_caracteres': MAXIMO_CARACTERES,
+            'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
         })
 
     # --- Manejo de POST ---
@@ -334,13 +334,20 @@ def inicio(request):
 
     # Si no hay informe (GET sin informe), mostrar botón "Crear Informe"
     if not informe:
+        rechazo = HistorialEstado.objects.filter(
+            informe__propuesta=propuesta, informe__archivado=False,
+            informe__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+        ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
         return render(request, 'informes/montaje/inicio.html', {
+            'rechazo': rechazo,
             'propuesta': propuesta,
             'informe': None,
             'form': None,
             'sin_acceso': False,
             'mostrar_boton_crear': True,
             'minimo_caracteres': MINIMO_CARACTERES,
+            'maximo_caracteres': MAXIMO_CARACTERES,
+            'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
         })
 
     bloqueado = informe.estado in ESTADOS_BLOQUEADOS
@@ -387,5 +394,7 @@ def inicio(request):
         'clase_estado': clase_estado,
         'sin_acceso': False,
         'minimo_caracteres': MINIMO_CARACTERES,
+        'maximo_caracteres': MAXIMO_CARACTERES,
+        'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
     }
     return render(request, 'informes/montaje/inicio.html', context)

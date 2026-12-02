@@ -46,17 +46,24 @@
                 <span aria-hidden="true">☰</span>
             </button>
 
-            <img
-                src="{% static 'img/escudo.png' %}"
-                alt="Escudo Universidad de Pamplona"
-                class="sistra-topbar__logo"
+            <!-- D14: el escudo y el título llevan al Inicio -->
+            <a
+                href="{% url 'dashboard:inicio' %}"
+                aria-label="Ir al Inicio"
+                class="sistra-topbar__inicio d-flex align-items-center gap-2 gap-md-3 min-w-0 text-white text-decoration-none"
             >
-            <div class="d-flex flex-column min-w-0">
-                <span class="sistra-topbar__institution text-truncate">Universidad de Pamplona</span>
-                <span class="sistra-topbar__title text-truncate">
-                    {% block titulo_barra %}SISTRA-UP{% endblock %}
-                </span>
-            </div>
+                <img
+                    src="{% static 'img/escudo.png' %}"
+                    alt="Escudo Universidad de Pamplona"
+                    class="sistra-topbar__logo"
+                >
+                <div class="d-flex flex-column min-w-0">
+                    <span class="sistra-topbar__institution text-truncate">Universidad de Pamplona</span>
+                    <span class="sistra-topbar__title text-truncate">
+                        {% block titulo_barra %}SISTRA-UP{% endblock %}
+                    </span>
+                </div>
+            </a>
         </div>
 
         <!-- Derecha: notificaciones + usuario + cierre de sesión POST con CSRF -->
@@ -142,12 +149,21 @@
         <div class="sistra-sidebar__body">
             {% include 'usuarios/roles/_menu.html' %}
 
+            {# D6: cada carrera tiene su periodo; el ADMO ve todos los vigentes. #}
             {% if periodo_vigente %}
             <div class="sistra-period-card">
-                <div class="sistra-label-caps mb-1">Periodo vigente</div>
-                <div class="sistra-period-card__value">
-                    {{ periodo_vigente }}
-                </div>
+                <div class="sistra-label-caps mb-1">Periodo académico vigente</div>
+                <div class="sistra-period-card__value">{{ periodo_vigente }}</div>
+                <div class="small">Cierre propuestas: {{ periodo_vigente.fecha_cierre_propuesta|date:"d/m/Y" }}</div>
+                <div class="small">Cierre informes: {{ periodo_vigente.fecha_cierre_informe|date:"d/m/Y" }}</div>
+            </div>
+            {% elif periodos_vigentes %}
+            <div class="sistra-period-card">
+                <div class="sistra-label-caps mb-1">Periodos vigentes</div>
+                {% for p in periodos_vigentes %}
+                <div class="sistra-period-card__value">{{ p }}</div>
+                <div class="small mb-1">{% if p.aplica_todas %}Todas las carreras{% else %}{% for c in p.carreras.all %}{{ c.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</div>
+                {% endfor %}
             </div>
             {% endif %}
         </div>
@@ -181,6 +197,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/busqueda_en_vivo.js' %}"></script>
 
 {% if user.is_authenticated %}
 <script>

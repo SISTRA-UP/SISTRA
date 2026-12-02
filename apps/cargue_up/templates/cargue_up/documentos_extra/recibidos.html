@@ -9,9 +9,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Portal académico · Trabajo Social' titulo='Documentos extra' titulo_em='recibidos.' descripcion='Documentos finales (certificado de horas, evidencias, etc.) de los estudiantes que finalizaron su proceso.' %}
+    <div class="container pt-4 mb-4">
+        <h1 class="h3 mb-1">Documentos extra recibidos</h1>
+        <p class="text-body-secondary mb-0">Documentos finales (certificado de horas, evidencias, etc.) de los estudiantes que finalizaron su proceso.</p>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
 
         {% if filas %}
@@ -64,6 +67,6 @@
         {% else %}
         <div class="vi-card vi-empty" role="status">Todavía ningún estudiante ha finalizado con documentos extra.</div>
         {% endif %}
-    </main>
+    </div>
 </div>
 {% endblock %}

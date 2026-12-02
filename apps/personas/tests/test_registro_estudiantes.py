@@ -140,6 +140,41 @@ class SiembraDeLosPermisos(BaseRegistro):
         self.assertTrue(set(PERMISOS_DEL_REGISTRO).issubset(asignados))
 
 
+class CedulaDeCincoAQuinceDigitos(BaseRegistro):
+    """D10 · uno a uno y CSV aceptan solo números, de 5 a 15 dígitos."""
+
+    MENSAJE = 'La cédula debe tener solo números, de 5 a 15 dígitos.'
+    MALAS = ('1234', '1234567890123456', '12a45', '\u00b9\u00b2\u00b3\u2074\u2075')
+    BUENAS = ('12345', '123456789012345')
+
+    def test_uno_a_uno_rechaza_las_malas_con_el_mensaje(self):
+        for cedula in self.MALAS:
+            respuesta = self.registrar(cedula=cedula)
+            self.assertEqual(respuesta.status_code, 200, f'pasó la cédula {cedula}')
+            self.assertContains(respuesta, self.MENSAJE)
+        self.assertFalse(Usuario.objects.filter(nombre='Laura Peña').exists())
+
+    def test_uno_a_uno_acepta_de_5_y_de_15(self):
+        for numero, cedula in enumerate(self.BUENAS):
+            self.registrar(cedula=cedula, correo=f'laura.{numero}@unipamplona.edu.co')
+            self.assertTrue(Usuario.objects.filter(cedula=cedula).exists(), cedula)
+
+    def test_el_csv_rechaza_las_malas_y_acepta_las_buenas(self):
+        filas = [
+            ['Mala', cedula, f'mala.{numero}@unipamplona.edu.co', 'Ingeniería de Sistemas']
+            for numero, cedula in enumerate(self.MALAS)
+        ] + [
+            ['Buena', cedula, f'buena.{numero}@unipamplona.edu.co', 'Ingeniería de Sistemas']
+            for numero, cedula in enumerate(self.BUENAS)
+        ]
+        respuesta = self.subir(self.csv_de(filas))
+        resumen = respuesta.context['resumen']
+        self.assertEqual(resumen['registrados'], 2)
+        self.assertEqual(len(resumen['errores']), 4)
+        for error in resumen['errores']:
+            self.assertEqual(error['motivo'], self.MENSAJE)
+
+
 class RegistroUnoAUno(BaseRegistro):
     """C1 y C4 · el Director registra uno a uno y se le genera la cuenta."""
 
@@ -1080,8 +1115,8 @@ class CargueCsv(BaseRegistro):
         respuesta = self.subir(contenido)
         error = respuesta.context['resumen']['errores'][0]
         self.assertEqual(error['fila'], 3)
-        self.assertIn('solo dígitos', error['motivo'])
-        self.assertContains(respuesta, 'solo dígitos')
+        self.assertIn('solo números', error['motivo'])
+        self.assertContains(respuesta, 'solo números')
 
     def test_el_resumen_cuenta_registrados_omitidos_y_errores(self):
         self.subir(self.csv_de([self.fila('Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co')]))

@@ -9,8 +9,9 @@ import zipfile
 from datetime import date
 from io import BytesIO
 
+from django.utils import timezone
+
 from apps.propuestas.forms.montaje import MSG_01_03
-from apps.propuestas.models import SectorEntidad
 
 
 class PlantillaInvalidaError(Exception):
@@ -22,40 +23,9 @@ class PlantillaInvalidaError(Exception):
         self.detalle_auditoria = detalle_auditoria or mensaje
 
 
-# ---------------------------------------------------------------------------
-# Etiquetas exactas del BRD SISTRA-01 (tabla de campos)
-# Una sola etiqueta por campo — coincidencia estricta con la plantilla oficial.
-# ---------------------------------------------------------------------------
-ETIQUETAS_CAMPOS: dict[str, str] = {
-    'Título de la propuesta': 'titulo',
-    'Entidad': 'entidad',
-    'Sector de la entidad': 'sector_entidad',
-    'Población beneficiada': 'poblacion_beneficiada',
-    'Identificación de la población': 'identificacion_poblacion',
-    'Reseña histórica': 'resena_historica',
-    'Identificación de la necesidad': 'identificacion_necesidad',
-    'Justificación': 'justificacion',
-    'Objetivos': 'objetivos',
-    'Referente teórico': 'referente_teorico',
-    'Propuesta social': 'propuesta_social',
-    'Impacto social': 'impacto_social',
-    'Zona': 'zona',
-    'Área': 'area',
-    'Sector': 'sector',
-    'Unidad': 'unidad',
-}
-
-# Etiquetas opcionales de fecha acordadas en revisión R2
-ETIQUETAS_FECHAS: dict[str, str] = {
-    'Fecha estimada de inicio': 'fecha_inicio',
-    'Fecha estimada de finalización': 'fecha_fin',
-    'Fecha de inicio': 'fecha_inicio',
-    'Fecha de finalización': 'fecha_fin',
-    'Fecha de fin': 'fecha_fin',
-}
-
-# Todos los campos obligatorios que deben estar presentes para que la plantilla sea válida
-CAMPOS_PLANTILLA_REQUERIDOS: frozenset[str] = frozenset(ETIQUETAS_CAMPOS.values())
+MSG_PLANTILLA_ANTERIOR = (
+    'Tu plantilla es de una versión anterior. Descarga la plantilla otra vez y copia tus respuestas.'
+)
 
 
 def normalizar_etiqueta(texto: str) -> str:
@@ -87,39 +57,32 @@ def _normalizar_fecha_str(texto: str) -> str | None:
     return None
 
 
-# Lookup normalizado: texto normalizado -> campo del modelo
-_LOOKUP: dict[str, str] = {
-    normalizar_etiqueta(etiqueta): campo
-    for etiqueta, campo in {**ETIQUETAS_CAMPOS, **ETIQUETAS_FECHAS}.items()
-}
-
-# Mapeo normalizado -> valor oficial de SectorEntidad ('Público' / 'Privado')
-_MAPA_SECTORES: dict[str, str] = {
-    normalizar_etiqueta(SectorEntidad.PUBLICO): SectorEntidad.PUBLICO,
-    normalizar_etiqueta(SectorEntidad.PRIVADO): SectorEntidad.PRIVADO,
-}
+def es_guia(valor: str) -> bool:
+    """Una guía sin tocar («[…]») cuenta como vacía."""
+    texto = (valor or '').strip()
+    return texto.startswith('[') and texto.endswith(']')
 
 
 def extraer_datos_plantilla(archivo) -> tuple[dict[str, str], list[str]]:
-    """Extrae pares campo -> texto desde un .docx de la plantilla oficial SISTRA.
+    """Lee la plantilla de Word con los campos activos de la propuesta (D5).
 
     Returns:
-        (datos, avisos): datos extraídos y lista de advertencias (p.ej. sector inválido).
+        (datos, sin_llenar): {clave: valor} de los campos que sí se llenaron y
+        las etiquetas de los que traían algo que no se pudo usar (una opción
+        que no está en la lista, una fecha que no se entiende o ya pasó).
 
     Raises:
-        PlantillaInvalidaError: si el archivo no es la plantilla oficial, está corrupto o faltan etiquetas.
+        PlantillaInvalidaError: si el archivo no es un .docx válido o le falta
+        la fila de un campo obligatorio activo.
     """
     if hasattr(archivo, 'read'):
-        contenido = archivo.read()
-        archivo_bytes = BytesIO(contenido)
+        archivo_bytes = BytesIO(archivo.read())
     else:
         archivo_bytes = archivo
-
     return _extraer_con_xml(archivo_bytes)
 
 
-def _extraer_con_xml(archivo_bytes: BytesIO) -> tuple[dict[str, str], list[str]]:
-    """Parseador directo de word/document.xml sin dependencias externas."""
+def _leer_xml(archivo_bytes: BytesIO):
     archivo_bytes.seek(0)
     try:
         with zipfile.ZipFile(archivo_bytes) as z:
@@ -155,110 +118,63 @@ def _extraer_con_xml(archivo_bytes: BytesIO) -> tuple[dict[str, str], list[str]]
             detalle_auditoria=f'Error inesperado al leer la plantilla: {e}',
         ) from e
 
+    return root
+
+
+def _textos_por_etiqueta(root) -> dict[str, str]:
+    """{etiqueta normalizada: texto} de las filas de tabla y los párrafos «Etiqueta: valor»."""
     ns = {'w': 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'}
-
-    datos: dict[str, str] = {}
-
-    # --- Tablas (columna 1: etiqueta, columna 2: contenido) ---
-    for tbl in root.findall('.//w:tbl', ns):
-        for tr in tbl.findall('.//w:tr', ns):
-            tcs = tr.findall('.//w:tc', ns)
-            if len(tcs) >= 2:
-                txt_col0 = ''.join(tcs[0].itertext()).strip()
-                norm = normalizar_etiqueta(txt_col0)
-                if norm in _LOOKUP:
-                    campo = _LOOKUP[norm]
-                    val = ''.join(tcs[1].itertext()).strip()
-                    if val:
-                        datos.setdefault(campo, val)
-
-    # --- Párrafos con patrón "Etiqueta: valor" o etiqueta sola seguida de contenido ---
-    clave_actual: str | None = None
-    acumulado: dict[str, list[str]] = {}
-    for p in root.findall('.//w:p', ns):
+    textos: dict[str, str] = {}
+    for tr in root.findall('.//w:tbl//w:tr', ns):
+        tcs = tr.findall('w:tc', ns) or tr.findall('.//w:tc', ns)
+        if len(tcs) >= 2:
+            etiqueta = normalizar_etiqueta(''.join(tcs[0].itertext()))
+            valor = '\n'.join(
+                ''.join(p.itertext()).strip() for p in tcs[1].findall('.//w:p', ns)
+            ).strip() or ''.join(tcs[1].itertext()).strip()
+            if etiqueta and etiqueta not in textos:
+                textos[etiqueta] = valor
+    for p in root.findall('.//w:body/w:p', ns):
         texto = ''.join(p.itertext()).strip()
-        if not texto:
-            continue
-        norm = normalizar_etiqueta(texto)
-        if norm in _LOOKUP:
-            clave_actual = _LOOKUP[norm]
-            acumulado.setdefault(clave_actual, [])
-            continue
-
         izq, sep, der = texto.partition(':')
-        if sep and len(izq) <= 60 and normalizar_etiqueta(izq) in _LOOKUP:
-            clave_actual = _LOOKUP[normalizar_etiqueta(izq)]
-            acumulado.setdefault(clave_actual, [])
-            if der.strip():
-                acumulado[clave_actual].append(der.strip())
-            continue
+        if sep and len(izq) <= 60:
+            textos.setdefault(normalizar_etiqueta(izq), der.strip())
+    return textos
 
-        if clave_actual:
-            acumulado[clave_actual].append(texto)
 
-    for campo, lineas in acumulado.items():
-        if lineas:
-            datos.setdefault(campo, '\n'.join(lineas).strip())
+def _extraer_con_xml(archivo_bytes: BytesIO) -> tuple[dict[str, str], list[str]]:
+    from apps.parametrizacion.formularios import campos_activos, opciones_de_lista
+    from apps.parametrizacion.models import FormularioAdministrable, TipoCampo
 
-    datos = {k: v for k, v in datos.items() if v}
+    textos = _textos_por_etiqueta(_leer_xml(archivo_bytes))
+    campos = campos_activos(FormularioAdministrable.PROPUESTA)
 
-    # --- Validar que todas las etiquetas requeridas estén presentes ---
-    etiquetas_presentes: set[str] = set()
-    for tbl in root.findall('.//w:tbl', ns):
-        for tr in tbl.findall('.//w:tr', ns):
-            tcs = tr.findall('.//w:tc', ns)
-            if tcs:
-                norm = normalizar_etiqueta(''.join(tcs[0].itertext()).strip())
-                if norm in _LOOKUP:
-                    etiquetas_presentes.add(_LOOKUP[norm])
-    for p in root.findall('.//w:p', ns):
-        texto = ''.join(p.itertext()).strip()
-        norm = normalizar_etiqueta(texto)
-        if norm in _LOOKUP:
-            etiquetas_presentes.add(_LOOKUP[norm])
-        izq, sep, _ = texto.partition(':')
-        if sep and normalizar_etiqueta(izq) in _LOOKUP:
-            etiquetas_presentes.add(_LOOKUP[normalizar_etiqueta(izq)])
-
-    faltantes = CAMPOS_PLANTILLA_REQUERIDOS - etiquetas_presentes
-    if faltantes:
-        nombre_por_campo = {v: k for k, v in ETIQUETAS_CAMPOS.items()}
-        nombres_faltantes = ', '.join(sorted(nombre_por_campo.get(c, c) for c in faltantes))
+    faltan = [c.etiqueta for c in campos if c.obligatorio and normalizar_etiqueta(c.etiqueta) not in textos]
+    if faltan:
         raise PlantillaInvalidaError(
-            f'{MSG_01_03} (Etiquetas no encontradas: {nombres_faltantes})',
-            detalle_auditoria=f'Faltan etiquetas requeridas: {nombres_faltantes}',
+            MSG_PLANTILLA_ANTERIOR,
+            detalle_auditoria=f'Faltan etiquetas de campos obligatorios: {", ".join(faltan)}',
         )
 
-    avisos: list[str] = []
-
-    # --- Normalizar y validar fechas opcionales (R2) ---
-    etiquetas_fecha = {
-        'fecha_inicio': 'Fecha estimada de inicio',
-        'fecha_fin': 'Fecha estimada de finalización',
-    }
-    for c in ('fecha_inicio', 'fecha_fin'):
-        if c in datos and datos[c]:
-            normalizada = _normalizar_fecha_str(datos[c])
-            if normalizada:
-                datos[c] = normalizada
-            else:
-                avisos.append(
-                    f'El valor «{datos[c]}» en «{etiquetas_fecha[c]}» no es una fecha válida '
-                    f'(usa el formato dd/mm/aaaa). El campo quedó vacío para que lo ingreses.'
-                )
-                # Vacío y no borrado: así también reemplaza una fecha guardada antes.
-                datos[c] = ''
-
-    # --- Validar sector_entidad ---
-    if 'sector_entidad' in datos:
-        norm_sector = normalizar_etiqueta(datos['sector_entidad'])
-        if norm_sector in _MAPA_SECTORES:
-            datos['sector_entidad'] = _MAPA_SECTORES[norm_sector]
+    hoy = timezone.localdate()
+    datos: dict[str, str] = {}
+    sin_llenar: list[str] = []
+    for c in campos:
+        valor = textos.get(normalizar_etiqueta(c.etiqueta), '').strip()
+        if not valor or es_guia(valor):
+            continue
+        if c.tipo == TipoCampo.LISTA:
+            por_normal = {normalizar_etiqueta(v): v for v, _ in opciones_de_lista(c.lista)}
+            valor = por_normal.get(normalizar_etiqueta(valor))
+        elif c.tipo == TipoCampo.FECHA:
+            valor = _normalizar_fecha_str(valor)
+            if valor and date.fromisoformat(valor) < hoy:
+                valor = None
+        elif c.tipo == TipoCampo.NUMERO:
+            numero = valor.replace(',', '.')
+            valor = numero if re.fullmatch(r'-?\d+(\.\d+)?', numero) else None
+        if valor:
+            datos[c.clave] = valor
         else:
-            avisos.append(
-                f'El valor «{datos["sector_entidad"]}» en «Sector de la entidad» no es válido '
-                f'(debe ser Público o Privado). El campo quedó vacío para que lo selecciones.'
-            )
-            del datos['sector_entidad']
-
-    return datos, avisos
+            sin_llenar.append(c.etiqueta)
+    return datos, sin_llenar

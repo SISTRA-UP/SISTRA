@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 {% load static %}
 
 {% block titulo %}Cargues por verificar · SISTRA-UP{% endblock %}
@@ -9,9 +10,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Portal académico · Trabajo Social' titulo='Cargues' titulo_em='por verificar.' descripcion='Revisa en la Plataforma UP que la propuesta cargada coincide con la aprobada y registra el resultado.' %}
+    <div class="container pt-4 mb-4">
+        <h1 class="h3 mb-1">Cargues por verificar</h1>
+        <p class="text-body-secondary mb-0">Revisa en la Plataforma UP que la propuesta cargada coincide con la aprobada y registra el resultado.</p>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
 
         <div class="vi-card p-3 p-md-4 mb-4">
@@ -23,14 +27,14 @@
                     <a class="nav-link {% if vista == 'verificados' %}active{% endif %}" href="?vista=verificados">Verificados (corregir)</a>
                 </li>
             </ul>
-            <form method="get" class="row g-3 align-items-end">
+            <form method="get" data-busqueda-en-vivo class="row g-3 align-items-end">
                 <input type="hidden" name="vista" value="{{ vista }}">
                 <div class="col-md-8">
                     <label for="{{ formulario_busqueda.buscar.id_for_label }}" class="form-label">Buscar</label>
                     {{ formulario_busqueda.buscar }}
                 </div>
                 <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-vi-navy">Filtrar</button>
+                    <button type="submit" class="btn btn-vi-navy">Buscar</button>
                     <a href="?vista={{ vista }}" class="btn btn-vi-outline">Limpiar</a>
                 </div>
             </form>
@@ -95,12 +99,12 @@
         {% endif %}
         {% else %}
         <div class="vi-card vi-empty" role="status">
-            {% if vista == 'pendientes' %}No tienes cargues por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
+            {% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% elif vista == 'pendientes' %}No tienes cargues por verificar.{% else %}No tienes verificaciones que se puedan corregir.{% endif %}
         </div>
         {% endif %}
-    </main>
+    </div>
 
-    {# Las ventanas van fuera de <main>: dentro del bloque con z-index el fondo oscuro las tapa. #}
+    {# Las ventanas van fuera del contenedor: dentro del bloque con z-index el fondo oscuro las tapa. #}
         {% if vista == 'pendientes' %}
         {% for fila in filas %}
         <div class="modal fade vi-modal" id="modal-apr-{{ fila.propuesta.pk }}" tabindex="-1" aria-labelledby="titulo-apr-{{ fila.propuesta.pk }}" aria-hidden="true">

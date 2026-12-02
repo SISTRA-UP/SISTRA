@@ -35,8 +35,8 @@
 .vi-hero .btn-vi-ghost { border-color: rgb(255 255 255 / 40%); color: #fff; }
 .vi-hero .btn-vi-ghost:hover, .vi-hero .btn-vi-ghost:focus { border-color: #fff; background: rgb(255 255 255 / 12%); color: #fff; }
 
-/* Contenido: tarjetas que suben sobre el encabezado */
-.vi-body { position: relative; z-index: 2; margin-top: -28px; padding-bottom: 56px; }
+/* Contenido: el encabezado rojo lo pone base.html, así que las tarjetas ya no suben */
+.vi-body { position: relative; z-index: 2; padding-bottom: 56px; }
 .vi-card { border: 1px solid #e8e8e8; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgb(0 51 102 / 6%); }
 .vi-card h2 { color: var(--vi-ink); font-family: "Source Serif 4", Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 500; letter-spacing: -.02em; }
 .vi-muted { color: #4b5563; font-size: 13px; line-height: 1.7; }

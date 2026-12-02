@@ -10,7 +10,7 @@
 {% block mensajes %}{% endblock %}
 
 {% block contenido %}
-<main class="container-fluid login-page min-vh-100 d-flex align-items-center justify-content-center py-4">
+<div class="container-fluid login-page min-vh-100 d-flex align-items-center justify-content-center py-4">
     <section class="access-panel-inner auth-card p-4 p-md-5 border rounded-4 shadow-sm" aria-labelledby="titulo-recuperacion">
         <a class="brand brand-compact d-inline-flex align-items-center gap-2 text-decoration-none mb-4" href="{% url 'usuarios:login' %}" aria-label="SISTRA-UP, volver al ingreso">
             <span class="brand-mark" aria-hidden="true"><img src="{% static 'img/escudo-unipamplona.png' %}" alt=""></span>
@@ -46,5 +46,5 @@
         </form>
         <p class="text-center mt-4 mb-0"><a href="{% url 'usuarios:login' %}">Volver al ingreso</a></p>
     </section>
-</main>
+</div>
 {% endblock %}

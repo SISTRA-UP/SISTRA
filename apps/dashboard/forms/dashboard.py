@@ -6,6 +6,9 @@ from apps.parametrizacion.models import Carrera, Facultad, PeriodoAcademico
 from apps.propuestas.models import EstadoTramite
 from apps.usuarios.models import Estado, Rol
 
+# D14 · PR-12: el filtro de estado del Director también busca a quien no tiene propuesta.
+SIN_PROPUESTA = 'Sin propuesta'
+
 OPCIONES_SEMAFORO = (
     ('', 'Todos los tiempos'),
     ('verde', 'Al día (Verde)'),
@@ -30,7 +33,7 @@ class FiltroDirectorForm(forms.Form):
     estado = forms.ChoiceField(
         required=False,
         label='Estado del trámite',
-        choices=[('', 'Todos los estados'), *EstadoTramite.choices],
+        choices=[('', 'Todos los estados'), (SIN_PROPUESTA, SIN_PROPUESTA), *EstadoTramite.choices],
         widget=forms.Select(attrs={'class': 'form-select form-select-sm'}),
     )
     semaforo = forms.ChoiceField(

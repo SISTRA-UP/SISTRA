@@ -99,7 +99,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 id="titulo-rechazos" class="h5 mb-1">Tipos de rechazo</h2>
-            <p class="text-muted small mb-0">Causales estandarizadas para el rechazo de propuestas e informes finales.</p>
+            <p class="text-muted small mb-0">Tipos de rechazo: las causales que el Director escoge al rechazar una propuesta o un informe. Salen en los reportes.</p>
         </div>
         <span class="badge bg-light text-dark border">{{ tipos_rechazo|length }} tipos registrados</span>
     </div>
@@ -109,6 +109,7 @@
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
+                    <th scope="col" class="sis-col-order">Orden</th>
                     <th scope="col">Motivo o causal</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Estado</th>
@@ -118,6 +119,18 @@
             <tbody>
                 {% for tipo in tipos_rechazo %}
                 <tr>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="subir">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Subir {{ tipo.nombre }}"{% if forloop.first %} disabled{% endif %}>&uarr;</button>
+                            </form>
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="bajar">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Bajar {{ tipo.nombre }}"{% if forloop.last %} disabled{% endif %}>&darr;</button>
+                            </form>
+                        </div>
+                    </td>
                     <td class="fw-semibold">{{ tipo.nombre }}</td>
                     <td class="text-muted small">{{ tipo.descripcion|default:"—" }}</td>
                     <td>

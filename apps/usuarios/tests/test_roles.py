@@ -760,6 +760,13 @@ class BuscarYFiltrarUsuarios(BaseRoles):
         self.assertEqual(respuesta.status_code, 200)
         return list(respuesta.context['usuarios'])
 
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        self.assertTrue(self.buscar())
+        self.assertEqual(self.buscar(q='', rol=''), self.buscar())
+        respuesta = self.client.get(reverse('usuarios:usuarios'), {'q': 'nadie-se-llama-asi'})
+        self.assertContains(respuesta, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+        self.assertContains(respuesta, 'data-busqueda-en-vivo')
+
     def test_busca_por_nombre(self):
         self.assertEqual(self.buscar(q='María'), [self.estudiante])
 
@@ -868,6 +875,62 @@ class InactivarUsuarios(BaseRoles):
         proceso = self.crear_tramite()
         self.client.post(reverse('usuarios:usuario_estado', args=[self.estudiante.pk]))
         self.assertTrue(ProcesoTrabajoSocial.objects.filter(pk=proceso.pk).exists())
+
+    def crear_propuesta(self, estado, codigo='PROP-B1'):
+        from datetime import timedelta
+
+        from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico
+        from apps.propuestas.models import Propuesta
+
+        hoy = timezone.localdate()
+        periodo = PeriodoAcademico.objects.create(
+            nombre=f'2026-{codigo[-1]}', fecha_inicio=hoy, fecha_fin=hoy + timedelta(days=100),
+            fecha_cierre_propuesta=hoy + timedelta(days=30), fecha_cierre_informe=hoy + timedelta(days=90),
+            estado=EstadoPeriodo.CERRADO,
+        )
+        return Propuesta.objects.create(
+            proceso=self.crear_tramite(), periodo_academico=periodo, codigo=codigo,
+            titulo='Trámite', estado=estado,
+        )
+
+    def intentar_inactivar(self, usuario):
+        return self.client.post(reverse('usuarios:usuario_estado', args=[usuario.pk]), follow=True)
+
+    def test_d12_estudiante_con_tramite_vigente_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.EN_REVISION)
+        respuesta = self.intentar_inactivar(self.estudiante)
+        self.assertContains(respuesta, 'No se puede inactivar a Juan Ruiz: tiene un trámite vigente (PROP-B1 en En revisión).')
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.ACTIVO)
+        self.assertTrue(Auditoria.objects.filter(accion='Cambiar estado de usuario', resultado='Fallo').exists())
+
+    def test_d12_estudiante_con_la_propuesta_rechazada_si_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.RECHAZADO)
+        self.intentar_inactivar(self.estudiante)
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.INACTIVO)
+
+    def test_d12_el_director_de_una_carrera_con_tramites_vigentes_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.BORRADOR)
+        director = self.crear_usuario('carlos.rincon@unipamplona.edu.co', nombre='Carlos Rincón', cedula='1012345679', rol=Rol.objects.get(nombre='Director'))
+        DirectorCarrera.objects.create(
+            director=Director.objects.create(usuario=director), carrera=self.inscripcion.carrera,
+            fecha_inicio=timezone.localdate(), activo=True,
+        )
+        respuesta = self.intentar_inactivar(director)
+        self.assertContains(
+            respuesta,
+            'No se puede inactivar a Carlos Rincón: es el Director de Ingeniería de Sistemas y hay trámites vigentes. Asigna otro Director primero.',
+        )
+        self.assertContains(respuesta, 'No se puede inactivar a un estudiante con un trámite vigente ni a un Director que sea el único activo de su carrera.')
+        director.refresh_from_db()
+        self.assertEqual(director.estado, Estado.ACTIVO)
 
     def test_la_pantalla_ofrece_inactivar(self):
         respuesta = self.client.get(reverse('usuarios:usuarios'))
@@ -1013,6 +1076,32 @@ class CrearUsuarios(BaseRoles):
         self.assertEqual(
             campos, {'nombre', 'cedula', 'correo_institucional', 'rol', 'carrera'}
         )
+
+    def test_la_cedula_tiene_que_ser_de_5_a_15_numeros(self):
+        """D10: Usuarios da el mismo mensaje que el registro de estudiantes."""
+        for cedula in ('1234', '1234567890123456', '12a45', '\u00b9\u00b2\u00b3\u2074\u2075'):
+            respuesta = self.crear(cedula=cedula)
+            self.assertEqual(respuesta.status_code, 200, f'pasó la cédula {cedula}')
+            self.assertContains(respuesta, 'La cédula debe tener solo números, de 5 a 15 dígitos.')
+        self.assertFalse(Usuario.objects.filter(nombre='Laura Peña').exists())
+        for numero, cedula in enumerate(('12345', '123456789012345')):
+            self.crear(cedula=cedula, correo_institucional=f'laura.{numero}@unipamplona.edu.co')
+            self.assertTrue(Usuario.objects.filter(cedula=cedula).exists(), cedula)
+
+    def test_una_cedula_vieja_que_no_cambia_deja_editar(self):
+        """Un usuario creado antes de la regla de 5 dígitos se sigue pudiendo editar."""
+        viejo = self.crear_usuario('viejo@unipamplona.edu.co', nombre='Viejo', cedula='123')
+        formulario = UsuarioForm(
+            data={
+                'nombre': 'Viejo Corregido',
+                'cedula': '123',
+                'correo_institucional': 'viejo@unipamplona.edu.co',
+                'rol': viejo.rol_id,
+                'carrera': '',
+            },
+            instance=viejo,
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
 
     def test_sin_el_permiso_no_se_puede_crear(self):
         miron = self.crear_usuario(

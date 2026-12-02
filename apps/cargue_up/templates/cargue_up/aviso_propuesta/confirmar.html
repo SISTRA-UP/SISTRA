@@ -318,19 +318,19 @@
 {% endblock %}
 
 {% block contenido %}
-<main class="sistra-contenedor">
+<div class="sistra-contenedor">
     <a class="volver" href="{% url 'usuarios:inicio_estudiante' %}">
         <span aria-hidden="true">&larr;</span> Volver al inicio
     </a>
 
-    <header>
+    <div>
         <p class="subtitulo-modulo">SISTRA-04 · Notificación de cargue UP</p>
         <h1 class="titulo-modulo">Confirmar «Subido en UP»</h1>
         <p class="descripcion-modulo">
             Informa que la propuesta ya fue cargada en la Plataforma UP. El director
             de carrera recibirá el aviso correspondiente.
         </p>
-    </header>
+    </div>
 
     <section class="card-propuesta" aria-labelledby="titulo-propuesta">
         <div class="card-encabezado">
@@ -400,7 +400,7 @@
     </section>
 
     <div id="aviso-mensajes" class="alerta-aviso" role="alert" aria-live="polite" hidden></div>
-</main>
+</div>
 
 <div class="modal fade" id="modal-confirmar-aviso" tabindex="-1" aria-labelledby="modal-aviso-titulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">

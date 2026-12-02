@@ -5,7 +5,6 @@ el PDF oficial con:
 - Código, Estudiante, Carrera, Periodo académico.
 - Fechas de inicio y fin (o indicador si no están definidas).
 - Los 16 campos oficiales del formulario de Trabajo Social.
-- Cronograma de actividades (si existen actividades registradas).
 
 Las partes comunes (estilos, encabezado, tabla de campos) quedan modularizadas
 en funciones públicas reutilizables para que puedan ser aprovechadas en otros
@@ -32,13 +31,7 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-from apps.propuestas.services.montaje import ETIQUETAS_CAMPOS
-
-# ---------------------------------------------------------------------------
-# Definición de los 16 campos oficiales del formulario (SISTRA-01)
-# ---------------------------------------------------------------------------
-# Las mismas 16 etiquetas que lee la plantilla Word, en el mismo orden.
-CAMPOS_FORMULARIO_PROPUESTA: tuple[tuple[str, str], ...] = tuple(ETIQUETAS_CAMPOS.items())
+from apps.parametrizacion.formularios import campos_para_mostrar
 
 # Paleta institucional SISTRA / Universidad de Pamplona
 COLOR_PRIMARIO = colors.HexColor("#1B365D")      # Azul marino institucional
@@ -333,86 +326,6 @@ def construir_tabla_campos(
     return elementos
 
 
-def construir_tabla_cronograma(
-    actividades: Any,
-    estilos: dict[str, ParagraphStyle] | None = None,
-) -> list[Any]:
-    """Construye la sección y tabla del cronograma si existen actividades.
-
-    Si la colección de actividades es nula o vacía, retorna una lista vacía.
-    """
-    if not actividades:
-        return []
-
-    # Verificar si es iterable no vacío
-    try:
-        lista_actividades = list(actividades)
-    except TypeError:
-        return []
-
-    if not lista_actividades:
-        return []
-
-    if estilos is None:
-        estilos = obtener_estilos_pdf()
-
-    elementos: list[Any] = []
-    elementos.append(Spacer(1, 8))
-    elementos.append(Paragraph("CRONOGRAMA DE ACTIVIDADES", estilos["Seccion"]))
-
-    filas: list[list[Any]] = [
-        [
-            Paragraph("<b>#</b>", estilos["TablaHeader"]),
-            Paragraph("<b>Actividad</b>", estilos["TablaHeader"]),
-            Paragraph("<b>Descripción</b>", estilos["TablaHeader"]),
-            Paragraph("<b>Inicio</b>", estilos["TablaHeader"]),
-            Paragraph("<b>Fin</b>", estilos["TablaHeader"]),
-            Paragraph("<b>Responsable</b>", estilos["TablaHeader"]),
-        ]
-    ]
-
-    for act in lista_actividades:
-        orden = getattr(act, "orden", "")
-        nombre = getattr(act, "nombre", "")
-        desc = getattr(act, "descripcion", "") or "—"
-        f_inicio = _formatear_fecha(getattr(act, "fecha_inicio", None))
-        f_fin = _formatear_fecha(getattr(act, "fecha_fin", None))
-        resp = getattr(act, "responsable", "") or "—"
-
-        filas.append(
-            [
-                Paragraph(_texto_seguro(orden), estilos["TablaCeldaCentro"]),
-                Paragraph(_texto_seguro(nombre), estilos["TablaCelda"]),
-                Paragraph(_texto_seguro(desc), estilos["TablaCelda"]),
-                Paragraph(_texto_seguro(f_inicio), estilos["TablaCeldaCentro"]),
-                Paragraph(_texto_seguro(f_fin), estilos["TablaCeldaCentro"]),
-                Paragraph(_texto_seguro(resp), estilos["TablaCelda"]),
-            ]
-        )
-
-    # Anchos: [24, 110, 160, 68, 68, 110] = 540 pt
-    tabla_cronograma = Table(filas, colWidths=[24, 110, 160, 68, 68, 110], repeatRows=1)
-    tabla_cronograma.setStyle(
-        TableStyle(
-            [
-                ("BACKGROUND", (0, 0), (-1, 0), COLOR_PRIMARIO),
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("GRID", (0, 0), (-1, -1), 0.5, COLOR_BORDE),
-                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, COLOR_FONDO_ALT]),
-                ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ("LEFTPADDING", (0, 0), (-1, -1), 4),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-            ]
-        )
-    )
-
-    elementos.append(tabla_cronograma)
-    elementos.append(Spacer(1, 10))
-
-    return elementos
-
-
 # ---------------------------------------------------------------------------
 # Canvas con numeración de páginas y pie institucional
 # ---------------------------------------------------------------------------
@@ -503,7 +416,6 @@ def generar_pdf_propuesta(propuesta: Any) -> bytes:
     - Datos del estudiante, carrera y periodo académico.
     - Fechas de inicio y fin (o 'No definida' si están en blanco).
     - Los 16 campos oficiales del formulario de la propuesta.
-    - Cronograma de actividades planificadas si existe.
 
     El PDF se genera en memoria al vuelo y nunca se guarda en disco ni en base
     de datos (decisión arquitectónica M4).
@@ -522,16 +434,12 @@ def generar_pdf_propuesta(propuesta: Any) -> bytes:
     estudiante = _obtener_nombre_estudiante(propuesta)
     carrera = _obtener_nombre_carrera(propuesta)
     periodo = _obtener_nombre_periodo(propuesta)
-    fecha_inicio = _formatear_fecha(getattr(propuesta, "fecha_inicio", None))
-    fecha_fin = _formatear_fecha(getattr(propuesta, "fecha_fin", None))
 
     metadatos = [
         ("Código", codigo),
         ("Estudiante", estudiante),
         ("Carrera", carrera),
         ("Periodo académico", periodo),
-        ("Fecha estimada de inicio", fecha_inicio),
-        ("Fecha estimada de finalización", fecha_fin),
     ]
 
     historia.extend(
@@ -543,23 +451,15 @@ def generar_pdf_propuesta(propuesta: Any) -> bytes:
         )
     )
 
-    # 2. Extracción de los 16 campos oficiales
-    campos_extraidos: list[tuple[str, str]] = []
-    for etiqueta, nombre_campo in CAMPOS_FORMULARIO_PROPUESTA:
-        valor = getattr(propuesta, nombre_campo, "")
-        campos_extraidos.append((etiqueta, valor))
+    # 2. Los campos activos de Formularios › Propuesta, en su orden (D4)
+    campos_extraidos = [
+        (campo["etiqueta"], campo["valor"]) for campo in campos_para_mostrar(propuesta, "propuesta")
+    ]
 
     historia.append(Paragraph("DETALLE DE LA PROPUESTA", estilos["Seccion"]))
     historia.extend(construir_tabla_campos(campos_extraidos, estilos=estilos))
 
-    # 3. Cronograma de actividades si existe
-    crono_rel = getattr(propuesta, "cronograma", None)
-    if crono_rel is not None and hasattr(crono_rel, "all"):
-        actividades = crono_rel.all().order_by("orden")
-        if actividades:
-            historia.extend(construir_tabla_cronograma(actividades, estilos=estilos))
-
-    # 4. Compilar documento en memoria
+    # 3. Compilar documento en memoria
     return construir_documento_pdf(
         historia,
         pie_texto="SISTRA · Universidad de Pamplona — Propuesta de Trabajo Social",

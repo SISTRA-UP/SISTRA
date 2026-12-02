@@ -1,7 +1,7 @@
-"""Propuestas de Trabajo Social y su cronograma de actividades.
+"""Propuestas de Trabajo Social.
 
-Tablas del diccionario de datos (docs/database/01_diccionario_de_datos.md,
-secciones 5.1 y 5.3): propuesta y actividad_cronograma.
+Tabla del diccionario de datos (docs/database/01_diccionario_de_datos.md,
+sección 5.1): propuesta.
 """
 
 from django.db import models
@@ -26,6 +26,8 @@ class EstadoTramite(models.TextChoices):
 
 
 class SectorEntidad(models.TextChoices):
+    """Valores iniciales de la lista «Sector de la entidad» (los usa el reporte)."""
+
     PUBLICO = 'Público', 'Público'
     PRIVADO = 'Privado', 'Privado'
 
@@ -74,14 +76,17 @@ class Propuesta(models.Model):
     identificacion_poblacion = models.TextField(blank=True)
     propuesta_social = models.TextField(blank=True)
     entidad = models.CharField(max_length=200, blank=True)
-    sector_entidad = models.CharField(
-        max_length=20, choices=SectorEntidad, blank=True, null=True
-    )
+    # D3: el sector de la entidad sale de la lista desplegable «Sector de la
+    # entidad»; se guarda el texto de la opción.
+    sector_entidad = models.CharField(max_length=150, blank=True, null=True)
     poblacion_beneficiada = models.TextField(blank=True)
     zona = models.TextField(blank=True)
+    unidad_regional = models.CharField(max_length=150, blank=True)
     area = models.TextField(blank=True)
     sector = models.TextField(blank=True)
     unidad = models.TextField(blank=True)
+    # D4: respuestas de los campos que agregue el ADMO, por su clave.
+    datos_extra = models.JSONField(default=dict, blank=True)
     fecha_inicio = models.DateField(blank=True, null=True)
     fecha_fin = models.DateField(blank=True, null=True)
     estado = models.CharField(
@@ -100,11 +105,6 @@ class Propuesta(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(estado__in=EstadoTramite.values), name='propuesta_estado_valido'
-            ),
-            models.CheckConstraint(
-                condition=Q(sector_entidad__isnull=True)
-                | Q(sector_entidad__in=SectorEntidad.values),
-                name='propuesta_sector_valido',
             ),
             models.CheckConstraint(
                 condition=Q(fecha_inicio__isnull=True)
@@ -126,41 +126,3 @@ class Propuesta(models.Model):
 
     def __str__(self):
         return f'{self.codigo} · {self.titulo}'
-
-
-class ActividadCronograma(models.Model):
-    """Actividad planificada dentro de una propuesta (no es una etapa del proceso)."""
-
-    id_actividad_cronograma = models.BigAutoField(primary_key=True)
-    # El índice lo cubre la restricción única (propuesta, orden).
-    propuesta = models.ForeignKey(
-        Propuesta,
-        on_delete=models.PROTECT,
-        db_column='id_propuesta',
-        db_index=False,
-        related_name='cronograma',
-    )
-    nombre = models.CharField(max_length=200)
-    descripcion = models.TextField(blank=True)
-    fecha_inicio = models.DateField()
-    fecha_fin = models.DateField()
-    orden = models.SmallIntegerField()
-    responsable = models.CharField(max_length=200, blank=True)
-
-    class Meta:
-        db_table = 'actividad_cronograma'
-        verbose_name = 'actividad del cronograma'
-        verbose_name_plural = 'actividades del cronograma'
-        ordering = ['propuesta', 'orden']
-        constraints = [
-            models.UniqueConstraint(
-                fields=['propuesta', 'orden'], name='actividad_cronograma_orden_unico'
-            ),
-            models.CheckConstraint(
-                condition=Q(fecha_fin__gte=F('fecha_inicio')),
-                name='actividad_cronograma_fechas_en_orden',
-            ),
-        ]
-
-    def __str__(self):
-        return f'{self.orden}. {self.nombre}'
