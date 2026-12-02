@@ -2,7 +2,7 @@
 from django.shortcuts import redirect
 from django.views import View
 
-from apps.parametrizacion.permisos import ParametrizarRequeridoMixin, contexto_menu
+from apps.parametrizacion.permisos import ParametrizarRequeridoMixin
 
 
 class InicioView(ParametrizarRequeridoMixin, View):
