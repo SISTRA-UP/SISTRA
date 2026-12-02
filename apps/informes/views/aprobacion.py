@@ -26,6 +26,8 @@ from apps.informes.views.aprobacion_auditoria import auditar_intentos
 from apps.personas.models import DirectorCarrera
 from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, obtener_limites_semaforo
 from apps.propuestas.models import EstadoTramite
+from apps.parametrizacion.models import FormularioAdministrable
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import Auditoria
 
 
@@ -199,6 +201,8 @@ def bandeja(request):
             "limite_amarillo": amarillo,
             "inicio_rojo": amarillo + 1,
             "form_decision": DecisionInformeForm(),
+            "campos_para_marcar": obs_campos.campos_para_marcar(FormularioAdministrable.INFORME),
+            "max_obs": obs_campos.limite(),
         },
     )
 

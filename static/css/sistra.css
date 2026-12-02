@@ -479,3 +479,24 @@ body {
 .text-primary { color: #003366 !important; }
 .form-control:focus, .form-select:focus { border-color: #003366; box-shadow: 0 0 0 .2rem rgba(0, 51, 102, .2); }
 .progress, .progress-stacked { --bs-progress-bar-bg: #AD3333; }
+
+/* Observaciones del Director por campo (pedido del cliente, 2/12/2026). */
+.obs-campos-ayuda { font-size: 13px; color: #4B5263; margin: 0 0 10px; }
+.obs-campos-lista { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 4px; margin-bottom: 12px; }
+.obs-campo { border: 1px solid #E3E6EC; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.obs-campo.marcado { border-color: #E07B2E; background: #FFF9F4; }
+.obs-campo-cabeza { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; color: #1F2430; cursor: pointer; margin: 0; }
+.obs-campo-cabeza input { width: 18px; height: 18px; accent-color: #E07B2E; flex: none; margin: 0; }
+.obs-campo-valor { color: #4B5263; font-size: 13px; margin: 2px 0 0 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-campo-valor:empty { display: none; }
+.obs-campo textarea { width: 100%; margin-top: 8px; border: 1px solid #B9BFCC; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; min-height: 58px; }
+.obs-campo textarea:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 .2rem rgba(0, 51, 102, .2); }
+.obs-campo-contador { text-align: right; font-size: 12px; color: #4B5263; margin-top: 2px; }
+
+/* Lo que ve el estudiante debajo del título de cada campo marcado. */
+.obs-resumen { background: #FFF4EB; border: 1px solid #F3C9A6; border-radius: 10px; padding: 12px 14px; margin-bottom: 1rem; font-size: 14px; color: #1F2430; }
+.obs-resumen strong { color: #8F3E00; }
+.obs-resumen .obs-general { color: #4B5263; display: block; margin-top: 4px; }
+.obs-nota { display: flex; gap: 8px; background: #FFF4EB; border-radius: 8px; padding: 8px 10px; margin: 4px 0 6px; color: #8F3E00; font-size: 13px; line-height: 1.4; }
+.obs-nota svg { flex: none; margin-top: 2px; }
+.campo-a-corregir .form-control, .campo-a-corregir .form-select { border-color: #E07B2E; box-shadow: 0 0 0 3px rgba(224, 123, 46, .15); }

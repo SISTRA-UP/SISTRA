@@ -62,6 +62,7 @@ from apps.propuestas.forms.aprobacion import (
 from apps.propuestas.forms.aprobacion_masiva import AccionMasivaForm
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.propuestas.services.documento_pdf import generar_pdf_propuesta
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import HistorialEstado
 from apps.usuarios.models import Estado
 
@@ -280,6 +281,8 @@ def bandeja(request: HttpRequest) -> HttpResponse:
         'propuestas_con_meta': propuestas_con_meta,
         'total_propuestas': total_filtradas,
         'tipos_rechazo': tipos_rechazo,
+        'campos_para_marcar': obs_campos.campos_para_marcar(FormularioAdministrable.PROPUESTA),
+        'max_obs': obs_campos.limite(),
         'limite_verde': limite_verde,
         'limite_amarillo': limite_amarillo,
         'limite_rojo': limite_amarillo + 1,
@@ -333,6 +336,7 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
                 'estado_nuevo': h.estado_nuevo,
                 'tipo_rechazo': h.tipo_rechazo.nombre if h.tipo_rechazo else '',
                 'observacion': h.observacion or '',
+                'observaciones_campos': h.observaciones_campos or [],
                 'motivo_reactivacion': h.motivo_reactivacion or '',
             }
         )

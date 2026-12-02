@@ -314,6 +314,8 @@
     const justificacion = document.getElementById("justificacion");
     const error = document.getElementById("error-decision");
     const confirmar = document.getElementById("confirmar-decision");
+    const raizCampos = modal.querySelector("[data-obs-campos]");
+    const etiquetaObservacion = document.getElementById("etiqueta-observacion");
 
     let estadoActual = "";
     let enviando = false;
@@ -329,7 +331,15 @@
 
         if (!rechazo) tipoRechazo.value = "";
 
-        observacion.required = rechazo || modificacion;
+        // Requiere modificación: basta con campos marcados; la observación general es opcional.
+        if (raizCampos.hidden === modificacion) {
+            obsCampos.mostrar(raizCampos, modificacion);
+        }
+        document.getElementById("dialogo-decision").classList.toggle("modal-lg", modificacion);
+        observacion.required = rechazo || (modificacion && obsCampos.marcados(raizCampos) === 0);
+        etiquetaObservacion.textContent = modificacion
+            ? "Observación general (opcional si marcas campos)"
+            : "Observación";
 
         document.getElementById("grupo-justificacion").hidden =
             !cambiaAprobacion;
@@ -342,6 +352,8 @@
         if (!boton) return;
 
         formulario.reset();
+        obsCampos.reiniciar(raizCampos);
+        obsCampos.mostrar(raizCampos, false);
         formulario.action = boton.dataset.url;
         estadoActual = boton.dataset.estado;
 
@@ -367,6 +379,7 @@
     });
 
     decision.addEventListener("change", actualizarCampos);
+    raizCampos.addEventListener("obs-campos-cambio", actualizarCampos);
 
     formulario.addEventListener("submit", async evento => {
         evento.preventDefault();

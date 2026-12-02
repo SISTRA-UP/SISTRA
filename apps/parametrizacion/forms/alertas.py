@@ -5,16 +5,17 @@ from django.core.validators import URLValidator
 MENSAJE_ENTERO = 'Ingrese un número entero mayor que cero.'
 
 
-def _entero(etiqueta, ayuda='', obligatorio=True, maximo=365):
+def _entero(etiqueta, ayuda='', obligatorio=True, maximo=365, minimo=1):
+    rango = f'Ingrese un valor entre {minimo} y {maximo}.'
     return forms.IntegerField(
-        label=etiqueta, help_text=ayuda, required=obligatorio, min_value=1, max_value=maximo,
+        label=etiqueta, help_text=ayuda, required=obligatorio, min_value=minimo, max_value=maximo,
         error_messages={
             'required': 'Este campo es obligatorio.',
             'invalid': MENSAJE_ENTERO,
-            'min_value': MENSAJE_ENTERO,
-            'max_value': f'Ingrese un valor entre 1 y {maximo}.',
+            'min_value': MENSAJE_ENTERO if minimo == 1 else rango,
+            'max_value': rango,
         },
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1}),
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'min': minimo, 'max': maximo}),
     )
 
 
@@ -36,6 +37,11 @@ class AlertasForm(forms.Form):
     dias_archivado_informe = _entero(
         'Archivar informes rechazados a los (días)', 'Déjelo vacío si aún no está definido.',
         obligatorio=False, maximo=3650,
+    )
+    max_caracteres_observacion = _entero(
+        'Máximo de caracteres por observación',
+        'Límite de cada observación que escribe el Director al decidir una propuesta o un informe.',
+        minimo=50, maximo=5000,
     )
     url_up = forms.CharField(
         label='Dirección de la plataforma UP', required=False, max_length=300,

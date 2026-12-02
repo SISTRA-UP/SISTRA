@@ -1,6 +1,6 @@
 """SISTRA-07 · Pruebas del formulario de reactivación."""
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.utils import timezone
 
 from apps.informes.forms.aprobacion_reactivacion import (
@@ -8,7 +8,7 @@ from apps.informes.forms.aprobacion_reactivacion import (
 )
 
 
-class ReactivacionInformeFormTests(SimpleTestCase):
+class ReactivacionInformeFormTests(TestCase):  # El límite de las observaciones se lee de Parametrización.
 
     def test_motivo_y_version_validos(self):
         fecha = timezone.now()

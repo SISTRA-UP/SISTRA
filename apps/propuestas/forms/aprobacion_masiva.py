@@ -19,10 +19,11 @@ from apps.propuestas.forms.aprobacion import (
     sanitizar_texto,
 )
 from apps.propuestas.models import EstadoTramite, Propuesta
+from apps.seguimiento import observaciones as obs_campos
 from apps.usuarios.models import Estado
 
 
-class AccionMasivaForm(forms.Form):
+class AccionMasivaForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Acciones en lote: Aprobar masivo, Rechazar masivo, Reactivar masivo (FA-03)."""
 
     ACCION_APROBAR = 'aprobar'

@@ -355,15 +355,6 @@ def inicio(request):
     progreso = _calcular_avance_propuesta(propuesta) if propuesta else form.calcular_avance()
     bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
 
-    # Observaciones si la propuesta viene de 'Requiere modificación'
-    observacion_director = ''
-    if propuesta and propuesta.estado == EstadoTramite.REQUIERE_MODIFICACION:
-        ultimo_historial = HistorialEstado.objects.filter(
-            propuesta=propuesta, estado_nuevo=EstadoTramite.REQUIERE_MODIFICACION
-        ).order_by('-fecha_hora').first()
-        if ultimo_historial:
-            observacion_director = ultimo_historial.observacion
-
     # Aviso fijo cuando la última propuesta fue rechazada y no hay otra activa.
     rechazo = None
     if not propuesta:
@@ -383,7 +374,6 @@ def inicio(request):
             'word_form': CargaPlantillaWordForm(),
             'progreso': progreso,
             'bloqueado': bloqueado,
-            'observacion_director': observacion_director,
             'rechazo': rechazo,
             'carrera': proceso.estudiante_carrera.carrera,
         },

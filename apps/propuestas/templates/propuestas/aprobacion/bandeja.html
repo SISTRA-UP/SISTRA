@@ -820,14 +820,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // -------------------------------------------------------------
     const MSG_02_05 = '{{ msg_02_05|escapejs }}';
     const MIN_OBS = 10;
-    const MAX_OBS = 1000;
+    const MAX_OBS = {{ max_obs }};
+    const raizCampos = document.querySelector('#modal-decision [data-obs-campos]');
 
     function mensajeFaltante(cfg) {
         const { obs: obsObligatoria, tipo: tipoObligatorio } = cfg.requisitos();
         const largo = cfg.obs.value.trim().length;
         if (cfg.obs.value.length > MAX_OBS) {
-            return 'El texto ingresado supera el límite máximo permitido de 1000 caracteres.';
+            return `El texto ingresado supera el límite máximo permitido de ${MAX_OBS} caracteres.`;
         }
+        const extra = cfg.extra ? cfg.extra() : '';
+        if (extra) return extra;
         const faltaTipo = tipoObligatorio && !cfg.tipo.value;
         const faltaObs = obsObligatoria && largo < MIN_OBS;
         if (!faltaTipo && !faltaObs) return '';
@@ -865,11 +868,15 @@ document.addEventListener('DOMContentLoaded', function () {
         obs: document.getElementById('dec-obs'),
         tipo: document.getElementById('dec-tipo-rechazo'),
         errorDiv: document.getElementById('dec-error'),
+        // Requiere modificación: basta con campos marcados; la observación general es opcional.
         requisitos: () => {
             const estado = document.getElementById('dec-nuevo-estado').value;
-            return { obs: estado !== 'Aprobado', tipo: estado === 'Rechazado' };
+            const conCampos = estado === 'Requiere modificación' && obsCampos.marcados(raizCampos) > 0;
+            return { obs: estado !== 'Aprobado' && !conCampos, tipo: estado === 'Rechazado' };
         },
+        extra: () => obsCampos.mensaje(raizCampos),
     });
+    raizCampos.addEventListener('obs-campos-cambio', () => actualizarConfirmar(confirmarDecision, true));
     const confirmarReactivar = vigilarConfirmar({
         btn: document.getElementById('btn-confirmar-reactivar'),
         obs: document.getElementById('rea-motivo'),
@@ -1061,7 +1068,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 ['s', 'color: var(--sistra-muted);', h.fecha_hora],
                                 ['ch', '', h.tipo_accion],
                                 ['fw-medium text-dark', 'min-width: 140px;', h.usuario],
-                                ['', 'color: var(--sistra-dark);', h.observacion || h.motivo_reactivacion || 'Sin observaciones registradas'],
+                                ['', 'color: var(--sistra-dark);', [h.observacion || h.motivo_reactivacion, ...(h.observaciones_campos || []).map(o => `${o.etiqueta}: ${o.texto}`)].filter(Boolean).join(' · ') || 'Sin observaciones registradas'],
                             ].forEach(([clase, estilo, valor]) => {
                                 const span = document.createElement('span');
                                 if (clase) span.className = clase;
@@ -1135,7 +1142,7 @@ document.addEventListener('DOMContentLoaded', function () {
             txtObs.value = '';
             txtObs.classList.remove('er');
             errorDiv.style.display = 'none';
-            document.getElementById('dec-contador').textContent = '0 / 1000';
+            document.getElementById('dec-contador').textContent = '0 / ' + MAX_OBS;
 
             if (targetEstado === 'Aprobado') {
                 document.getElementById('dec-titulo').textContent = 'Confirmar Aprobación de Propuesta(s)';
@@ -1150,7 +1157,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 btnSubmit.className = 'b v';
                 btnSubmit.textContent = 'Confirmar Aprobación';
             } else if (targetEstado === 'Requiere modificación') {
-                document.getElementById('dec-titulo').textContent = 'Enviar Propuesta a Modificación';
+                document.getElementById('dec-titulo').textContent = 'Enviar propuesta a modificación';
                 banner.className = 'i ib';
                 banner.style.background = '#FFF1C2';
                 banner.style.color = '#4A3300';
@@ -1160,7 +1167,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 labelObs.textContent = 'Correcciones o motivo (obligatorio)';
                 txtObs.placeholder = 'Detalle los ajustes que debe realizar el estudiante';
                 btnSubmit.className = 'b o';
-                btnSubmit.textContent = 'Confirmar y Notificar';
+                btnSubmit.textContent = 'Confirmar y avisar';
             } else if (targetEstado === 'Rechazado') {
                 document.getElementById('dec-titulo').textContent = 'Confirmar Rechazo de Propuesta(s)';
                 banner.className = 'i ir';
@@ -1173,6 +1180,25 @@ document.addEventListener('DOMContentLoaded', function () {
                 txtObs.placeholder = 'Registre el motivo del rechazo';
                 btnSubmit.className = 'b x';
                 btnSubmit.textContent = 'Confirmar Rechazo';
+            }
+
+            // Requiere modificación: el Director marca campos y escribe una observación en cada uno.
+            const conCampos = targetEstado === 'Requiere modificación';
+            obsCampos.reiniciar(raizCampos);
+            obsCampos.mostrar(raizCampos, conCampos);
+            document.getElementById('dec-dialogo').style.maxWidth = conCampos ? '620px' : '440px';
+            if (conCampos) {
+                labelObs.textContent = 'Observación general (opcional si marcas campos)';
+                txtObs.placeholder = 'Comentario general para el estudiante';
+                fetch(`/propuestas/aprobacion/${idPropuesta}/detalle/`)
+                    .then(res => (res.ok && !res.redirected ? res.json() : null))
+                    .then(data => {
+                        if (!data) return;
+                        const valores = {};
+                        (data.campos || []).forEach(c => { valores[c.clave] = c.valor; });
+                        obsCampos.valores(raizCampos, valores);
+                    })
+                    .catch(() => {});
             }
 
             document.getElementById('dec-tipo-rechazo').value = '';
@@ -1198,8 +1224,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorDec = document.getElementById('dec-contador');
     txtObsDec.addEventListener('input', function () {
         const len = this.value.length;
-        contadorDec.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorDec.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorDec.style.color = 'var(--sistra-red)';
             contadorDec.style.fontWeight = '600';
         } else {
@@ -1227,7 +1253,7 @@ document.addEventListener('DOMContentLoaded', function () {
             txtMotivo.value = '';
             txtMotivo.classList.remove('er');
             document.getElementById('rea-error').style.display = 'none';
-            document.getElementById('rea-contador').textContent = '0 / 1000';
+            document.getElementById('rea-contador').textContent = '0 / ' + MAX_OBS;
 
             actualizarConfirmar(confirmarReactivar, false);
             modalReactivar.show();
@@ -1249,8 +1275,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorRea = document.getElementById('rea-contador');
     txtMotivoRea.addEventListener('input', function () {
         const len = this.value.length;
-        contadorRea.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorRea.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorRea.style.color = 'var(--sistra-red)';
             contadorRea.style.fontWeight = '600';
         } else {
@@ -1282,7 +1308,7 @@ document.addEventListener('DOMContentLoaded', function () {
         txtObs.value = '';
         txtObs.classList.remove('er');
         errorDiv.style.display = 'none';
-        document.getElementById('mas-contador').textContent = '0 / 1000';
+        document.getElementById('mas-contador').textContent = '0 / ' + MAX_OBS;
 
         if (accion === 'aprobar') {
             document.getElementById('mas-titulo').textContent = 'Confirmar Aprobación de Propuesta(s)';
@@ -1346,8 +1372,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorMas = document.getElementById('mas-contador');
     txtObsMas.addEventListener('input', function () {
         const len = this.value.length;
-        contadorMas.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorMas.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorMas.style.color = 'var(--sistra-red)';
             contadorMas.style.fontWeight = '600';
         } else {

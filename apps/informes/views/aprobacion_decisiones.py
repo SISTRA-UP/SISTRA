@@ -8,6 +8,7 @@ from apps.informes.views.aprobacion_mensajes import (
 )
 
 from apps.usuarios.permisos import requiere_permiso
+from django.contrib import messages
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -17,6 +18,7 @@ from apps.informes.views.aprobacion_auditoria import auditar_intentos, detalle_t
 from apps.informes.forms.aprobacion import DecisionInformeForm
 from apps.informes.views.aprobacion import _informes_del_director
 from apps.propuestas.models import EstadoTramite
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import (
     Auditoria,
     HistorialEstado,
@@ -147,6 +149,7 @@ def decidir(request, id_informe):
                 estado_nuevo=nuevo_estado,
                 tipo_rechazo=tipo_rechazo,
                 observacion=observacion_guardada,
+                observaciones_campos=formulario.observaciones_campos,
                 tipo_accion="decision_informe",
             )
 
@@ -156,6 +159,9 @@ def decidir(request, id_informe):
             )
 
             mensaje = aviso_decision(nuevo_estado, observacion)
+            resumen = obs_campos.resumen_para_aviso(formulario.observaciones_campos)
+            if resumen:
+                mensaje = f"{mensaje} {resumen}"
 
             Notificacion.objects.create(
                 usuario=estudiante,
@@ -169,7 +175,9 @@ def decidir(request, id_informe):
                 accion="decision_informe",
                 tabla_afectada="informe",
                 id_registro_afectado=informe.pk,
-                detalle=detalle_auditoria,
+                detalle=(
+                    f"{detalle_auditoria} | {resumen}" if resumen else detalle_auditoria
+                ),
                 resultado=RESULTADO_EXITO,
             )
 
@@ -193,6 +201,9 @@ def decidir(request, id_informe):
             "Actualiza la pantalla y vuelve a intentarlo.",
             estado=500,
         )
+
+    # La bandeja recarga la página: el mensaje confirma la decisión (punto 25).
+    messages.success(request, MENSAJES_DECISION[nuevo_estado])
 
     return JsonResponse(
         {

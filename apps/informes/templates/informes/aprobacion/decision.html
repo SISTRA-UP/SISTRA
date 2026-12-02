@@ -5,7 +5,7 @@
     aria-labelledby="titulo-decision"
     aria-hidden="true"
 >
-    <div class="modal-dialog">
+    <div class="modal-dialog" id="dialogo-decision">
         <div class="modal-content">
             <form id="form-decision" method="post">
                 {% csrf_token %}
@@ -91,8 +91,11 @@
                         {{ form_decision.tipo_rechazo }}
                     </div>
 
+                    {# Requiere modificación: campos marcados con su observación (pedido del cliente). #}
+                    {% include 'seguimiento/_marcar_campos.html' with prefijo='inf' %}
+
                     <div class="mb-3">
-                        {{ form_decision.observacion.label_tag }}
+                        <label for="{{ form_decision.observacion.id_for_label }}" class="form-label" id="etiqueta-observacion">Observación</label>
                         {{ form_decision.observacion }}
                     </div>
 

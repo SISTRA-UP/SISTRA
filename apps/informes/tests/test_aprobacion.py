@@ -9,13 +9,13 @@ from django.test import TestCase  # noqa: F401
 
 """SISTRA-07 · Pruebas de validación de decisiones."""
 
-from django.test import SimpleTestCase
+from django.test import TestCase
 
 from apps.informes.forms.aprobacion import DecisionInformeForm
 from apps.propuestas.models import EstadoTramite
 
 
-class DecisionInformeFormTests(SimpleTestCase):
+class DecisionInformeFormTests(TestCase):  # El límite de las observaciones se lee de Parametrización.
     """Comprueba los campos obligatorios de cada decisión."""
 
     def test_aprobar_permite_observacion_vacia(self):

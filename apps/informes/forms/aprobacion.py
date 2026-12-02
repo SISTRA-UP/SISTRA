@@ -3,13 +3,16 @@
 from django import forms
 from apps.propuestas.forms.aprobacion import LONGITUD_MAXIMA_TEXTO
 
-from apps.parametrizacion.models import TipoRechazo
+from apps.parametrizacion.models import FormularioAdministrable, TipoRechazo
+from apps.seguimiento import observaciones as obs_campos
 from apps.propuestas.models import EstadoTramite
 from apps.usuarios.models import Estado
 
 
-class DecisionInformeForm(forms.Form):
+class DecisionInformeForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Valida los datos enviados al decidir sobre un informe."""
+
+    campos_con_limite = ('observacion', 'justificacion')
 
     nuevo_estado = forms.ChoiceField(
         label="Decisión",
@@ -80,15 +83,28 @@ class DecisionInformeForm(forms.Form):
         observacion = datos.get("observacion")
         tipo_rechazo = datos.get("tipo_rechazo")
 
-        exige_observacion = decision in (
-            EstadoTramite.REQUIERE_MODIFICACION,
-            EstadoTramite.RECHAZADO,
+        # Al pedir una modificación, las observaciones por campo bastan
+        # (pedido del cliente, 2/12/2026).
+        self.observaciones_campos = []
+        if decision == EstadoTramite.REQUIERE_MODIFICACION:
+            self.observaciones_campos, errores = obs_campos.leer_de_la_peticion(
+                self.data, FormularioAdministrable.INFORME)
+            for error in errores:
+                self.add_error(None, error)
+            if errores:
+                return datos
+
+        exige_observacion = decision == EstadoTramite.RECHAZADO or (
+            decision == EstadoTramite.REQUIERE_MODIFICACION
+            and not self.observaciones_campos
         )
 
         if exige_observacion and not observacion and "observacion" not in self.errors:
             self.add_error(
                 "observacion",
-                "Escribe una observación para explicar la decisión.",
+                obs_campos.MSG_SIN_OBSERVACIONES
+                if decision == EstadoTramite.REQUIERE_MODIFICACION
+                else "Escribe una observación para explicar la decisión.",
             )
 
         if decision == EstadoTramite.RECHAZADO:
