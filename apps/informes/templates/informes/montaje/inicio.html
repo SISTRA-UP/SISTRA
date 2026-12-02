@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static formularios_administrables %}
 
-{% block titulo %}Montaje de Informe - SISTRA-UP{% endblock %}
+{% block titulo %}Mi informe · SISTRA-UP{% endblock %}
 
 {% block css %}
 <link rel="stylesheet" href="{% static 'informes/css/montaje.css' %}">
@@ -26,7 +26,7 @@
         {% endif %}
         <div class="card mb-4" style="border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: 12px; background-color: var(--sistra-superficie, #FFFFFF);">
             <div class="card-body text-center py-5" style="padding: 24px;">
-                <h5 class="sistra06-card-title">Crear Informe</h5>
+                <h5 class="sistra06-card-title">Crear informe</h5>
                 <p class="card-text mb-4" style="color: var(--sistra-texto-suave, #4B5263); font-size: 15px;">
                     Aún no has creado tu informe. Haz clic en el botón para crearlo y comenzar a diligenciarlo.
                 </p>
@@ -34,7 +34,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="accion" value="crear_informe">
                     <button type="submit" class="btn btn-lg px-5" style="background-color: var(--sistra-rojo, #AD3333); color: #FFFFFF; border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">
-                        Crear Informe
+                        Crear informe
                     </button>
                 </form>
             </div>
@@ -48,7 +48,7 @@
         <div class="row mb-4">
             <div class="col-12">
                 <h1 class="fw-bold mb-2" style="font-size: 28px; color: var(--sistra-texto, #1F2430);">
-                    Montaje de Informe de Trabajo Social
+                    Mi informe final de Trabajo Social
                 </h1>
                 <p class="lead mb-0" style="font-size: 15px; color: var(--sistra-texto-suave, #4B5263);">
                     Completa el formulario con los resultados de tu Trabajo Social.
@@ -176,7 +176,7 @@
                                 {{ field.label }}{% if field.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
                             {% with ayuda=form|ayuda_del_campo:field %}
-                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">{{ ayuda }}{% if field.field.config.minimo_caracteres %} <span data-contador-de="{{ field.id_for_label }}">{{ field.value|default:""|length }}</span> escritos.{% endif %}{% if field.field.es_obligatorio_envio %} Obligatorio al enviar; puedes guardar borrador con campos vacíos.{% endif %}</small>
+                            <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">{{ ayuda }}{% if field.field.config.minimo_caracteres %} <span data-contador-de="{{ field.id_for_label }}">{{ field.value|default_if_none:""|length|default:"0" }}</span> escritos.{% endif %}{% if field.field.es_obligatorio_envio %} Obligatorio al enviar; puedes guardar borrador con campos vacíos.{% endif %}</small>
                             {% endwith %}
                             
                             {% if bloqueado %}
@@ -214,7 +214,7 @@
                                     id="btn-guardar"
                                     class="btn px-4"
                                     style="background-color: var(--sistra-gris, #E8EAF0); color: var(--sistra-gris-texto, #2A3040); border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">
-                                Guardar Borrador
+                                Guardar borrador
                             </button>
 
                             <button type="button"
@@ -224,7 +224,7 @@
                                     data-bs-target="#modalConfirmarEnvio"
                                     {% if avance != 100 %}disabled{% endif %}
                                     style="background-color: var(--sistra-rojo, #AD3333); color: #FFFFFF; border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">
-                                Enviar Informe
+                                Enviar informe
                             </button>
 
                             <button type="button"

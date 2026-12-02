@@ -53,17 +53,6 @@
                         {% endfor %}
                     </div>
 
-                    <div class="col-md-2 d-flex align-items-end">
-                        <button
-                            type="submit"
-                            id="btnDescargarPdf"
-                            class="btn btn-primary w-100">
-                            <span id="textoBoton">
-                                Descargar reporte
-                            </span>
-                        </button>
-                    </div>
-
                 </div>
 
                 {% if formulario.campos_filtro %}
@@ -77,6 +66,12 @@
                 </div>
                 {% endif %}
                 <p class="form-text mt-2 mb-0">Estos filtros salen de los campos de lista del formulario de la propuesta y sus opciones de Listas desplegables. Lo que agregue el ADMO aparece aquí.</p>
+
+                <div class="d-flex justify-content-end mt-3">
+                    <button type="submit" id="btnDescargarPdf" class="btn btn-primary px-4">
+                        <span id="textoBoton">Descargar reporte</span>
+                    </button>
+                </div>
 
                 {% if formulario.non_field_errors %}
                     <div class="alert alert-danger mt-3 mb-0">

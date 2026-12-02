@@ -233,7 +233,7 @@ class FormularioAdministrableMixin:
             'depende_de': padre.clave if padre else None,
             'opciones': [{'valor': v, 'padres': p} for v, p in opciones],
         }
-        choices = [('', '---------')] + [(v, v) for v, _ in opciones]
+        choices = [('', 'Selecciona una opción')] + [(v, v) for v, _ in opciones]
         if guardado and guardado not in dict(choices):
             choices.append((guardado, f'{guardado} (valor anterior)'))
         attrs = {'class': 'form-select', 'data-lista': c.clave}
