@@ -153,12 +153,14 @@
             </div>
         </div>
 
+        {% include 'cargue_up/documentos_extra/_panel.html' %}
+
         <!-- Formulario del Informe -->
         <div class="card mb-4" style="border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: 12px; background-color: var(--sistra-superficie, #FFFFFF);">
             <div class="card-body" style="padding: 24px;">
                 <h5 class="sistra06-card-title">Formulario de Informe</h5>
                 
-                {% if bloqueado %}
+                {% if bloqueado and informe.estado == 'En revisión' %}
                     <div class="alert mb-4 sistra06-alert-blocked" role="alert" style="border-radius: 12px; padding: 24px;">
                         <strong class="d-block mb-1 fw-bold" style="font-size: 15px;">Informe bloqueado:</strong>
                         <span style="font-size: 15px;">Este informe ya fue enviado y se encuentra en estado <strong>"{{ informe.estado }}"</strong>. No puedes modificarlo hasta que el Director tome una decisión.</span>

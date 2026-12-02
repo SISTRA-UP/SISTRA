@@ -95,9 +95,6 @@ urlpatterns = [
         name='documentos_extra_quitar',
     ),
     path(
-        'documentos-extra/finalizar/', documentos_extra.finalizar, name='documentos_extra_finalizar'
-    ),
-    path(
         'documentos-extra/<int:id_documento>/descargar/',
         documentos_extra.descargar,
         name='documentos_extra_descargar',

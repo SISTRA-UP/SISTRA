@@ -21,8 +21,8 @@ POR_PAGINA = 20
 
 
 def _volver_al_panel():
-    # Sin ancla: el mensaje del resultado se muestra arriba de la pantalla, como en SISTRA-08.
-    return redirect('cargue_up:cargue_propuesta')
+    # Los documentos obligatorios se cargan desde «Mi informe».
+    return redirect('informes:montaje')
 
 
 @never_cache
@@ -35,13 +35,14 @@ def subir(request):
             messages.error(request, error)
         return _volver_al_panel()
     try:
-        documento = servicio.subir(request.user, formulario.cleaned_data['archivo'])
+        documento = servicio.subir(request.user, formulario.cleaned_data['archivo'],
+                                   request.POST.get('tipo', ''))
     except servicio.DocumentoExtraError as error:
         servicio.auditar(request.user, servicio.ACCION_SUBIR, servicio.RESULTADO_BLOQUEADO,
                          detalle=str(error))
         messages.warning(request, str(error))
     else:
-        messages.success(request, servicio.MSG_16_01.format(nombre=documento.nombre_archivo))
+        messages.success(request, servicio.MSG_16_01.format(tipo=documento.tipo))
     return _volver_al_panel()
 
 
@@ -50,28 +51,13 @@ def subir(request):
 @require_POST
 def quitar(request, id_documento):
     try:
-        nombre = servicio.quitar(request.user, id_documento)
+        tipo = servicio.quitar(request.user, id_documento)
     except servicio.DocumentoExtraError as error:
         servicio.auditar(request.user, servicio.ACCION_QUITAR, servicio.RESULTADO_BLOQUEADO,
                          id_documento, str(error))
         messages.warning(request, str(error))
     else:
-        messages.success(request, servicio.MSG_16_02.format(nombre=nombre))
-    return _volver_al_panel()
-
-
-@never_cache
-@requiere_permiso(servicio.PERMISO_ESTUDIANTE)
-@require_POST
-def finalizar(request):
-    try:
-        servicio.finalizar(request.user)
-    except servicio.DocumentoExtraError as error:
-        servicio.auditar(request.user, servicio.ACCION_FINALIZAR, servicio.RESULTADO_BLOQUEADO,
-                         detalle=str(error))
-        messages.warning(request, str(error))
-    else:
-        messages.success(request, servicio.MSG_16_03)
+        messages.success(request, servicio.MSG_16_02.format(tipo=tipo))
     return _volver_al_panel()
 
 

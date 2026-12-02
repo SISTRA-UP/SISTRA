@@ -111,6 +111,15 @@ def _auditar_fallo(request: HttpRequest, accion: str, id_informe: int) -> None:
         logger.exception('No se pudo auditar el fallo de la verificación del informe %s.', id_informe)
 
 
+def _finalizar_si_aprobado(informe, estado_nuevo, ahora):
+    """Con el informe Aprobado en UP termina el proceso de Trabajo Social (pedido del cliente, 2/12/2026)."""
+    proceso = informe.propuesta.proceso
+    if estado_nuevo == EstadoTramite.APROBADO_EN_UP and proceso.estado != EstadoAvance.FINALIZADA:
+        proceso.estado = EstadoAvance.FINALIZADA
+        proceso.fecha_finalizacion = ahora
+        proceso.save(update_fields=['estado', 'fecha_finalizacion'])
+
+
 def _contexto_detalle(informe, *, formulario_decision=None, formulario_correccion=None):
     cargues = list(informe.cargues_up.select_related('director__usuario').order_by('-fecha_declaracion', '-pk'))
     ultimo = cargues[0] if cargues else None
@@ -267,6 +276,7 @@ def decidir(request: HttpRequest, id_informe: int) -> HttpResponse:
 
             informe.estado = estado_nuevo
             informe.save(update_fields=['estado', 'fecha_actualizacion'])
+            _finalizar_si_aprobado(informe, estado_nuevo, ahora)
 
             HistorialEstado.objects.create(
                 informe=informe,
@@ -385,6 +395,7 @@ def corregir(request: HttpRequest, id_informe: int) -> HttpResponse:
 
             informe.estado = estado_nuevo
             informe.save(update_fields=['estado', 'fecha_actualizacion'])
+            _finalizar_si_aprobado(informe, estado_nuevo, ahora)
 
             HistorialEstado.objects.create(
                 informe=informe,

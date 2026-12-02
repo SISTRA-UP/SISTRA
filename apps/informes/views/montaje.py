@@ -14,6 +14,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from apps.cargue_up.forms import documentos_extra as documentos_informe
 from apps.informes.forms.montaje import (
     InformeForm,
     MSG_06_01,
@@ -241,8 +242,14 @@ def inicio(request):
                 avance_post = _calcular_avance(form.cleaned_data)
 
                 # CORREGIDO: Si no cumple el avance, NO redirigimos. 
+                faltan = documentos_informe.faltantes(informe)
                 if avance_post < 100:
                     messages.error(request, MSG_06_03)
+                elif faltan:
+                    # Pedido del cliente: sin los documentos obligatorios no se envía.
+                    messages.error(request, documentos_informe.MSG_FALTAN.format(faltan=', '.join(faltan)))
+                    _registrar_auditoria(usuario, informe, 'Enviar informe', RESULTADO_BLOQUEADO,
+                                         'Faltan documentos: ' + ', '.join(faltan))
                 else:
                     try:
                         with transaction.atomic():

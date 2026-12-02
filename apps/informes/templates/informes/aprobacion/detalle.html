@@ -79,6 +79,15 @@
                 <div class="border rounded p-3 text-break">{{ campo.valor|linebreaksbr }}</div>
                 {% endfor %}
 
+                <h3 class="h5 mt-4">Documentos del informe final</h3>
+                <ul class="list-unstyled mb-0">
+                    {% for doc in informe.documentos_extra.all %}
+                    <li class="py-1"><strong>{{ doc.tipo|default:"Documento" }}:</strong> <a href="{% url 'cargue_up:documentos_extra_descargar' doc.pk %}">{{ doc.nombre_archivo }}</a></li>
+                    {% empty %}
+                    <li class="text-muted">El estudiante no cargó documentos.</li>
+                    {% endfor %}
+                </ul>
+
                 <hr class="my-4">
 
                 {% with propuesta=informe.propuesta %}
