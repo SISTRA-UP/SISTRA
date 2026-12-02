@@ -2,6 +2,8 @@
 from django import forms
 from django.utils.text import slugify
 
+from apps.usuarios.validadores import MSG_SIN_HTML, _ETIQUETA_HTML
+
 from ..models import ListaOpciones, OpcionLista
 
 
@@ -30,6 +32,8 @@ class NuevaListaForm(forms.Form):
 
     def clean_nombre(self):
         nombre = ' '.join(self.cleaned_data['nombre'].split())
+        if _ETIQUETA_HTML.search(nombre):
+            raise forms.ValidationError(MSG_SIN_HTML)
         if ListaOpciones.objects.filter(nombre__iexact=nombre).exists():
             raise forms.ValidationError(f'Ya existe la lista «{nombre}».')
         clave = slugify(nombre).replace('-', '_')[:60]
@@ -55,6 +59,8 @@ class ValorOpcionForm(forms.Form):
 
     def clean_valor(self):
         valor = ' '.join(self.cleaned_data['valor'].split())
+        if _ETIQUETA_HTML.search(valor):
+            raise forms.ValidationError(MSG_SIN_HTML)
         repetidas = OpcionLista.objects.filter(lista=self.lista, valor__iexact=valor)
         if self.opcion is not None:
             repetidas = repetidas.exclude(pk=self.opcion.pk)

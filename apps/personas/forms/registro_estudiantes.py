@@ -32,7 +32,7 @@ from apps.seguimiento.models import Auditoria
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import Estado, Rol
 # La regla de la cédula (D10) es la misma del CSV, el uno a uno y Usuarios.
-from apps.usuarios.validadores import CEDULA, MSG_CEDULA
+from apps.usuarios.validadores import CEDULA, MSG_CEDULA, MSG_NOMBRE_PERSONA, NOMBRE_PERSONA
 
 Usuario = get_user_model()
 
@@ -306,6 +306,9 @@ def _validar(nombre, cedula, correo):
     # tumbaría el cargue entero en vez de dejar una fila con motivo.
     if any(caracter < ' ' for caracter in nombre):
         raise FilaInvalida('El nombre trae caracteres no imprimibles.')
+    if not NOMBRE_PERSONA.match(nombre) or sum(c.isalpha() for c in nombre) < 2:
+        raise FilaInvalida(MSG_NOMBRE_PERSONA)
+    nombre = ' '.join(nombre.split())
     if not cedula:
         raise FilaInvalida('Falta la cédula.')
     if not CEDULA.match(cedula):
@@ -537,14 +540,14 @@ class RegistroEstudianteForm(forms.Form):
     nombre = forms.CharField(
         max_length=120,
         label='Nombre completo',
-        widget=forms.TextInput(attrs={'class': 'form-control', 'autofocus': True}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'autofocus': True, 'data-solo': 'nombre'}),
     )
     cedula = forms.CharField(
         max_length=15,
         # Mismo mensaje que el resto de la regla (D10), también para la de 16.
         error_messages={'max_length': MSG_CEDULA},
         label='Cédula',
-        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric', 'data-solo': 'digitos', 'pattern': '[0-9]{5,15}', 'maxlength': 15, 'autocomplete': 'off'}),
     )
     correo = forms.EmailField(
         max_length=254,
