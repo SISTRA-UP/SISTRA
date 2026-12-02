@@ -53,3 +53,18 @@ class ParametrizacionTests(TestCase):
     def test_el_codigo_de_carrera_es_letras_numeros_y_guiones(self):
         form = CarreraForm(data={'nombre': 'Artes', 'codigo': 'AR 01!', 'estado': 'Activo'})
         self.assertIn('El código solo puede tener letras, números y guiones.', form.errors['codigo'])
+
+
+class DireccionEnLosCorreosTests(SimpleTestCase):
+    """H-07: los correos de acceso traen la dirección de SISTRA."""
+
+    def test_usa_sistra_url_o_el_origen_https(self):
+        from django.test import override_settings
+
+        from apps.usuarios.enlaces import direccion_de_ingreso
+        with override_settings(SISTRA_URL='https://sistra.ejemplo.edu.co/', CSRF_TRUSTED_ORIGINS=[]):
+            self.assertTrue(direccion_de_ingreso().startswith('https://sistra.ejemplo.edu.co/'))
+        with override_settings(SISTRA_URL='', CSRF_TRUSTED_ORIGINS=['http://x', 'https://sistra.otro.co']):
+            self.assertTrue(direccion_de_ingreso().startswith('https://sistra.otro.co/'))
+        with override_settings(SISTRA_URL='', CSRF_TRUSTED_ORIGINS=[]):
+            self.assertEqual(direccion_de_ingreso(), '')

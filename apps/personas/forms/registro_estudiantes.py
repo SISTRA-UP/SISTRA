@@ -32,6 +32,7 @@ from apps.seguimiento.models import Auditoria
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import Estado, Rol
 # La regla de la cédula (D10) es la misma del CSV, el uno a uno y Usuarios.
+from apps.usuarios.enlaces import linea_de_ingreso
 from apps.usuarios.validadores import CEDULA, MSG_CEDULA, MSG_NOMBRE_PERSONA, NOMBRE_PERSONA
 
 Usuario = get_user_model()
@@ -190,6 +191,7 @@ def enviar_credenciales(usuario, contrasena, conexion=None):
             message=(
                 f'Hola {usuario.nombre}.\n\n'
                 f'Ya tienes cuenta en SISTRA.\n\n'
+                f'{linea_de_ingreso()}'
                 f'Ingresa con tu correo institucional: {usuario.correo_institucional}\n'
                 f'Contraseña temporal: {contrasena}\n\n'
                 f'Por seguridad, el sistema te pedirá cambiarla la primera vez '

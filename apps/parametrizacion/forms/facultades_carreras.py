@@ -40,6 +40,21 @@ class FacultadForm(forms.ModelForm):
         return nombre
 
 
+def tramites_en_curso(carrera):
+    """Propuestas e informes de la carrera que todavía no terminan (H-10)."""
+    from apps.informes.models import Informe
+    from apps.propuestas.models import EstadoTramite, Propuesta
+
+    terminados = (EstadoTramite.RECHAZADO, EstadoTramite.APROBADO_EN_UP)
+    propuestas = Propuesta.objects.filter(
+        proceso__estudiante_carrera__carrera=carrera, archivada=False,
+    ).exclude(estado__in=terminados).count()
+    informes = Informe.objects.filter(
+        propuesta__proceso__estudiante_carrera__carrera=carrera, archivado=False,
+    ).exclude(estado__in=terminados).count()
+    return propuestas + informes
+
+
 class CarreraForm(forms.ModelForm):
     class Meta:
         model = Carrera
@@ -81,6 +96,16 @@ class CarreraForm(forms.ModelForm):
     def clean(self):
         datos = super().clean()
         nombre, facultad = datos.get('nombre'), datos.get('facultad')
+        # H-10: no se inactiva una carrera con propuestas o informes en curso.
+        if (self.instance.pk and self.instance.estado == Estado.ACTIVO
+                and datos.get('estado') == Estado.INACTIVO):
+            en_curso = tramites_en_curso(self.instance)
+            if en_curso:
+                self.add_error('estado', (
+                    f'No se puede inactivar: la carrera tiene {en_curso} trámite'
+                    f'{"s" if en_curso != 1 else ""} en curso (propuestas o informes que '
+                    f'no han terminado). Inactívela cuando terminen.'
+                ))
         if nombre and _ETIQUETA_HTML.search(nombre):
             self.add_error('nombre', MSG_SIN_HTML)
             return datos

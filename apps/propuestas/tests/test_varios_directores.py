@@ -48,3 +48,24 @@ class VariosDirectoresTests(BaseAprobacionTestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             DirectorCarrera.objects.create(director=self.director_2, carrera=self.otra_carrera,
                                            fecha_inicio=timezone.localdate(), activo=True)
+
+
+class InactivarCarreraTests(BaseAprobacionTestCase):
+    """H-10: no se inactiva una carrera con trámites en curso."""
+
+    def datos(self):
+        return {'nombre': self.carrera.nombre, 'codigo': self.carrera.codigo,
+                'facultad': self.facultad.pk, 'estado': 'Inactivo'}
+
+    def test_con_una_propuesta_en_revision_no_se_inactiva(self):
+        from apps.parametrizacion.forms.facultades_carreras import CarreraForm
+        self.crear_propuesta(self.estudiante_1, 'PROP-H10')
+        form = CarreraForm(data=self.datos(), instance=self.carrera)
+        self.assertFalse(form.is_valid())
+        self.assertIn('No se puede inactivar', form.errors['estado'][0])
+
+    def test_sin_tramites_en_curso_si_se_inactiva(self):
+        from apps.parametrizacion.forms.facultades_carreras import CarreraForm
+        from apps.propuestas.models import EstadoTramite
+        self.crear_propuesta(self.estudiante_1, 'PROP-H10-FIN', estado=EstadoTramite.RECHAZADO)
+        self.assertTrue(CarreraForm(data=self.datos(), instance=self.carrera).is_valid())

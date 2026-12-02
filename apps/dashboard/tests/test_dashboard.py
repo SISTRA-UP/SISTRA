@@ -95,8 +95,16 @@ class DashboardVistasTests(TestCase):
         self.assertEqual(respuesta.status_code, 302)
         self.assertIn(reverse('usuarios:login'), respuesta.url)
 
-    def test_usuario_sin_permiso_recibe_403(self):
+    def test_usuario_sin_permiso_del_inicio_va_a_su_primera_pantalla(self):
+        # H-01: un rol sin «dashboard.ver» entra a lo que sus permisos le dejan ver.
         RolPermiso.objects.filter(rol=self.rol_estudiante, permiso=self.permiso).delete()
+        self.client.force_login(self.estudiante_user)
+        respuesta = self.client.get(reverse('dashboard:inicio'))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertNotEqual(respuesta.url, reverse('dashboard:estudiante'))
+
+    def test_usuario_sin_ningun_permiso_recibe_403(self):
+        RolPermiso.objects.filter(rol=self.rol_estudiante).delete()
         self.client.force_login(self.estudiante_user)
         respuesta = self.client.get(reverse('dashboard:inicio'))
         self.assertEqual(respuesta.status_code, 403)

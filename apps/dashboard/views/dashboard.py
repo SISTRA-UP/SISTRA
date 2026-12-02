@@ -4,6 +4,7 @@ import logging
 from urllib.parse import urlencode
 
 from django.contrib.auth import logout as auth_logout
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -29,7 +30,7 @@ from apps.personas.models import Director, Estudiante
 from apps.personas.services import guardar_inscripcion, inscripcion_activa, inscripciones_activas
 from apps.seguimiento.models import Notificacion
 from apps.usuarios.models import Estado, ROL_ADMINISTRADOR
-from apps.usuarios.permisos import requiere_permiso
+from apps.usuarios.permisos import opciones_visibles, requiere_permiso
 
 logger = logging.getLogger(__name__)
 MSG_14_02 = 'Ocurrió un problema al cargar tu información. Intenta de nuevo.'
@@ -77,13 +78,21 @@ def _pantalla(request, construir, *args, **extra):
 
 
 @never_cache
-@requiere_permiso('dashboard.ver')
+@login_required
 def inicio(request):
-    """Punto de entrada raíz `/`: redirige al dashboard del rol autenticado."""
+    """Punto de entrada raíz `/`: redirige al dashboard del rol autenticado.
+
+    H-01: un rol creado por el Administrador sin «dashboard.ver» entra a la
+    primera pantalla que sus permisos le dejan ver, en vez de chocar con un 403.
+    """
     redireccion = _validar_estado_sesion(request)
     if redireccion:
         return redireccion
-    return redirect(_resolver_ruta_usuario(request.user))
+    if request.user.has_perm('dashboard.ver'):
+        return redirect(_resolver_ruta_usuario(request.user))
+    for grupo in opciones_visibles(request.user):
+        return redirect(grupo['opciones'][0]['url'])
+    raise PermissionDenied
 
 
 @never_cache

@@ -426,15 +426,35 @@ class LoginTests(TestCase):
         self.assertIn('contraseña temporal', mail.outbox[0].body.lower())
         self.assertIn(temporal, mail.outbox[0].body)
         self.usuario.refresh_from_db()
-        self.assertTrue(self.usuario.requiere_cambio_contrasena)
-        self.assertTrue(self.usuario.check_password(temporal))
-        self.assertTrue(self.usuario.password.startswith('pbkdf2_sha256$'))
+        # H-14: la contraseña actual sigue sirviendo hasta que se use la temporal.
+        self.assertFalse(self.usuario.check_password(temporal))
+        self.assertTrue(self.usuario.contrasena_temporal_hash.startswith('pbkdf2_sha256$'))
         auditoria = Auditoria.objects.get(accion='Recuperar contraseña')
         self.assertEqual(auditoria.resultado, 'Éxito')
         self.assertNotIn(temporal, auditoria.detalle)
 
         respuesta_login = self.enviar_login(contrasena=temporal)
         self.assertRedirects(respuesta_login, self.url_cambio)
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.requiere_cambio_contrasena)
+        self.assertTrue(self.usuario.check_password(temporal))
+        self.assertEqual(self.usuario.contrasena_temporal_hash, '')
+
+    @override_settings(
+        MAILERS={'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}},
+        DEFAULT_FROM_EMAIL='SISTRA-UP <sistra@example.org>',
+    )
+    def test_h14_la_contrasena_actual_sigue_sirviendo_tras_pedir_recuperacion(self):
+        temporal = 'Temporal-Segura-2026!Az'
+        with patch('apps.usuarios.views.logueo.get_random_string', return_value=temporal):
+            self.client.post(self.url_recuperacion, {'correo': self.usuario.correo_institucional})
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.contrasena_temporal_hash)
+        self.enviar_login()
+        self.usuario.refresh_from_db()
+        # Entró con la de siempre: la temporal deja de servir.
+        self.assertEqual(self.usuario.contrasena_temporal_hash, '')
+        self.assertFalse(self.usuario.check_password(temporal))
 
     @override_settings(
         MAILERS={'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}},
