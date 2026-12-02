@@ -450,3 +450,32 @@ body {
   font-weight: 700;
   color: var(--sistra-azul, #003366);
 }
+
+/* Coherencia con el artefacto de la demo: el «primario» de Bootstrap es el rojo de SISTRA.
+   Así los botones, encabezados de tarjeta, barras de avance y textos «primary» que quedaban
+   en azul de Bootstrap se ven como el resto del sistema. */
+:root {
+  --bs-primary: #AD3333;
+  --bs-primary-rgb: 173, 51, 51;
+  --bs-link-color: #003366;
+  --bs-link-color-rgb: 0, 51, 102;
+  --bs-link-hover-color: #8F2828;
+  --bs-link-hover-color-rgb: 143, 40, 40;
+}
+.btn-primary {
+  --bs-btn-bg: #AD3333; --bs-btn-border-color: #AD3333;
+  --bs-btn-hover-bg: #8F2828; --bs-btn-hover-border-color: #8F2828;
+  --bs-btn-active-bg: #8F2828; --bs-btn-active-border-color: #8F2828;
+  --bs-btn-disabled-bg: #AD3333; --bs-btn-disabled-border-color: #AD3333;
+  --bs-btn-focus-shadow-rgb: 173, 51, 51;
+}
+.btn-outline-primary {
+  --bs-btn-color: #AD3333; --bs-btn-border-color: #AD3333;
+  --bs-btn-hover-bg: #AD3333; --bs-btn-hover-border-color: #AD3333;
+  --bs-btn-active-bg: #8F2828; --bs-btn-active-border-color: #8F2828;
+  --bs-btn-disabled-color: #AD3333; --bs-btn-disabled-border-color: #AD3333;
+  --bs-btn-focus-shadow-rgb: 173, 51, 51;
+}
+.text-primary { color: #003366 !important; }
+.form-control:focus, .form-select:focus { border-color: #003366; box-shadow: 0 0 0 .2rem rgba(0, 51, 102, .2); }
+.progress, .progress-stacked { --bs-progress-bar-bg: #AD3333; }

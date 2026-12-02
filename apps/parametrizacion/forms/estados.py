@@ -33,6 +33,12 @@ class ActividadForm(forms.ModelForm):
             'estado': 'Estado',
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Sin opción vacía: por defecto Activo.
+        self.fields['estado'].choices = Estado.choices
+        self.fields['estado'].initial = self.fields['estado'].initial or Estado.ACTIVO
+
     def clean_orden(self):
         orden = self.cleaned_data.get('orden')
         if orden is not None and orden < 1:
@@ -61,6 +67,12 @@ class TipoRechazoForm(forms.ModelForm):
             'descripcion': 'Descripción o justificación',
             'estado': 'Estado',
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Sin opción vacía: por defecto Activo.
+        self.fields['estado'].choices = Estado.choices
+        self.fields['estado'].initial = self.fields['estado'].initial or Estado.ACTIVO
 
     def clean_nombre(self):
         nombre = (self.cleaned_data.get('nombre') or '').strip()

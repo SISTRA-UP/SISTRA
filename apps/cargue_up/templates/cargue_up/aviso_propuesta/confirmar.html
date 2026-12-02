@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block titulo %}SISTRA-04 · Subido en UP{% endblock %}
+{% block titulo %}Subido en UP · SISTRA-UP{% endblock %}
 
 {% block css %}
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -324,7 +324,7 @@
     </a>
 
     <div>
-        <p class="subtitulo-modulo">SISTRA-04 · Notificación de cargue UP</p>
+        <p class="subtitulo-modulo">Plataforma UP</p>
         <h1 class="titulo-modulo">Confirmar «Subido en UP»</h1>
         <p class="descripcion-modulo">
             Informa que la propuesta ya fue cargada en la Plataforma UP. El director
@@ -363,7 +363,7 @@
                     {% if puede_avisar %}
                         La propuesta está aprobada y lista para avisar su cargue en UP.
                         Al confirmar, el estado cambiará a «Subido en UP» y se notificará
-                        al director de carrera.
+                        a tu Director.
                     {% else %}
                         El aviso solo está disponible cuando la propuesta se encuentra en
                         estado «Aprobado». Revisa el estado actual antes de continuar.
@@ -417,7 +417,7 @@
                     {{ propuesta.codigo }}{% if propuesta.titulo %} · {{ propuesta.titulo }}{% endif %}
                 </p>
                 <p class="mb-0">
-                    Esta acción registrará el aviso y notificará al director de carrera.
+                    Esta acción registrará el aviso y notificará a tu Director.
                 </p>
             </div>
             <div class="modal-footer">

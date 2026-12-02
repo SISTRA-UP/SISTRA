@@ -142,7 +142,7 @@ class MontajeInformeTests(TestCase):
         self._login()
         response = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Crear Informe')
+        self.assertContains(response, 'Crear informe')
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta).count(), 0)
         self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
         response = self.client.get(reverse('informes:montaje'))
@@ -155,7 +155,7 @@ class MontajeInformeTests(TestCase):
         response = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta).count(), 0)
-        self.assertContains(response, 'Crear Informe')
+        self.assertContains(response, 'Crear informe')
 
     def test_post_crear_informe_crea_uno_solo(self):
         self._login()
@@ -247,7 +247,7 @@ class MontajeInformeTests(TestCase):
         rechazado = self._crear_informe(EstadoTramite.RECHAZADO)
         response_get = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response_get.status_code, 200)
-        self.assertContains(response_get, 'Crear Informe')
+        self.assertContains(response_get, 'Crear informe')
         rechazado.refresh_from_db()
         self.assertEqual(rechazado.estado, EstadoTramite.RECHAZADO)
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta, estado=EstadoTramite.BORRADOR).count(), 0)

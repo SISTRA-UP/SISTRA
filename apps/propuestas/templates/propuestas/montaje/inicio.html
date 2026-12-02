@@ -23,7 +23,7 @@
                 {% elif propuesta.estado == 'En revisión' %}
                     <span class="badge bg-warning text-dark fs-6">En revisión</span>
                 {% elif propuesta.estado == 'Requiere modificación' %}
-                    <span class="badge bg-info text-dark fs-6">Requiere modificación</span>
+                    <span class="badge fs-6" style="background: #FFE8D6; color: #8F3E00;">Requiere modificación</span>
                 {% elif propuesta.estado == 'Aprobado' %}
                     <span class="badge bg-success fs-6">Aprobado</span>
                 {% else %}
@@ -142,7 +142,7 @@
                             {{ campo }}
                             {% with ayuda=form|ayuda_del_campo:campo %}
                             {% if ayuda or campo.field.config.minimo_caracteres %}
-                            <div class="form-text">{{ ayuda }}{% if campo.field.config.minimo_caracteres %} <span data-contador-de="{{ campo.id_for_label }}">{{ campo.value|default:""|length }}</span> escritos.{% endif %}</div>
+                            <div class="form-text">{{ ayuda }}{% if campo.field.config.minimo_caracteres %} <span data-contador-de="{{ campo.id_for_label }}">{{ campo.value|default_if_none:""|length|default:"0" }}</span> escritos.{% endif %}</div>
                             {% endif %}
                             {% endwith %}
                             {% if campo.errors %}
@@ -169,7 +169,7 @@
                             </button>
                             <!-- Enviar: abre modal de confirmación (paso 7 del flujo) -->
                             <button type="button" id="btn-abrir-modal-enviar"
-                                    class="btn btn-success px-4" {% if progreso < 100 %}disabled{% endif %}
+                                    class="btn btn-primary px-4" {% if progreso < 100 %}disabled{% endif %}
                                     data-bs-toggle="modal" data-bs-target="#modalConfirmarEnvio">
                                 Enviar propuesta
                             </button>
@@ -196,12 +196,12 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                ¿Estás seguro de que deseas enviar tu propuesta a revisión del Director de Carrera?
+                ¿Estás seguro de que deseas enviar tu propuesta a revisión de tu Director?
                 Una vez enviada no podrás editarla hasta que el Director la revise.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Revisar antes</button>
-                <button type="button" id="btn-confirmar-envio" class="btn btn-success">
+                <button type="button" id="btn-confirmar-envio" class="btn btn-primary">
                     Sí, enviar propuesta
                 </button>
             </div>
@@ -229,7 +229,7 @@ document.querySelectorAll('[data-contador-de]').forEach(function (contador) {
     const nodo = document.getElementById('listas-propuesta');
     if (!nodo) return;
     const mapa = JSON.parse(nodo.textContent);
-    const VACIO = '---------';
+    const VACIO = 'Selecciona una opción';
 
     function etiquetaDeLista(clave) {
         const select = document.querySelector('select[data-lista="' + clave + '"]');
