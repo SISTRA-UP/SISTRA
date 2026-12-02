@@ -624,3 +624,9 @@ color: var(--sistra-rojo-hover, #8F2828);
 .tablero-pasos li::before { content: ""; position: absolute; left: 7px; top: 18px; bottom: 0; width: 2px; background: #E3E6EC; }
 .tablero-pasos li:last-child::before { display: none; }
 .tablero-pasos i { width: 16px; height: 16px; border-radius: 50%; flex: none; margin-top: 3px; position: relative; z-index: 1; }
+/* Punto 3: los hitos cumplidos de «Tu camino» se ven marcados. */
+.sistra14-page .sistra14-roadmap-stage.hecho .sistra14-roadmap-number {
+border-color: #AD3333;
+color: #FFFFFF;
+background: #AD3333;
+}

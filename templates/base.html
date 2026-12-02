@@ -69,6 +69,7 @@
         <!-- Derecha: notificaciones + usuario + cierre de sesión POST con CSRF -->
         <div class="d-flex align-items-center gap-2 gap-md-3">
 
+            {% block campana %}
             <!-- Panel desplegable de notificaciones -->
             <div class="dropdown">
                 <button
@@ -81,17 +82,17 @@
                 >
                     <span class="d-none d-sm-inline">Notificaciones</span>
                     <span class="badge rounded-pill bg-light text-dark">
-                        {{ total_notificaciones|default:0 }}
+                        {{ campana_total|default:0 }}
                     </span>
                 </button>
 
                 <div class="dropdown-menu dropdown-menu-end sistra-notif-menu" aria-labelledby="sistraNotificacionesBtn">
                     <div class="sistra-notif-menu__header d-flex justify-content-between align-items-center">
                         <span>Notificaciones</span>
-                        <span class="sistra-text-secondary">{{ total_notificaciones|default:0 }} sin leer</span>
+                        <span class="sistra-text-secondary">{{ campana_total|default:0 }} sin leer</span>
                     </div>
                     <div class="sistra-notif-menu__list list-group list-group-flush">
-                        {% for notif in notificaciones %}
+                        {% for notif in campana_lista %}
                             <div class="list-group-item px-3 py-2">
                                 <div class="sistra-notif-menu__title">{{ notif.titulo|default:notif }}</div>
                                 {% if notif.mensaje %}
@@ -106,6 +107,7 @@
                     </div>
                 </div>
             </div>
+            {% endblock %}
 
             <!-- Nombre del usuario autenticado -->
             <span class="d-none d-md-inline text-white fw-medium text-truncate sistra-topbar__user">

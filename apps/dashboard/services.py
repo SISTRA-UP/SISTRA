@@ -86,6 +86,11 @@ def evaluar_semaforo(propuesta=None, informe=None, limites=None):
     return {'nivel': resultado['color'], 'etiqueta': f'{dias} d · {texto}', 'color': clase, 'dias': dias}
 
 
+def total_no_leidas(usuario):
+    """Cuántas notificaciones sin leer tiene el usuario (todas, no solo las que se listan)."""
+    return Notificacion.objects.filter(usuario=usuario, fecha_lectura__isnull=True).count()
+
+
 def _notificaciones_no_leidas(usuario, limite=10):
     return list(
         Notificacion.objects.filter(usuario=usuario, fecha_lectura__isnull=True)
@@ -94,10 +99,18 @@ def _notificaciones_no_leidas(usuario, limite=10):
     )
 
 
+NOMBRES_HITOS = (
+    'Propuesta enviada', 'Propuesta aprobada', 'Propuesta aprobada en UP',
+    'Informe enviado', 'Informe aprobado', 'Informe aprobado en UP',
+)
+
+
 def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
     """Calcula el porcentaje de avance y el listado de etapas del proceso."""
-    if not proceso or not propuesta_activa:
+    if not proceso:
         return 0, []
+    if not propuesta_activa:
+        return 0, [{'nombre': nombre, 'hecho': False} for nombre in NOMBRES_HITOS]
 
     etapas = list(
         ProcesoActividad.objects.filter(proceso=proceso)
@@ -137,6 +150,10 @@ def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
         and informe_activo.estado == EstadoTramite.APROBADO_EN_UP,
     ]
     porcentaje = round((sum(1 for h in hitos if h) / len(hitos)) * 100)
+    # Punto 3: sin etapas en Parametrización se muestran los mismos hitos con
+    # los que se calcula el porcentaje, para que «Tu camino» no se contradiga.
+    if not catalogo:
+        return porcentaje, [{'nombre': n, 'hecho': h} for n, h in zip(NOMBRES_HITOS, hitos)]
     return porcentaje, catalogo
 
 
@@ -216,16 +233,23 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
             .first()
         )
 
-        ultima_observacion = (
-            HistorialEstado.objects.filter(
-                Q(propuesta=propuesta_activa)
-                | (Q(informe=informe_activo) if informe_activo else Q(pk__isnull=True))
+        # Puntos 2 y 17: solo la decisión del Director que el estudiante debe
+        # atender ahora (modificación o rechazo vigente), nunca una acción suya.
+        tramite = informe_activo or propuesta_activa
+        if tramite.estado in (EstadoTramite.REQUIERE_MODIFICACION, EstadoTramite.RECHAZADO):
+            ultima_observacion = (
+                HistorialEstado.objects.filter(
+                    **{tramite._meta.model_name: tramite}, estado_nuevo=tramite.estado,
+                )
+                .exclude(usuario=usuario)
+                .select_related('usuario', 'tipo_rechazo')
+                .order_by('-fecha_hora')
+                .first()
             )
-            .exclude(observacion='')
-            .select_related('usuario', 'tipo_rechazo')
-            .order_by('-fecha_hora')
-            .first()
-        )
+            if ultima_observacion and not (
+                ultima_observacion.observacion or ultima_observacion.observaciones_campos
+            ):
+                ultima_observacion = None
 
     avance_porcentaje, etapas = _calcular_avance_estudiante(
         proceso, propuesta_activa, informe_activo
@@ -280,7 +304,7 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
         'avance_porcentaje': avance_porcentaje,
         'etapas': etapas,
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }
 
@@ -522,7 +546,7 @@ def construir_contexto_director(usuario, filtros):
         'tarjetas': tarjetas,
         'filas_estudiantes': filas_estudiantes,
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }
 
@@ -723,6 +747,6 @@ def construir_contexto_administrador(usuario, filtros):
         'usuarios_listado': usuarios_listado,
         'total_usuarios_filtrados': usuarios_qs.count(),
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }

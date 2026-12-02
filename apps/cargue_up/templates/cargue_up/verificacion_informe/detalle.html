@@ -111,10 +111,11 @@
                 </table>
             </div>
             {% if historial %}
-            <h3 class="h6 mt-4">Correcciones</h3>
+            {# H-08: no todas son correcciones; el motivo solo sale cuando hay. #}
+            <h3 class="h6 mt-4">Historial de verificaciones</h3>
             <ul class="small mb-0">
                 {% for h in historial %}
-                <li>{{ h.fecha_hora|date:"d/m/Y H:i" }} · {{ h.director.usuario.nombre }}: {{ h.estado_anterior }} &rarr; {{ h.estado_nuevo }}. Motivo: {{ h.motivo_correccion }}</li>
+                <li>{{ h.fecha_hora|date:"d/m/Y H:i" }} · {{ h.director.usuario.nombre }}: {{ h.estado_anterior }} &rarr; {{ h.estado_nuevo }}.{% if h.motivo_correccion %} Motivo de la corrección: {{ h.motivo_correccion }}{% endif %}</li>
                 {% endfor %}
             </ul>
             {% endif %}
