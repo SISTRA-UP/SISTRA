@@ -1,4 +1,4 @@
-"""PRO-16 · Datos del panel «Documentos extra» dentro de la pantalla «Cargue UP»."""
+"""Datos del panel «Documentos del informe final» dentro de «Mi informe»."""
 
 from django import template
 
@@ -7,7 +7,7 @@ from apps.cargue_up.forms import documentos_extra as servicio
 register = template.Library()
 
 
-@register.simple_tag(takes_context=True)
-def panel_documentos_extra(context):
-    """None mientras el informe no esté en «Aprobado en UP»: el panel no se muestra."""
-    return servicio.estado_del_estudiante(context['request'].user)
+@register.simple_tag
+def panel_documentos_extra(informe):
+    """Una fila por documento obligatorio; None si todavía no hay informe."""
+    return servicio.panel_del_informe(informe)

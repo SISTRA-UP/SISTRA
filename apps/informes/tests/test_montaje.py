@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from datetime import date
 
+from apps.parametrizacion.models import OpcionLista
 from apps.usuarios.models import Usuario, Rol, Permiso, RolPermiso
 # Se agregaron Director y DirectorCarrera para las pruebas de concurrencia E4
 from apps.personas.models import Estudiante, EstudianteCarrera, Director, DirectorCarrera
@@ -25,6 +26,8 @@ TEXTO_LARGO = 'A' * 20001
 class MontajeInformeTests(TestCase):
 
     def setUp(self):
+        # Los documentos obligatorios se prueban en cargue_up/tests/test_documentos_extra.py.
+        OpcionLista.objects.filter(lista__clave='documentos_informe').update(estado='Inactivo')
         self.client = Client()
 
         self.rol, _ = Rol.objects.get_or_create(
@@ -339,6 +342,7 @@ class MontajeInformeConcurrenciaTests(TransactionTestCase):
     serialized_rollback = True
     
     def setUp(self):
+        OpcionLista.objects.filter(lista__clave='documentos_informe').update(estado='Inactivo')
         self.rol, _ = Rol.objects.get_or_create(nombre='Estudiante', defaults={'estado': 'Activo'})
         self.usuario = Usuario.objects.create_user(
             correo_institucional='conc@unipamplona.edu.co', nombre='Conc Test',

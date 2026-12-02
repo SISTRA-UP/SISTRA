@@ -162,6 +162,8 @@ class DocumentoExtra(models.Model):
         db_column='id_usuario',
         related_name='documentos_extra_cargados',
     )
+    # Documento obligatorio que cubre (lista «documentos_informe» de Parametrización).
+    tipo = models.CharField(max_length=150, blank=True, default='')
     nombre_archivo = models.CharField(max_length=200)
     ruta_archivo = models.TextField()
     tamano_bytes = models.PositiveIntegerField()
