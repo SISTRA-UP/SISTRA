@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from apps.dashboard.tablero import construir_tablero
+from apps.personas.models import DirectorCarrera
 from apps.cargue_up.forms.aviso_propuesta import TIPO_NOTIFICACION_AVISO
 from apps.cargue_up.forms.documentos_extra import TIPO_NOTIFICACION as TIPO_DOCUMENTOS_EXTRA
 from apps.dashboard.forms.dashboard import (
@@ -121,12 +123,15 @@ def dashboard_director(request):
     filtros = form_filtro.cleaned_data if form_filtro.is_valid() else {}
 
     registrar_auditoria_dashboard(request.user, ROL_DIRECTOR)
+    carreras = list(DirectorCarrera.objects.filter(director__usuario=request.user, activo=True)
+                    .values_list('carrera_id', flat=True))
     return _pantalla(
         request,
         construir_contexto_director,
         request.user,
         filtros,
         form_filtro=form_filtro,
+        tablero=construir_tablero(carreras, request.GET, reverse('dashboard:director')),
     )
 
 
@@ -144,12 +149,15 @@ def dashboard_administrador(request):
     filtros = form_filtro.cleaned_data if form_filtro.is_valid() else {}
 
     registrar_auditoria_dashboard(request.user, ROL_ADMINISTRADOR)
+    carrera = filtros.get('carrera')
     return _pantalla(
         request,
         construir_contexto_administrador,
         request.user,
         filtros,
         form_filtro=form_filtro,
+        tablero=construir_tablero([carrera.pk] if carrera else None, request.GET,
+                                  reverse('dashboard:administrador')),
     )
 
 
