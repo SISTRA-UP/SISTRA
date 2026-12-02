@@ -186,7 +186,7 @@ class UsuarioForm(forms.ModelForm):
         required=False,
         label='Carrera',
         empty_label='— ninguna —',
-        help_text='Obligatoria si el rol es Director: solo puede haber un Director activo por carrera.',
+        help_text='Obligatoria si el rol es Director. Una carrera puede tener varios Directores.',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
@@ -301,16 +301,7 @@ class UsuarioForm(forms.ModelForm):
             self.add_error('carrera', 'Un Director necesita la carrera que va a dirigir.')
             return datos
 
-        ocupada = DirectorCarrera.objects.filter(carrera=carrera, activo=True)
-        if self.instance.pk:
-            ocupada = ocupada.exclude(director__usuario=self.instance)
-        otra = ocupada.select_related('director__usuario').first()
-        if otra:
-            self.add_error(
-                'carrera',
-                f'{carrera.nombre} ya tiene un Director activo: {otra.director.usuario.nombre}. '
-                f'Cámbiale primero el rol o la carrera.',
-            )
+        # H-09: una carrera puede tener varios Directores; cada uno ve solo su carrera.
         return datos
 
     @transaction.atomic

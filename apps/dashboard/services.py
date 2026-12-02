@@ -614,17 +614,13 @@ def construir_contexto_administrador(usuario, filtros):
 
     resumen_carreras = []
     for item_carrera in carreras_qs.order_by('facultad__nombre', 'nombre'):
-        director_activo = (
-            DirectorCarrera.objects.filter(carrera=item_carrera, activo=True)
-            .select_related('director__usuario')
-            .first()
-        )
+        # H-09: una carrera puede tener varios Directores activos.
+        directores = DirectorCarrera.usuarios_activos_de(item_carrera)
         resumen_carreras.append(
             {
                 'carrera': item_carrera,
-                'director': director_activo.director.usuario
-                if director_activo
-                else None,
+                'director': directores[0] if directores else None,
+                'directores': ', '.join(d.nombre for d in directores),
                 # D6: cada carrera con su periodo vigente.
                 'periodo_vigente': periodo_vigente_de(item_carrera),
                 'estudiantes_activos': EstudianteCarrera.objects.filter(

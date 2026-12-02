@@ -299,14 +299,12 @@ def inicio(request):
 
                                 # Notificación al Director
                                 from apps.personas.models import DirectorCarrera
-                                director_carrera = DirectorCarrera.objects.filter(
-                                    carrera=propuesta.proceso.estudiante_carrera.carrera,
-                                    activo=True,
-                                ).first()
-
-                                if director_carrera:
+                                # H-09: se avisa a todos los Directores de la carrera.
+                                for director_usuario in DirectorCarrera.usuarios_activos_de(
+                                    propuesta.proceso.estudiante_carrera.carrera
+                                ):
                                     Notificacion.objects.create(
-                                        usuario=director_carrera.director.usuario,
+                                        usuario=director_usuario,
                                         informe=informe_bloqueado,
                                         tipo='informe_enviado_revision',
                                         mensaje=(

@@ -272,7 +272,7 @@
                   <tr>
                     <td>{{ item.carrera.facultad.nombre }}</td>
                     <td>{{ item.carrera.nombre }}</td>
-                    <td>{% if item.director %}{{ item.director.nombre }}{% else %}<span class="sistra14-pastilla" data-estado="Rechazado">Sin director activo</span>{% endif %}</td>
+                    <td>{% if item.director %}{{ item.directores }}{% else %}<span class="sistra14-pastilla" data-estado="Rechazado">Sin director activo</span>{% endif %}</td>
                     <td>{{ item.periodo_vigente.nombre|default:"—" }}</td>
                     <td>{{ item.estudiantes_activos }}</td>
                     <td>{{ item.propuestas_activas }}</td>

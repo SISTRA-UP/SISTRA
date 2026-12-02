@@ -62,15 +62,6 @@ def _calcular_avance_propuesta(propuesta) -> int:
     return avance(propuesta, FormularioAdministrable.PROPUESTA)
 
 
-def _obtener_director_carrera(carrera):
-    """Devuelve la asignación activa del Director de la carrera."""
-    if not carrera:
-        return None
-    return DirectorCarrera.objects.filter(
-        carrera=carrera, activo=True
-    ).select_related('director__usuario').first()
-
-
 def _registrar_auditoria(usuario, accion, resultado, id_registro=None, detalle=''):
     """Crea una fila en Auditoria. No captura excepciones: si falla, se propaga."""
     Auditoria.objects.create(
@@ -303,11 +294,10 @@ def inicio(request):
                             detalle=f'Estado anterior: {estado_anterior}.',
                         )
 
-                        # Notificación al Director de Carrera
-                        dir_carrera = _obtener_director_carrera(proceso.estudiante_carrera.carrera)
-                        if dir_carrera and dir_carrera.director and dir_carrera.director.usuario:
+                        # Aviso a todos los Directores de la carrera (H-09).
+                        for director_usuario in DirectorCarrera.usuarios_activos_de(proceso.estudiante_carrera.carrera):
                             Notificacion.objects.create(
-                                usuario=dir_carrera.director.usuario,
+                                usuario=director_usuario,
                                 propuesta=instancia,
                                 tipo='Propuesta enviada',
                                 mensaje=(
