@@ -38,6 +38,10 @@ ALLOWED_HOSTS = lista_de_entorno('DJANGO_ALLOWED_HOSTS')
 
 CSRF_TRUSTED_ORIGINS = lista_de_entorno('DJANGO_CSRF_TRUSTED_ORIGINS')
 
+# H-07: dirección de SISTRA para los correos (p. ej. https://sistra.ejemplo.edu.co).
+# Si no se define, se usa el primer origen https de DJANGO_CSRF_TRUSTED_ORIGINS.
+SISTRA_URL = os.environ.get('SISTRA_URL', '').strip()
+
 
 # Application definition
 
@@ -87,6 +91,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.seguimiento.context_processors.notificaciones',
             ],
         },
     },

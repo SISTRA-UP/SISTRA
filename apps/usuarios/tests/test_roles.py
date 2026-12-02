@@ -1041,7 +1041,8 @@ class CrearUsuarios(BaseRoles):
         )
         self.assertFalse(Usuario.objects.filter(cedula='1020304050').exists())
 
-    def test_una_carrera_no_puede_tener_dos_directores_activos(self):
+    def test_una_carrera_puede_tener_dos_directores_activos(self):
+        """H-09: dos Directores en la misma carrera; cada uno sigue con una sola carrera."""
         self.crear(rol=self.rol_director.pk, carrera=self.carrera.pk)
         respuesta = self.crear(
             nombre='Otro Director',
@@ -1050,11 +1051,13 @@ class CrearUsuarios(BaseRoles):
             rol=self.rol_director.pk,
             carrera=self.carrera.pk,
         )
-        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(
-            DirectorCarrera.objects.filter(carrera=self.carrera, activo=True).count(), 1
+            DirectorCarrera.objects.filter(carrera=self.carrera, activo=True).count(), 2
         )
-        self.assertFalse(Usuario.objects.filter(cedula='2020202020').exists())
+        self.assertEqual(
+            DirectorCarrera.objects.filter(director__usuario__cedula='2020202020', activo=True).count(), 1
+        )
 
     def test_la_carrera_solo_se_le_asigna_a_un_director(self):
         respuesta = self.crear(rol=self.rol_estudiante.pk, carrera=self.carrera.pk)

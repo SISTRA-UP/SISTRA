@@ -34,6 +34,7 @@ from apps.personas.services import (
     inscripciones_activas,
 )
 from apps.seguimiento.models import Auditoria
+from apps.usuarios.enlaces import linea_de_ingreso
 from apps.usuarios.forms.logueo import (
     CambiarContrasenaForm,
     LoginForm,
@@ -231,8 +232,14 @@ def login(request):
                 .first()
             )
             cuenta_soportada = bool(usuario and _es_cuenta_soportada(usuario))
+            usa_temporal = False
             if cuenta_soportada:
                 contrasena_correcta = usuario.check_password(contrasena)
+                # H-14: la temporal de recuperación también abre, y al usarla
+                # reemplaza a la actual.
+                if not contrasena_correcta and usuario.contrasena_temporal_hash:
+                    usa_temporal = check_password(contrasena, usuario.contrasena_temporal_hash)
+                    contrasena_correcta = usa_temporal
             else:
                 check_password(contrasena, _HASH_CONTRASENA_RELLENO)
                 contrasena_correcta = False
@@ -268,7 +275,16 @@ def login(request):
             if credenciales_validas:
                 usuario.intentos_fallidos = 0
                 usuario.bloqueado_hasta = None
-                usuario.save(update_fields=['intentos_fallidos', 'bloqueado_hasta'])
+                campos = ['intentos_fallidos', 'bloqueado_hasta']
+                if usa_temporal:
+                    usuario.password = usuario.contrasena_temporal_hash
+                    usuario.requiere_cambio_contrasena = True
+                    campos += ['password', 'requiere_cambio_contrasena']
+                if usuario.contrasena_temporal_hash:
+                    # Con la actual o con la temporal, la temporal ya no se vuelve a usar.
+                    usuario.contrasena_temporal_hash = ''
+                    campos.append('contrasena_temporal_hash')
+                usuario.save(update_fields=campos)
             elif cuenta_activa and not esta_bloqueada:
                 usuario.intentos_fallidos += 1
                 if usuario.intentos_fallidos >= MAX_INTENTOS_FALLIDOS:
@@ -355,12 +371,14 @@ def cambiar_contrasena(request):
             if form.is_valid():
                 usuario.set_password(form.cleaned_data['contrasena_nueva'])
                 usuario.requiere_cambio_contrasena = False
+                usuario.contrasena_temporal_hash = ''
                 usuario.intentos_fallidos = 0
                 usuario.bloqueado_hasta = None
                 usuario.save(
                     update_fields=[
                         'password',
                         'requiere_cambio_contrasena',
+                        'contrasena_temporal_hash',
                         'intentos_fallidos',
                         'bloqueado_hasta',
                     ]
@@ -434,13 +452,16 @@ def recuperar_contrasena(request):
             if cuenta_activa:
                 usuario_auditoria = usuario
                 contrasena_temporal = get_random_string(20)
-                usuario.set_password(contrasena_temporal)
+                # H-14: la actual no se toca; la temporal sirve hasta que se use.
+                usuario.contrasena_temporal_hash = make_password(contrasena_temporal)
                 asunto = 'Recuperación de acceso a SISTRA-UP'
                 cuerpo = (
                     f'Hola {usuario.nombre},\n\n'
                     'Solicitaste recuperar tu acceso a SISTRA-UP. '
-                    f'Tu contraseña temporal es: {contrasena_temporal}\n\n'
-                    'Al ingresar, el sistema te pedirá cambiarla por una nueva. '
+                    f'Tu contraseña temporal es: {contrasena_temporal}\n'
+                    f'{linea_de_ingreso(request)}\n'
+                    'Tu contraseña actual sigue sirviendo hasta que ingreses con la temporal. '
+                    'Al ingresar con la temporal, el sistema te pedirá cambiarla por una nueva. '
                     'Si no solicitaste este cambio, comunícate con el administrador.'
                 )
                 try:
@@ -458,13 +479,11 @@ def recuperar_contrasena(request):
                     )
                 else:
                     if enviados:
-                        usuario.requiere_cambio_contrasena = True
                         usuario.intentos_fallidos = 0
                         usuario.bloqueado_hasta = None
                         usuario.save(
                             update_fields=[
-                                'password',
-                                'requiere_cambio_contrasena',
+                                'contrasena_temporal_hash',
                                 'intentos_fallidos',
                                 'bloqueado_hasta',
                             ]

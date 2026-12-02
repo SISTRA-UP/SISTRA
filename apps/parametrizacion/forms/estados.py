@@ -4,6 +4,8 @@ from django import forms
 
 from apps.usuarios.models import Estado
 
+from apps.usuarios.validadores import MSG_SIN_HTML, _ETIQUETA_HTML
+
 from ..models import Actividad, TipoRechazo
 
 
@@ -38,6 +40,12 @@ class ActividadForm(forms.ModelForm):
         # Sin opción vacía: por defecto Activo.
         self.fields['estado'].choices = Estado.choices
         self.fields['estado'].initial = self.fields['estado'].initial or Estado.ACTIVO
+
+    def clean_nombre(self):
+        nombre = (self.cleaned_data.get('nombre') or '').strip()
+        if _ETIQUETA_HTML.search(nombre):
+            raise forms.ValidationError(MSG_SIN_HTML)
+        return nombre
 
     def clean_orden(self):
         orden = self.cleaned_data.get('orden')
@@ -78,6 +86,8 @@ class TipoRechazoForm(forms.ModelForm):
         nombre = (self.cleaned_data.get('nombre') or '').strip()
         if not nombre:
             raise forms.ValidationError('El nombre no puede estar vacío.')
+        if _ETIQUETA_HTML.search(nombre):
+            raise forms.ValidationError(MSG_SIN_HTML)
         queryset = TipoRechazo.objects.filter(nombre__iexact=nombre)
         if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)

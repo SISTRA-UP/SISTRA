@@ -5,10 +5,13 @@ from apps.propuestas.forms.aprobacion import LONGITUD_MAXIMA_TEXTO
 from django.core.exceptions import ValidationError
 
 from apps.informes.models import Informe
+from apps.seguimiento import observaciones as obs_campos
 from apps.propuestas.models import EstadoTramite
 
 
-class ReactivacionInformeForm(forms.Form):
+class ReactivacionInformeForm(obs_campos.LimiteObservacionMixin, forms.Form):
+    campos_con_limite = ('motivo',)
+
     """Exige un motivo y la versión del informe que se está revisando."""
 
     motivo = forms.CharField(

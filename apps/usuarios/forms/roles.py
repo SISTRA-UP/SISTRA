@@ -16,7 +16,9 @@ from apps.personas.models import Director, DirectorCarrera
 # Un solo lugar para el dominio: lo define el login (SISTRA-13), que es quien lo exige.
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import ROL_ADMINISTRADOR, Estado, Permiso, Rol, RolPermiso
-from apps.usuarios.validadores import MSG_CEDULA, validar_cedula
+from apps.usuarios.validadores import (
+    MSG_CEDULA, MSG_SIN_HTML, validar_cedula, validar_nombre_persona, validar_sin_html,
+)
 
 Usuario = get_user_model()
 
@@ -104,7 +106,16 @@ class RolForm(forms.ModelForm):
         return elegidos
 
     def clean_nombre(self):
-        nombre = self.cleaned_data['nombre']
+        try:
+            nombre = validar_sin_html(self.cleaned_data['nombre'])
+        except ValidationError:
+            raise forms.ValidationError(MSG_SIN_HTML) from None
+        # H-11: «director» y «Director» son el mismo rol.
+        repetido = Rol.objects.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise forms.ValidationError(f'Ya existe un rol llamado «{repetido.first().nombre}».')
         if self._nombre_original in ROLES_BASE and nombre != self._nombre_original:
             raise forms.ValidationError(
                 f'{self._nombre_original} es un rol base del sistema: no se le puede '
@@ -186,7 +197,7 @@ class UsuarioForm(forms.ModelForm):
         required=False,
         label='Carrera',
         empty_label='— ninguna —',
-        help_text='Obligatoria si el rol es Director: solo puede haber un Director activo por carrera.',
+        help_text='Obligatoria si el rol es Director. Una carrera puede tener varios Directores.',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
@@ -205,8 +216,8 @@ class UsuarioForm(forms.ModelForm):
         # Mismo mensaje que el resto de la regla (D10), también para la de 16.
         error_messages = {'cedula': {'max_length': MSG_CEDULA}}
         widgets = {
-            'nombre': forms.TextInput(attrs={'class': 'form-control', 'autofocus': True}),
-            'cedula': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'autofocus': True, 'data-solo': 'nombre'}),
+            'cedula': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric', 'data-solo': 'digitos', 'pattern': '[0-9]{5,15}', 'maxlength': 15, 'autocomplete': 'off'}),
             'correo_institucional': forms.EmailInput(attrs={'class': 'form-control'}),
             'rol': forms.Select(attrs={'class': 'form-select'}),
         }
@@ -252,6 +263,19 @@ class UsuarioForm(forms.ModelForm):
             .select_related('carrera')
             .first()
         )
+
+    def clean_nombre(self):
+        """Solo letras y los signos de un nombre (pedido del cliente, 2/12/2026).
+
+        Igual que la cédula, un nombre guardado antes de la regla que no se cambia se deja pasar.
+        """
+        nombre = (self.cleaned_data.get('nombre') or '').strip()
+        if self.instance.pk and nombre == self.instance.nombre:
+            return nombre
+        try:
+            return validar_nombre_persona(nombre)
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0], code='nombre_invalido')
 
     def clean_cedula(self):
         """Solo números, de 5 a 15 dígitos (D10), igual que en el registro.
@@ -301,16 +325,7 @@ class UsuarioForm(forms.ModelForm):
             self.add_error('carrera', 'Un Director necesita la carrera que va a dirigir.')
             return datos
 
-        ocupada = DirectorCarrera.objects.filter(carrera=carrera, activo=True)
-        if self.instance.pk:
-            ocupada = ocupada.exclude(director__usuario=self.instance)
-        otra = ocupada.select_related('director__usuario').first()
-        if otra:
-            self.add_error(
-                'carrera',
-                f'{carrera.nombre} ya tiene un Director activo: {otra.director.usuario.nombre}. '
-                f'Cámbiale primero el rol o la carrera.',
-            )
+        # H-09: una carrera puede tener varios Directores; cada uno ve solo su carrera.
         return datos
 
     @transaction.atomic

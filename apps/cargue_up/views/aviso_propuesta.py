@@ -27,6 +27,7 @@ from apps.cargue_up.forms.aviso_propuesta import (
     obtener_propuesta_del_estudiante,
 )
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
+from apps.personas.models import DirectorCarrera
 from apps.propuestas.models import EstadoTramite
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 
@@ -123,13 +124,15 @@ def registrar(request: HttpRequest, id_propuesta: int) -> JsonResponse:
                 fecha_hora=ahora,
             )
 
-            Notificacion.objects.create(
-                usuario=asignacion.director.usuario,
-                propuesta=propuesta,
-                tipo=TIPO_NOTIFICACION_AVISO,
-                mensaje=mensaje_notificacion_aviso(propuesta),
-                fecha_creacion=ahora,
-            )
+            # H-09: se avisa a todos los Directores de la carrera.
+            for director_usuario in DirectorCarrera.usuarios_activos_de(asignacion.carrera):
+                Notificacion.objects.create(
+                    usuario=director_usuario,
+                    propuesta=propuesta,
+                    tipo=TIPO_NOTIFICACION_AVISO,
+                    mensaje=mensaje_notificacion_aviso(propuesta),
+                    fecha_creacion=ahora,
+                )
 
             Auditoria.objects.create(
                 usuario=request.user,

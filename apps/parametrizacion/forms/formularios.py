@@ -2,6 +2,8 @@
 from django import forms
 from django.utils.text import slugify
 
+from apps.usuarios.validadores import MSG_SIN_HTML, _ETIQUETA_HTML
+
 from ..formularios import SECCIONES, tipos_permitidos
 from ..models import CampoFormulario, ListaOpciones, TipoCampo
 
@@ -105,6 +107,8 @@ class CampoForm(forms.Form):
         etiqueta = ' '.join(self.cleaned_data['etiqueta'].split())
         if not etiqueta:
             raise forms.ValidationError('Escribe el nombre del campo.')
+        if _ETIQUETA_HTML.search(etiqueta):
+            raise forms.ValidationError(MSG_SIN_HTML)
         repetidos = CampoFormulario.objects.filter(
             formulario=self.formulario, etiqueta__iexact=etiqueta, eliminado=False,
         )

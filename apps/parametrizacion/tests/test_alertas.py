@@ -32,7 +32,7 @@ class AlertasTests(TestCase):
         datos = {
             'verde_hasta_dias': '7', 'amarillo_hasta_dias': '14',
             'frecuencia_recordatorio_dias': '7', 'dias_archivado_propuesta': '30',
-            'dias_archivado_informe': '30', 'url_up': '',
+            'dias_archivado_informe': '30', 'url_up': '', 'max_caracteres_observacion': '1000',
         }
         datos.update(cambios)
         return datos

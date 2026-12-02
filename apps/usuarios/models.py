@@ -113,6 +113,9 @@ class Usuario(AbstractBaseUser):
     password = models.CharField('contraseña', max_length=255, db_column='contrasena_hash')
     last_login = models.DateTimeField('último ingreso', blank=True, null=True, db_column='ultimo_ingreso')
     requiere_cambio_contrasena = models.BooleanField(default=True)
+    # H-14: la contraseña temporal de «Recuperar contraseña» se guarda aparte y
+    # la actual sigue sirviendo hasta que alguien ingrese con la temporal.
+    contrasena_temporal_hash = models.CharField(max_length=255, blank=True, default='')
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.ACTIVO)
     intentos_fallidos = models.PositiveIntegerField(default=0)
     bloqueado_hasta = models.DateTimeField(blank=True, null=True)

@@ -299,14 +299,12 @@ def inicio(request):
 
                                 # Notificación al Director
                                 from apps.personas.models import DirectorCarrera
-                                director_carrera = DirectorCarrera.objects.filter(
-                                    carrera=propuesta.proceso.estudiante_carrera.carrera,
-                                    activo=True,
-                                ).first()
-
-                                if director_carrera:
+                                # H-09: se avisa a todos los Directores de la carrera.
+                                for director_usuario in DirectorCarrera.usuarios_activos_de(
+                                    propuesta.proceso.estudiante_carrera.carrera
+                                ):
                                     Notificacion.objects.create(
-                                        usuario=director_carrera.director.usuario,
+                                        usuario=director_usuario,
                                         informe=informe_bloqueado,
                                         tipo='informe_enviado_revision',
                                         mensaje=(
@@ -359,14 +357,6 @@ def inicio(request):
 
     bloqueado = informe.estado in ESTADOS_BLOQUEADOS
 
-    # --- Observación del Director (SISTRA-07) ---
-    ultima_observacion = None
-    if informe.estado == EstadoTramite.REQUIERE_MODIFICACION:
-        ultima_observacion = HistorialEstado.objects.filter(
-            informe=informe,
-            estado_nuevo=EstadoTramite.REQUIERE_MODIFICACION,
-        ).order_by('-fecha_hora').first()
-
     # --- Avance actualizado ---
     informe.refresh_from_db()
     avance = _calcular_avance(informe)
@@ -396,7 +386,6 @@ def inicio(request):
         'form': form,
         'avance': avance,
         'bloqueado': bloqueado,
-        'ultima_observacion': ultima_observacion,
         'clase_progreso': clase_progreso,
         'clase_estado': clase_estado,
         'sin_acceso': False,

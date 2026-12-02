@@ -1,0 +1,14 @@
+{# Resumen de lo que pidió el Director. Recibe `obs` (observaciones vigentes) y `que` («propuesta» o «informe»). #}
+{% if obs %}
+<div class="obs-resumen" role="status">
+    {% with n=obs.lista|length %}
+    {% if n %}
+    <strong>Tu Director pidió corregir {{ n }} campo{{ n|pluralize }}.</strong>
+    Los verás marcados abajo, con su observación debajo del título.
+    {% else %}
+    <strong>Tu Director pidió corregir tu {{ que }}.</strong>
+    {% endif %}
+    {% endwith %}
+    {% if obs.general %}<span class="obs-general">«{{ obs.general }}» · {{ obs.autor }}</span>{% endif %}
+</div>
+{% endif %}

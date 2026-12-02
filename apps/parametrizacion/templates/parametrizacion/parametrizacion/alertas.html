@@ -5,7 +5,7 @@
 {% block principal %}
 <p class="sis-eyebrow">Parametrización · SISTRA-11</p>
 <h1 class="sis-titulo">Alertas y plazos</h1>
-<p class="sis-sub">Semáforo de aprobación, recordatorios y plazos de archivado.</p>
+<p class="sis-sub">Semáforo de aprobación, recordatorios, plazos de archivado y largo de las observaciones.</p>
 
 <form method="post" novalidate>
     {% csrf_token %}
@@ -55,6 +55,11 @@
                 {% include 'parametrizacion/_campo.html' with campo=form.dias_archivado_informe %}
             </div>
         </div>
+    </section>
+
+    <section class="sis-card mb-4" aria-labelledby="t-observaciones">
+        <h2 id="t-observaciones">Observaciones del Director</h2>
+        {% include 'parametrizacion/_campo.html' with campo=form.max_caracteres_observacion %}
     </section>
 
     <section class="sis-card mb-4" aria-labelledby="t-up">

@@ -134,7 +134,7 @@
 
 {# 2. Modal: Confirmación de Decisión Individual (Aprobar, Modificar, Rechazar) #}
 <div class="modal fade" id="modal-decision" tabindex="-1" aria-labelledby="dec-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
+    <div class="modal-dialog modal-dialog-centered" id="dec-dialogo" style="max-width: 440px;">
         <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
             <form method="post" id="form-decision" class="w" style="width: 100%;">
                 {% csrf_token %}
@@ -161,17 +161,20 @@
                     </select>
                 </div>
 
+                {# Requiere modificación: campos marcados con su observación (pedido del cliente). #}
+                {% include 'seguimiento/_marcar_campos.html' with prefijo='prop' %}
+
                 {# Campo de Observación / Correcciones #}
                 <div>
                     <label for="dec-obs" id="dec-label-obs" class="fl">Observaciones (opcional)</label>
-                    <textarea name="observacion" id="dec-obs" class="ta" placeholder="Escriba una observación para el estudiante"></textarea>
+                    <textarea name="observacion" id="dec-obs" class="ta" maxlength="{{ max_obs }}" placeholder="Escriba una observación para el estudiante"></textarea>
                 </div>
 
                 {# Mensaje de error de validación local #}
                 <div class="m" id="dec-error" style="display: none;"></div>
 
-                {# Contador de caracteres 0 / 1000 #}
-                <div class="n" id="dec-contador">0 / 1000</div>
+                {# Contador de caracteres (máximo de Parametrización) #}
+                <div class="n" id="dec-contador">0 / {{ max_obs }}</div>
 
                 {# Botones Cancelar y Confirmar #}
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
@@ -211,7 +214,7 @@
                     Por políticas de auditoría, es estrictamente obligatorio registrar en el campo de texto la justificación por la cual se reactiva esta propuesta (mínimo 10 caracteres).
                 </div>
 
-                <div class="n" id="rea-contador">0 / 1000</div>
+                <div class="n" id="rea-contador">0 / {{ max_obs }}</div>
 
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">
@@ -262,7 +265,7 @@
 
                 <div class="m" id="mas-error" style="display: none;"></div>
 
-                <div class="n" id="mas-contador">0 / 1000</div>
+                <div class="n" id="mas-contador">0 / {{ max_obs }}</div>
 
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">

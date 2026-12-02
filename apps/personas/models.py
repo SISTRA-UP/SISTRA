@@ -100,7 +100,8 @@ class EstudianteCarrera(models.Model):
 
 class DirectorCarrera(models.Model):
     """Asignación de un Director a una carrera. Cada asignación se conserva
-    como registro histórico; solo puede haber un Director activo por carrera."""
+    como registro histórico. Un Director tiene una sola carrera activa, pero
+    una carrera puede tener varios Directores activos (H-09, decisión del PO)."""
 
     id_director_carrera = models.BigAutoField(primary_key=True)
     director = models.ForeignKey(
@@ -127,9 +128,9 @@ class DirectorCarrera(models.Model):
         verbose_name_plural = 'asignaciones de director'
         constraints = [
             models.UniqueConstraint(
-                fields=['carrera'],
+                fields=['director'],
                 condition=Q(activo=True),
-                name='director_carrera_un_activo',
+                name='director_carrera_una_activa',
             ),
             models.CheckConstraint(
                 condition=Q(fecha_fin__isnull=True) | Q(fecha_fin__gte=F('fecha_inicio')),
@@ -142,3 +143,12 @@ class DirectorCarrera(models.Model):
 
     def __str__(self):
         return f'{self.director} · {self.carrera}'
+
+    @staticmethod
+    def usuarios_activos_de(carrera):
+        """Usuarios de todos los Directores activos de la carrera (para avisarles)."""
+        return [
+            a.director.usuario
+            for a in DirectorCarrera.objects.filter(carrera=carrera, activo=True)
+            .select_related('director__usuario').order_by('pk')
+        ]

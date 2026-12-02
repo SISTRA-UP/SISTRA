@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static formularios_administrables %}
+{% load static formularios_administrables observaciones %}
 
 {% block titulo %}Mi informe · SISTRA-UP{% endblock %}
 
@@ -121,15 +121,9 @@
         <div class="alert alert-success mb-4" role="status">Tu informe quedó aprobado en la Plataforma UP. Terminaste el proceso de Trabajo Social.</div>
         {% endif %}
 
-        <!-- Observación del Director -->
-        {% if ultima_observacion and ultima_observacion.observacion %}
-        <div class="alert alert-dismissible fade show mb-4" role="alert" style="background-color: #FFF1C2; color: #6B4A00; border: 1px solid #FFF1C2; border-radius: 12px; padding: 24px;">
-            <strong class="d-block mb-2 fw-bold" style="font-size: 15px;">Observación del Director:</strong>
-            <p class="mb-2" style="font-size: 15px;">{{ ultima_observacion.observacion }}</p>
-            <small style="color: #6B4A00; opacity: 0.8;">Recibida el {{ ultima_observacion.fecha_hora|date:"d/m/Y H:i" }}</small>
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-        </div>
-        {% endif %}
+        {# Lo que pidió el Director: resumen arriba y cada observación debajo de su campo. #}
+        {% observaciones_vigentes informe as obs %}
+        {% include 'seguimiento/_resumen_observaciones.html' with que='informe' %}
 
         <!-- Barra de Avance -->
         <div class="card mb-4" style="border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: 12px; background-color: var(--sistra-superficie, #FFFFFF);">
@@ -171,10 +165,12 @@
                     {% csrf_token %}
 
                     {% for field in form %}
-                        <div class="mb-4">
+                        {% with nota=obs|observacion_del_campo:field.name %}
+                        <div class="mb-4{% if nota %} campo-a-corregir{% endif %}">
                             <label for="{{ field.id_for_label }}" class="form-label fw-bold d-block mb-1" style="font-size: 15px; color: var(--sistra-texto, #1F2430);">
                                 {{ field.label }}{% if field.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
+                            {% if nota %}{% include 'seguimiento/_nota_campo.html' with autor=obs.autor %}{% endif %}
                             {% with ayuda=form|ayuda_del_campo:field %}
                             <small class="d-block mb-2" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">{{ ayuda }}{% if field.field.config.minimo_caracteres %} <span data-contador-de="{{ field.id_for_label }}">{{ field.value|default_if_none:""|length|default:"0" }}</span> escritos.{% endif %}{% if field.field.es_obligatorio_envio %} Obligatorio al enviar; puedes guardar borrador con campos vacíos.{% endif %}</small>
                             {% endwith %}
@@ -203,6 +199,7 @@
                                 </div>
                             {% endif %}
                         </div>
+                        {% endwith %}
                     {% endfor %}
 
                     <!-- Botones de Acción -->

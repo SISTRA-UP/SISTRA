@@ -514,7 +514,8 @@ class UnaSolaConexionPorLote(BaseRegistro):
     def filas_de(self, cuantas):
         return [
             [
-                f'Alumno {numero}',
+                # Sin números: el nombre solo admite letras (2/12/2026).
+                'Alumno ' + ''.join('abcdefghij'[int(d)] for d in str(numero)),
                 f'20000{numero:05d}',
                 f'alumno.{numero}@unipamplona.edu.co',
                 '',
@@ -1626,7 +1627,8 @@ class LimitesDelCsvDesdeParametrizacion(BaseRegistro):
     def filas_de(self, cuantas):
         return [
             [
-                f'Alumno {numero}',
+                # Sin números: el nombre solo admite letras (2/12/2026).
+                'Alumno ' + ''.join('abcdefghij'[int(d)] for d in str(numero)),
                 f'20000{numero:05d}',
                 f'alumno.{numero}@unipamplona.edu.co',
                 '',

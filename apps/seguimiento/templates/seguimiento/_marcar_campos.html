@@ -1,0 +1,27 @@
+{% load static %}
+{% comment %}
+Campos que el Director marca al pedir una modificación, cada uno con su observación.
+Recibe `campos_para_marcar` ([{clave, etiqueta}]), `max_obs` y `prefijo` (para los id).
+{% endcomment %}
+<div class="obs-campos" data-obs-campos hidden>
+    <p class="obs-campos-ayuda">Marca los campos que debe corregir y escribe qué cambiar en cada uno.</p>
+    <div class="obs-campos-lista">
+        {% for c in campos_para_marcar %}
+        <div class="obs-campo" data-obs-campo="{{ c.clave }}">
+            <label class="obs-campo-cabeza">
+                <input type="checkbox" name="campos_marcados" value="{{ c.clave }}">
+                <span>{{ c.etiqueta }}</span>
+            </label>
+            <div class="obs-campo-valor" data-obs-valor></div>
+            <div data-obs-caja hidden>
+                <label class="visually-hidden" for="obs-{{ prefijo }}-{{ c.clave }}">Observación para {{ c.etiqueta }}</label>
+                <textarea id="obs-{{ prefijo }}-{{ c.clave }}" name="obs_campo_{{ c.clave }}" rows="2"
+                          minlength="10" maxlength="{{ max_obs }}" disabled
+                          placeholder="Qué debe corregir en este campo"></textarea>
+                <div class="obs-campo-contador"><span data-obs-n>0</span> / {{ max_obs }}</div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+<script src="{% static 'js/observaciones_campos.js' %}"></script>

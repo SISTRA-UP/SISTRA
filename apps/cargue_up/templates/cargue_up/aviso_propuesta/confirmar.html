@@ -456,6 +456,11 @@
             botonAbrirAviso.disabled = true;
             botonAbrirAviso.setAttribute('aria-disabled', 'true');
         }
+        // Punto 18: el texto de «lista para avisar» ya no aplica.
+        const detalle = document.querySelector('.detalle-aviso');
+        if (detalle) {
+            detalle.textContent = 'Avisaste el cargue en UP. Tu Director lo está verificando.';
+        }
     }
 
     if (formularioAviso && botonConfirmar) {

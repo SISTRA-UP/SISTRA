@@ -22,6 +22,7 @@ PARAMETROS_POR_DEFECTO = {
     'registro_estudiantes.max_mb_csv': ('2', 'Tamaño máximo (MB) del CSV de carga masiva.'),
     'propuesta.max_mb_docx': ('10', 'Tamaño máximo (MB) del archivo Word de propuesta.'),
     'documentos_extra.max_mb': ('10', 'Tamaño máximo (MB) de cada PDF de documentos extra (PRO-16).'),
+    'observaciones.max_caracteres': ('1000', 'Máximo de caracteres de cada observación del Director.'),
     'url_up': (None, 'Dirección de la plataforma UP.'),
     'dias_archivado_propuesta_rechazada': ('30', 'Días para archivar una propuesta rechazada.'),
     'dias_archivado_informe_rechazado': ('30', 'Días para archivar un informe rechazado.'),

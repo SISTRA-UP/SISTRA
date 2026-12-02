@@ -4,9 +4,12 @@ from django import forms
 from apps.propuestas.forms.aprobacion import LONGITUD_MAXIMA_TEXTO
 
 from apps.informes.models import Informe
+from apps.seguimiento import observaciones as obs_campos
 
 
-class ReactivacionMasivaInformeForm(forms.Form):
+class ReactivacionMasivaInformeForm(obs_campos.LimiteObservacionMixin, forms.Form):
+    campos_con_limite = ('motivo',)
+
     motivo = forms.CharField(
         max_length=LONGITUD_MAXIMA_TEXTO,
         required=True,

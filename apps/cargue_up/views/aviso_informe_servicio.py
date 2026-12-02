@@ -46,14 +46,9 @@ def informe_del_estudiante(usuario):
     )
 
 
-def _director_usuario(informe):
-    estudiante_carrera = informe.propuesta.proceso.estudiante_carrera  
-    asignacion = (
-        DirectorCarrera.objects.filter(carrera=estudiante_carrera.carrera, activo=True)
-        .select_related('director__usuario')
-        .first()
-    )
-    return asignacion.director.usuario if asignacion else None
+def _directores_usuarios(informe):
+    """Todos los Directores activos de la carrera del informe (H-09)."""
+    return DirectorCarrera.usuarios_activos_de(informe.propuesta.proceso.estudiante_carrera.carrera)
 
 
 def auditar(usuario, accion, informe, resultado, detalle=''):
@@ -115,9 +110,9 @@ def registrar_subido_en_up(usuario, id_informe):
                 fecha_hora=ahora,
             )
 
-            director = _director_usuario(informe)
-            if director is not None:
-                fecha = timezone.localtime(ahora).strftime('%d/%m/%Y')
+            directores = _directores_usuarios(informe)
+            fecha = timezone.localtime(ahora).strftime('%d/%m/%Y')
+            for director in directores:
                 Notificacion.objects.create(               # MSG-08-06 → SISTRA-09
                     usuario=director,
                     informe=informe,
@@ -133,7 +128,7 @@ def registrar_subido_en_up(usuario, id_informe):
                 accion=ACCION_AUDITORIA,
                 tabla_afectada='cargue_up',
                 id_registro_afectado=cargue.pk,
-                detalle=f'informe={informe.codigo}; director_notificado={director is not None}',
+                detalle=f'informe={informe.codigo}; director_notificado={bool(directores)}',
                 resultado=RESULTADO_EXITO,
                 fecha_hora=ahora,
             )
