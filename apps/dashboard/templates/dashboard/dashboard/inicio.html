@@ -56,6 +56,8 @@
         </div>
       {% endif %}
 
+      {% if tablero %}{% include 'dashboard/dashboard/_tablero.html' %}{% endif %}
+
       {% if form_filtro %}
         <div class="sistra14-card sistra14-filter-card">
           <form method="get" data-busqueda-en-vivo class="sistra14-filter-form{% if tipo_panel == 'administrador' %} sistra14-filter-form-admin{% endif %}">
@@ -185,7 +187,7 @@
           </div>
         {% endif %}
 
-        <div class="sistra14-card sistra14-table-card">
+        <div class="sistra14-card sistra14-table-card" id="tabla-estudiantes">
           <div class="sistra14-table-title"><h2>Seguimiento de estudiantes y trámites</h2></div>
           <div class="sistra14-table-scroll">
             <table class="sistra14-table">
@@ -206,6 +208,7 @@
                     <td>
                       <strong>{{ fila.estudiante.nombre }}</strong>
                       <span class="sistra14-secondary-text">C.C. {{ fila.estudiante.cedula }}</span>
+                      {% if fila.proceso %}<a class="sistra14-secondary-text" href="{{ tablero.url_base }}?recorrido={{ fila.proceso.pk }}">Ver recorrido</a>{% endif %}
                     </td>
                     {% if asignaciones_director|length != 1 %}<td>{{ fila.carrera.nombre }}</td>{% endif %}
                     <td>{{ fila.etapa_actual|default:"—" }}</td>
