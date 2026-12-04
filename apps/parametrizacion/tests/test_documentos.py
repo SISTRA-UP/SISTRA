@@ -5,9 +5,11 @@ Se ejecutan con:
 """
 import io
 import os
+import shutil
+import tempfile
 
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from apps.parametrizacion import servicios
@@ -36,7 +38,30 @@ def _crear_admin():
     return usuario
 
 
-class DocumentosViewTests(TestCase):
+class MediaTemporalTestCase(TestCase):
+    """Guarda los archivos que suben las pruebas en una carpeta temporal.
+
+    Sin esto, cada corrida deja .docx y .csv de prueba en la carpeta real
+    documentos/documentos/. La carpeta temporal se borra al terminar la clase.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls._media_temporal = tempfile.mkdtemp(prefix='sistra_test_documentos_')
+        cls._override_media = override_settings(MEDIA_ROOT=cls._media_temporal)
+        cls._override_media.enable()
+        super().setUpClass()
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            super().tearDownClass()
+        finally:
+            cls._override_media.disable()
+            shutil.rmtree(cls._media_temporal, ignore_errors=True)
+
+
+class DocumentosViewTests(MediaTemporalTestCase):
 
     def setUp(self):
         self.admin = _crear_admin()
@@ -257,7 +282,7 @@ class DocumentosViewTests(TestCase):
         self.assertEqual(plantilla.versiones.count(), 0)
 
 
-class DescargaPlantillaTests(TestCase):
+class DescargaPlantillaTests(MediaTemporalTestCase):
     """Tests de descarga de plantillas (ADMO y Director con permiso CSV)."""
 
     def setUp(self):
@@ -360,7 +385,7 @@ class DescargaPlantillaTests(TestCase):
         self.assertEqual(resp.status_code, 403)
 
 
-class DescargaPlantillaPropuestaEstudianteTests(TestCase):
+class DescargaPlantillaPropuestaEstudianteTests(MediaTemporalTestCase):
     """Tests de la descarga de plantilla de propuesta para Estudiante (SISTRA-01).
 
     URL: parametrizacion:plantilla_propuesta_estudiante
