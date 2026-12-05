@@ -152,6 +152,7 @@ class AccesoModuloTests(TestCase):
                 'fecha_cierre_informe': '2025-06-30',
                 'estado': 'Cerrado',
             }),
+            ('POST', reverse('parametrizacion:periodo_eliminar', args=[self.periodo.pk]), {}),
             ('POST', reverse('parametrizacion:documentos_nueva'), {
                 'nombre': 'Nueva plantilla', 'tipo': 'propuesta',
                 'descripcion': 'Plantilla válida.', 'estado': 'Activo',
