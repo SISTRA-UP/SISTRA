@@ -28,6 +28,7 @@ from apps.dashboard.services import (
 )
 from apps.personas.models import Director, Estudiante
 from apps.personas.services import guardar_inscripcion, inscripcion_activa, inscripciones_activas
+from apps.propuestas.models import EstadoTramite
 from apps.seguimiento.models import Notificacion
 from apps.usuarios.models import Estado, ROL_ADMINISTRADOR
 from apps.usuarios.permisos import opciones_visibles, requiere_permiso
@@ -194,13 +195,22 @@ def abrir_notificacion(request, id_notificacion):
             relacionada = notificacion.propuesta.proceso.estudiante_carrera_id
         elif notificacion.informe_id:
             relacionada = notificacion.informe.propuesta.proceso.estudiante_carrera_id
-        if relacionada and (not seleccion or seleccion.pk != relacionada):
+        en_su_carrera = bool(relacionada and seleccion and seleccion.pk == relacionada)
+        if relacionada and not en_su_carrera:
             candidata = next(
                 (item for item in inscripciones_activas(usuario) if item.pk == relacionada),
                 None,
             )
             if candidata:
                 guardar_inscripcion(request, candidata)
+                en_su_carrera = True
+        # Propuesta aprobada: lo que sigue es subirla a UP, no volver a verla.
+        if (
+            en_su_carrera
+            and notificacion.propuesta_id
+            and notificacion.propuesta.estado == EstadoTramite.APROBADO
+        ):
+            return redirect('cargue_up:cargue_propuesta')
         return redirect('dashboard:inicio')
 
     if notificacion.propuesta_id and usuario.has_perm('propuesta.aprobar'):

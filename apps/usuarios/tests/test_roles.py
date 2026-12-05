@@ -209,7 +209,7 @@ class ReenvioDeCredencialesDelAdmo(BaseRoles):
         self.assertEqual(len(mail.outbox), 0)
         registro = self.auditorias().latest('id_auditoria')
         self.assertEqual(registro.resultado, 'Fallo')
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
 
         # La cuenta no se rompe: la contraseña nueva quedó puesta y el botón sigue.
         self.sin_entrar.refresh_from_db()
@@ -1236,10 +1236,10 @@ class CorreoDeCredencialesDelAdmo(BaseRoles):
         # Aviso, no éxito: el ADMO tiene que enterarse de que hay que reenviarlo.
         self.assertEqual(avisos[0].level_tag, 'warning')
         self.assertIn('no se pudo enviar el correo', str(avisos[0]))
-        # Y se ve de verdad en la pantalla, no solo en el contexto: la lista
-        # incluye `_mensajes.html`, que lo pinta como `alert-warning`.
+        # Y se ve de verdad en la pantalla, no solo en el contexto: base.html
+        # lo pinta con `_avisos.html` como `sistra-toast--warning`.
         self.assertContains(respuesta, 'no se pudo enviar el correo')
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
 
     def test_si_el_correo_sale_se_ve_el_mensaje_de_exito(self):
         respuesta = self.crear(follow=True)
@@ -1247,7 +1247,7 @@ class CorreoDeCredencialesDelAdmo(BaseRoles):
         self.assertEqual(len(avisos), 1)
         self.assertEqual(avisos[0].level_tag, 'success')
         self.assertIn('Se creó a Diana Directora', str(avisos[0]))
-        self.assertContains(respuesta, 'alert-success')
+        self.assertContains(respuesta, 'sistra-toast--success')
 
     def test_editar_un_usuario_no_manda_ningun_correo(self):
         self.crear()

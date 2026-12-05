@@ -163,27 +163,72 @@ body {
   color: var(--sistra-rojo-hover, #8F2828);
 }
 
-/* Panel desplegable de notificaciones (360px en escritorio, adaptable en móvil) */
-.sistra-notif-menu {
-  width: min(360px, calc(100vw - 24px));
-  border-radius: var(--sistra-radius-card, 12px);
+/* Contador de la barra cuando hay notificaciones sin leer */
+.sistra-notif-count {
+  background-color: #FFFFFF;
+  color: var(--sistra-rojo, #AD3333);
+}
+
+/* Ventana de notificaciones (se abre desde la barra superior en todas las pantallas) */
+.sistra-notif-modal .modal-content {
   border: 1px solid var(--sistra-borde, #E3E6EC);
-  box-shadow: 0 10px 24px rgba(31, 36, 48, 0.12);
-  padding: 0;
-  overflow: hidden;
+  border-radius: var(--sistra-radius-card, 12px);
 }
 
-.sistra-notif-menu__header {
-  padding: 14px 16px;
-  background-color: var(--sistra-superficie, #FFFFFF);
-  border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
+.sistra-notif-modal .modal-title {
+  margin: 0;
+  color: var(--sistra-texto, #1F2430);
+  font-size: 18px;
   font-weight: 700;
-  font-size: 14px;
 }
 
-.sistra-notif-menu__list {
-  max-height: 320px;
-  overflow-y: auto;
+.sistra-notif-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sistra-notif-modal__item {
+  padding: 16px 20px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-card, 12px);
+  background: var(--sistra-superficie, #FFFFFF);
+  font-size: 15px;
+}
+
+.sistra-notif-modal__meta {
+  display: block;
+  margin: 0;
+  color: var(--sistra-texto-suave, #4B5263);
+  font-size: 13px;
+}
+
+.sistra-notif-modal__texto {
+  margin: 6px 0 12px;
+  color: var(--sistra-texto, #1F2430);
+}
+
+.sistra-notif-modal__vacio {
+  margin: 0;
+  color: var(--sistra-texto-suave, #4B5263);
+  font-size: 15px;
+}
+
+.sistra-notif-modal__abrir {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--sistra-azul, #003366);
+  border-radius: var(--sistra-radius-field, 6px);
+  color: var(--sistra-azul, #003366);
+  background: var(--sistra-superficie, #FFFFFF);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sistra-notif-modal__abrir:hover,
+.sistra-notif-modal__abrir:focus-visible {
+  color: #FFFFFF;
+  background: var(--sistra-azul, #003366);
 }
 
 /* Contenedor principal + Menú lateral R9 */
@@ -417,6 +462,85 @@ body {
   padding: 14px 16px;
 }
 
+/* Mensajes del sistema: flotan centrados arriba y se desvanecen solos.
+   No ocupan espacio en la página, así que no la empujan al aparecer o irse. */
+.sistra-avisos {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sistra-avisos--con-barra {
+  top: calc(var(--sistra-topbar-height, 64px) + 16px);
+}
+
+.sistra-toast {
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 22px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: 22px;
+  background: var(--sistra-superficie, #FFFFFF);
+  box-shadow: 0 8px 24px rgba(31, 36, 48, 0.14);
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: auto;
+  animation: sistra-toast-entrada 0.35s ease-out;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.sistra-toast--success {
+  border-color: var(--sistra-verde-txt, #145A32);
+  color: var(--sistra-verde-txt, #145A32);
+}
+
+.sistra-toast--danger {
+  border-color: var(--sistra-rojo, #AD3333);
+  color: var(--sistra-rojo-hover, #8F2828);
+}
+
+.sistra-toast--warning {
+  border-color: #C98A00;
+  color: var(--sistra-amarillo-txt, #7A5400);
+}
+
+.sistra-toast--info {
+  border-color: var(--sistra-azul, #003366);
+  color: var(--sistra-azul, #003366);
+}
+
+.sistra-toast--ocultando {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes sistra-toast-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sistra-toast {
+    animation: none;
+    transition-duration: 0.01s;
+  }
+}
+
 /* Ajustes de franja superior en dos líneas y utilidades sin estilos inline */
 .sistra-topbar__inner {
   min-height: var(--sistra-topbar-height, 64px);
@@ -438,11 +562,6 @@ body {
 
 .sistra-topbar__user {
   max-width: 200px;
-}
-
-.sistra-notif-menu__title {
-  font-size: 13.5px;
-  font-weight: 600;
 }
 
 .sistra-period-card__value {
