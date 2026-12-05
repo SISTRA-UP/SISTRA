@@ -11,6 +11,7 @@ urlpatterns = [
     path('periodos/', periodos.PeriodosView.as_view(), name='periodos'),
     path('periodos/nuevo/', periodos.PeriodoFormView.as_view(), name='periodo_nuevo'),
     path('periodos/<int:pk>/editar/', periodos.PeriodoFormView.as_view(), name='periodo_editar'),
+    path('periodos/<int:pk>/eliminar/', periodos.EliminarPeriodoView.as_view(), name='periodo_eliminar'),
     # Facultades y carreras
     path('facultades-carreras/', facultades_carreras.FacultadesCarrerasView.as_view(), name='facultades_carreras'),
     path('facultades/nueva/', facultades_carreras.FacultadFormView.as_view(), name='facultad_nueva'),

@@ -1,8 +1,12 @@
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.parametrizacion.models import Carrera, EstadoPeriodo, Facultad, PeriodoAcademico
 from apps.parametrizacion.servicios import periodo_vigente_de
+from apps.personas.models import Estudiante, EstudianteCarrera
+from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
+from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria
 from apps.usuarios.models import Rol, Usuario
 
@@ -181,8 +185,70 @@ class PeriodosTests(TestCase):
         ))
         self.assertRedirects(respuesta, self.lista)
 
-    def test_no_se_pueden_eliminar_periodos(self):
+    # --- Quitar un periodo: solo si no se ha usado (regla «No eliminar periodos utilizados») ---
+
+    def _usar_periodo(self, periodo):
+        """Le cuelga una propuesta al periodo, como si ya se hubiera usado."""
+        rol_est, _ = Rol.objects.get_or_create(nombre='Estudiante')
+        usuario = Usuario.objects.create_user(
+            correo_institucional='ana@unipamplona.edu.co', password='Estudiante-Test-1',
+            nombre='Ana Pérez', cedula='900000003', nombre_usuario='ana.perez',
+            rol=rol_est, requiere_cambio_contrasena=False,
+        )
+        inscripcion = EstudianteCarrera.objects.create(
+            estudiante=Estudiante.objects.create(usuario=usuario),
+            carrera=self.medicina, estado='Activo',
+        )
+        proceso = ProcesoTrabajoSocial.objects.create(
+            estudiante_carrera=inscripcion, fecha_inicio=timezone.now(),
+            estado=EstadoAvance.PENDIENTE,
+        )
+        Propuesta.objects.create(
+            proceso=proceso, periodo_academico=periodo, codigo='PROP-PER-1',
+            titulo='Propuesta del periodo', estado=EstadoTramite.EN_REVISION,
+        )
+
+    def test_quita_un_periodo_sin_uso_y_audita(self):
         periodo = self.crear()
-        respuesta = self.client.post(f'/parametrizacion/periodos/{periodo.pk}/eliminar/')
-        self.assertEqual(respuesta.status_code, 404)
+        url = reverse('parametrizacion:periodo_eliminar', args=[periodo.pk])
+        respuesta = self.client.post(url, follow=True)
+        self.assertRedirects(respuesta, self.lista)
+        self.assertFalse(PeriodoAcademico.objects.filter(pk=periodo.pk).exists())
+        self.assertContains(respuesta, 'Periodo 2026-1 eliminado.')
+        self.assertTrue(Auditoria.objects.filter(
+            accion='Eliminar periodo académico', resultado='Éxito', id_registro_afectado=periodo.pk,
+        ).exists())
+
+    def test_quitar_un_periodo_vigente_sin_uso_lo_deja_sin_carreras(self):
+        periodo = self.crear(estado=EstadoPeriodo.VIGENTE, aplica_todas=False, carreras=[self.medicina])
+        self.client.post(reverse('parametrizacion:periodo_eliminar', args=[periodo.pk]))
+        self.assertFalse(PeriodoAcademico.objects.filter(pk=periodo.pk).exists())
+        self.assertIsNone(periodo_vigente_de(self.medicina))
+
+    def test_no_se_quita_un_periodo_con_propuestas(self):
+        periodo = self.crear()
+        self._usar_periodo(periodo)
+        url = reverse('parametrizacion:periodo_eliminar', args=[periodo.pk])
+        respuesta = self.client.post(url, follow=True)
+        self.assertTrue(PeriodoAcademico.objects.filter(pk=periodo.pk).exists())
+        self.assertContains(respuesta, 'ya tiene propuestas o informes')
+        self.assertTrue(Auditoria.objects.filter(
+            accion='Eliminar periodo académico', resultado='Fallo').exists())
+
+    def test_la_lista_ofrece_quitar_solo_los_periodos_sin_uso(self):
+        sin_uso = self.crear(nombre='2026-1')
+        usado = self.crear(nombre='2025-2', fecha_inicio='2025-08-01', fecha_fin='2025-12-15',
+                           fecha_cierre_propuesta='2025-08-31', fecha_cierre_informe='2025-11-30')
+        self._usar_periodo(usado)
+        respuesta = self.client.get(self.lista)
+        self.assertContains(
+            respuesta, f'action="{reverse("parametrizacion:periodo_eliminar", args=[sin_uso.pk])}"')
+        self.assertNotContains(
+            respuesta, f'action="{reverse("parametrizacion:periodo_eliminar", args=[usado.pk])}"')
+        self.assertContains(respuesta, 'En uso')
+
+    def test_quitar_solo_acepta_post(self):
+        periodo = self.crear()
+        respuesta = self.client.get(reverse('parametrizacion:periodo_eliminar', args=[periodo.pk]))
+        self.assertEqual(respuesta.status_code, 405)
         self.assertTrue(PeriodoAcademico.objects.filter(pk=periodo.pk).exists())

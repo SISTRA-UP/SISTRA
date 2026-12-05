@@ -44,16 +44,29 @@
                         <span class="badge text-bg-secondary">Cerrado</span>
                         {% endif %}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <a class="btn btn-sm btn-outline-secondary"
                             href="{% url 'parametrizacion:periodo_editar' p.pk %}">Editar</a>
+                        {% if p.total_propuestas or p.total_informes %}
+                        <span class="sis-accion-bloqueada"
+                              title="Tiene propuestas o informes: no se puede quitar. Puedes cerrarlo desde Editar.">En uso</span>
+                        {% else %}
+                        <form method="post" action="{% url 'parametrizacion:periodo_eliminar' p.pk %}"
+                              onsubmit="return confirm('¿Quitar el periodo {{ p.nombre|escapejs }}?{% if p.estado == 'Vigente' %} Está vigente: sus carreras quedarán sin periodo y no podrán recibir propuestas.{% endif %}');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm sis-btn-quitar">Quitar</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
-    <p class="sis-sub mt-3 mb-0">
+    <p class="sis-sub mt-3 mb-1">
+        Solo se puede quitar un periodo que no tenga propuestas ni informes; los demás se cierran desde «Editar».
+    </p>
+    <p class="sis-sub mb-0">
         Una carrera sin periodo vigente no puede recibir propuestas. Hoy:
         {% for c in carreras_sin_periodo %}{{ c.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}todas las carreras tienen periodo{% endfor %}.
     </p>

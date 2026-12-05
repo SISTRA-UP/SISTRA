@@ -48,6 +48,15 @@ class AlertasTests(TestCase):
         self.assertEqual(respuesta.content.decode().count('value="30"'), 2)
         self.assertContains(respuesta, '15 días o más')
 
+    def test_el_semaforo_muestra_los_tres_tramos_con_sus_rangos(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, 'data-semaforo')
+        self.assertContains(respuesta, 'data-tramo="verde"')
+        self.assertContains(respuesta, 'data-tramo="rojo"')
+        self.assertContains(respuesta, '0 a 7 días')
+        self.assertContains(respuesta, '8 a 14 días')
+        self.assertContains(respuesta, '<span class="input-group-text">días</span>', count=2)
+
     def test_guarda_valores_nuevos_y_audita(self):
         respuesta = self.client.post(self.url, self.datos(
             verde_hasta_dias='10', amarillo_hasta_dias='20', frecuencia_recordatorio_dias='5',

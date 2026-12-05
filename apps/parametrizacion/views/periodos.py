@@ -2,6 +2,7 @@
 from django import forms
 from django.contrib import messages
 from django.db import IntegrityError, transaction
+from django.db.models import Count, ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views import View
 
@@ -16,8 +17,16 @@ from ..servicios import carreras_en_conflicto, carreras_sin_periodo_vigente
 
 class PeriodosView(ParametrizarRequeridoMixin, View):
     def get(self, request):
+        periodos = (
+            PeriodoAcademico.objects.prefetch_related('carreras')
+            .annotate(
+                total_propuestas=Count('propuestas', distinct=True),
+                total_informes=Count('informes', distinct=True),
+            )
+            .order_by('-fecha_inicio')
+        )
         return render(request, 'parametrizacion/parametrizacion/periodos.html', {
-            'periodos': PeriodoAcademico.objects.prefetch_related('carreras').order_by('-fecha_inicio'),
+            'periodos': periodos,
             'carreras_sin_periodo': carreras_sin_periodo_vigente(),
             **contexto_menu(request.user), 'seccion': 'periodos',
         })
@@ -88,3 +97,37 @@ class PeriodoFormView(ParametrizarRequeridoMixin, View):
             'form': form, 'periodo': periodo,
             **contexto_menu(request.user), 'seccion': 'periodos',
         })
+
+
+class EliminarPeriodoView(ParametrizarRequeridoMixin, View):
+    """Quita un periodo que nunca se usó (regla: no eliminar periodos utilizados).
+
+    Si ya tiene propuestas o informes, la base lo protege (PROTECT) y se
+    explica que se cierre en vez de quitarlo.
+    """
+
+    def post(self, request, pk):
+        periodo = get_object_or_404(PeriodoAcademico, pk=pk)
+        nombre = periodo.nombre
+        try:
+            with transaction.atomic():
+                periodo.delete()
+                Auditoria.objects.create(
+                    usuario=request.user, accion='Eliminar periodo académico',
+                    tabla_afectada='periodo_academico', id_registro_afectado=pk,
+                    detalle=f'Periodo eliminado: {nombre}', resultado='Éxito',
+                )
+        except ProtectedError:
+            Auditoria.objects.create(
+                usuario=request.user, accion='Eliminar periodo académico',
+                tabla_afectada='periodo_academico', id_registro_afectado=pk,
+                detalle=f'{nombre}: tiene propuestas o informes registrados.', resultado='Fallo',
+            )
+            messages.error(
+                request,
+                f'No se puede quitar el periodo {nombre} porque ya tiene propuestas o informes. '
+                'Puedes cerrarlo desde «Editar».',
+            )
+        else:
+            messages.success(request, f'Periodo {nombre} eliminado.')
+        return redirect('parametrizacion:periodos')

@@ -79,6 +79,61 @@
 .sis-form-card { max-width: 760px; }
 .sis-limits-grid .form-label { display: block; min-height: 3em; }
 
+/* Quitar periodo: acción destructiva discreta; «En uso» cuando no se puede */
+.sistra-main .sis-btn-quitar { min-height: 32px; padding: 4px 10px; border: 1px solid transparent; background: transparent; color: var(--sistra-rojo, #AD3333); font-size: 13px; }
+.sistra-main .sis-btn-quitar:hover,
+.sistra-main .sis-btn-quitar:focus-visible { border-color: var(--sistra-rojo-suave, #FBE3E0); background: var(--sistra-rojo-suave, #FBE3E0); color: var(--sistra-rojo-hover, #8F2828); }
+.sis-accion-bloqueada { display: inline-block; padding: 4px 10px; color: var(--sistra-texto-suave, #4B5263); font-size: 13px; cursor: help; }
+
+/* Semáforo de aprobación: límites a la izquierda, vista del semáforo a la derecha */
+.sis-semaforo { --sem-verde: #1E8449; --sem-amarillo: #E0A800; --sem-rojo: #C0392B; }
+.sis-semaforo__cuerpo {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 32px;
+  margin-top: 20px;
+}
+.sis-semaforo__limites { display: flex; flex-direction: column; gap: 16px; }
+.sis-limite { padding-left: 12px; border-left: 4px solid var(--sistra-borde, #E3E6EC); }
+.sis-limite--verde { border-left-color: var(--sem-verde); }
+.sis-limite--amarillo { border-left-color: var(--sem-amarillo); }
+.sis-limite .form-label { margin-bottom: 6px; }
+.sis-limite .input-group { max-width: 200px; }
+.sis-limite .input-group-text { border-color: var(--sistra-borde-campo, #B9BFCC); background: var(--sistra-gris, #E8EAF0); color: var(--sistra-texto-suave, #4B5263); font-size: 14px; }
+
+.sis-semaforo__vista {
+  padding: 20px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: 12px;
+  background: var(--sistra-fondo, #F5F6F9);
+}
+.sis-semaforo__titulo-vista { margin: 0 0 12px; color: var(--sistra-texto-suave, #4B5263); font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.sis-semaforo__barra { display: flex; height: 14px; overflow: hidden; border-radius: 999px; background: var(--sistra-gris, #E8EAF0); }
+.sis-tramo { flex: 1 1 0; min-width: 6px; transition: flex-grow .3s ease; }
+.sis-tramo + .sis-tramo { border-left: 2px solid #FFFFFF; }
+.sis-tramo--verde { background: var(--sem-verde); }
+.sis-tramo--amarillo { background: var(--sem-amarillo); }
+.sis-tramo--rojo { background: linear-gradient(90deg, var(--sem-rojo) 60%, rgba(192, 57, 43, .35)); }
+
+.sis-semaforo__leyenda { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 12px; padding: 0; list-style: none; }
+.sis-leyenda { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--sistra-borde, #E3E6EC); border-top: 4px solid; border-radius: 10px; background: var(--sistra-superficie, #FFFFFF); }
+.sis-leyenda--verde { border-top-color: var(--sem-verde); }
+.sis-leyenda--amarillo { border-top-color: var(--sem-amarillo); }
+.sis-leyenda--rojo { border-top-color: var(--sem-rojo); }
+.sis-leyenda__nombre { color: var(--sistra-texto-suave, #4B5263); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.sis-leyenda__rango { color: var(--sistra-texto, #1F2430); font-size: 17px; font-weight: 700; }
+.sis-leyenda__nota { color: var(--sistra-texto-suave, #4B5263); font-size: 13px; }
+.sis-semaforo--invalido .sis-semaforo__barra,
+.sis-semaforo--invalido .sis-semaforo__leyenda { opacity: .4; }
+.sis-semaforo--invalido [data-semaforo-aviso] { color: var(--sistra-rojo, #AD3333); font-weight: 600; }
+
+@media (max-width: 991.98px) {
+  .sis-semaforo__cuerpo { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 575.98px) {
+  .sis-semaforo__leyenda { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (max-width: 767.98px) {
   .sis-section-nav { gap: 2px; padding: 6px; }
   .sis-nav-item { padding-inline: 10px; }
