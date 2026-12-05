@@ -709,6 +709,28 @@ class AvisosDashboardTests(DashboardVistasTests):
         )
         self.assertContains(respuesta, '>Abrir</button>')
 
+    def test_las_notificaciones_se_abren_desde_la_barra_en_otras_pantallas(self):
+        aviso = Notificacion.objects.create(
+            usuario=self.director_user,
+            tipo='Nueva propuesta',
+            mensaje='Tienes una propuesta por revisar.',
+        )
+        self.client.force_login(self.director_user)
+
+        inicio = self.client.get(reverse('dashboard:inicio'), follow=True)
+        # Un solo botón de notificaciones: el de la barra superior.
+        self.assertContains(inicio, 'data-bs-target="#sistraNotificaciones"', count=1)
+        self.assertNotContains(inicio, 'sistra14-notificaciones')
+
+        otra = self.client.get(reverse('propuestas:aprobacion'))
+        self.assertEqual(otra.status_code, 200)
+        self.assertContains(otra, 'id="sistraNotificaciones"')
+        self.assertContains(otra, aviso.mensaje)
+        self.assertContains(
+            otra,
+            f'action="{reverse("dashboard:abrir_notificacion", args=[aviso.pk])}"',
+        )
+
     def test_abrir_un_aviso_de_propuesta_lo_marca_leido_y_lleva_a_la_bandeja(self):
         propuesta = self._crear_propuesta()
         aviso = Notificacion.objects.create(
@@ -734,6 +756,44 @@ class AvisosDashboardTests(DashboardVistasTests):
         dashboard = self.client.get(reverse('dashboard:inicio'), follow=True)
         self.assertEqual(dashboard.status_code, 200)
         self.assertNotContains(dashboard, aviso.mensaje)
+
+    def test_el_aviso_de_propuesta_aprobada_lleva_al_estudiante_al_cargue_up(self):
+        propuesta = self._crear_propuesta()
+        propuesta.estado = EstadoTramite.APROBADO
+        propuesta.save(update_fields=['estado'])
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante_user,
+            propuesta=propuesta,
+            tipo='Cambio de estado',
+            mensaje='Tu propuesta fue aprobada.',
+        )
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.post(
+            reverse('dashboard:abrir_notificacion', args=[aviso.pk])
+        )
+
+        self.assertRedirects(
+            respuesta, reverse('cargue_up:cargue_propuesta'), fetch_redirect_response=False
+        )
+        aviso.refresh_from_db()
+        self.assertIsNotNone(aviso.fecha_lectura)
+
+    def test_el_aviso_de_propuesta_en_revision_sigue_llevando_al_inicio(self):
+        propuesta = self._crear_propuesta()
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante_user,
+            propuesta=propuesta,
+            tipo='Cambio de estado',
+            mensaje='Tu propuesta está en revisión.',
+        )
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.post(
+            reverse('dashboard:abrir_notificacion', args=[aviso.pk])
+        )
+
+        self.assertRedirects(respuesta, reverse('dashboard:inicio'), fetch_redirect_response=False)
 
     def test_un_aviso_sin_registro_lleva_al_dashboard(self):
         aviso = Notificacion.objects.create(

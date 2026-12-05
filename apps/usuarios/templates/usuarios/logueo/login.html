@@ -6,7 +6,6 @@
 {% block css %}
 <link rel="stylesheet" href="{% static 'usuarios/css/acceso.css' %}">
 {% endblock %}
-{% block mensajes %}{% endblock %}
 {% block contenido %}
 <div class="acceso">
     {% include 'usuarios/logueo/_portada.html' %}
@@ -21,9 +20,6 @@
             </div>
             <p class="intro">Ingresa con el correo y la contraseña de tu cuenta institucional.</p>
 
-            {% for message in messages %}
-            <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %}" role="alert">{{ message }}</div>
-            {% endfor %}
             {% if form.non_field_errors %}
             <div class="alert alert-danger login-alert" role="alert" aria-live="polite">
                 {% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}
@@ -36,7 +32,7 @@
                 {% if form.correo.errors %}
                 <span class="error-campo" role="alert">{{ form.correo.errors.0 }}</span>
                 {% else %}
-                <span class="ayuda">Usa el correo que registró el Director o el ADMO; no hay auto-registro.</span>
+                <span class="ayuda">Usa tu correo institucional. Si aún no tienes cuenta, pídela a tu director.</span>
                 {% endif %}
             </div>
             <div class="campo">

@@ -53,8 +53,20 @@ ROLES_INICIO = {
     ROL_ADMINISTRADOR: 'usuarios:inicio_administrador',
 }
 ERROR_CREDENCIALES = 'Correo o contraseña incorrectos.'
-MENSAJE_INACTIVO = 'Tu cuenta está inactiva. Comunícate con el administrador.'
-MENSAJE_BLOQUEO = 'Superaste el número de intentos. Intenta más tarde.'
+# Al estudiante lo atiende su director; a directores y administradores, el administrador.
+MENSAJE_INACTIVO_ESTUDIANTE = (
+    'Tu cuenta está inactiva y por ahora no puedes ingresar. '
+    'Comunícate con tu director para que la active de nuevo.'
+)
+MENSAJE_INACTIVO = (
+    'Tu cuenta está inactiva y por ahora no puedes ingresar. '
+    'Comunícate con el administrador de SISTRA para que la active de nuevo.'
+)
+MENSAJE_BLOQUEO = (
+    'Tu cuenta está bloqueada por 15 minutos porque se superaron los 5 intentos '
+    'de ingreso. Espera ese tiempo y vuelve a intentarlo, o usa '
+    '«¿Olvidaste tu contraseña?».'
+)
 MENSAJE_CAMBIO_INVALIDO = (
     'La nueva contraseña no cumple la política o no coincide con la confirmación.'
 )
@@ -307,7 +319,11 @@ def login(request):
         if bloqueo_nuevo:
             _auditar(usuario, 'Bloquear cuenta', 'Éxito', 'Bloqueo temporal de 15 minutos.')
         if cuenta_inactiva_con_clave_correcta:
-            mensaje = MENSAJE_INACTIVO
+            mensaje = (
+                MENSAJE_INACTIVO_ESTUDIANTE
+                if usuario.rol.nombre == ROL_ESTUDIANTE
+                else MENSAJE_INACTIVO
+            )
         elif cuenta_bloqueada_con_clave_correcta:
             mensaje = MENSAJE_BLOQUEO
         else:

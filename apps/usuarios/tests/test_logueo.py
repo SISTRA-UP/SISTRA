@@ -25,6 +25,8 @@ from apps.usuarios.views.logueo import (
     MENSAJE_CAMBIO_INVALIDO,
     MENSAJE_CAMBIO_OK,
     MENSAJE_INACTIVO,
+    MENSAJE_INACTIVO_ESTUDIANTE,
+    MENSAJE_INGRESO_OK,
     MENSAJE_RECUPERACION,
     _HASH_CONTRASENA_RELLENO,
     _clave_cache_recuperacion,
@@ -100,7 +102,7 @@ class LoginTests(TestCase):
         self.assertContains(response, 'name="contrasena"')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(response, 'Trabajo social estudiantil')
-        self.assertContains(response, 'no hay auto-registro')
+        self.assertContains(response, 'Si aún no tienes cuenta, pídela a tu director.')
         self.assertContains(response, '¿Olvidaste tu contraseña?')
         self.assertNotContains(response, 'Registrar una cuenta')
         self.assertIn('no-store', response['Cache-Control'])
@@ -207,12 +209,42 @@ class LoginTests(TestCase):
         self.usuario.estado = Estado.INACTIVO
         self.usuario.save(update_fields=['estado'])
         response = self.enviar_login()
-        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
+        self.assertContains(response, 'Comunícate con tu director')
         self.assertNotIn(SESSION_KEY, self.client.session)
         self.assertEqual(
             Auditoria.objects.get(accion='Iniciar sesión').resultado,
             'Fallo',
         )
+
+    def test_director_inactivo_recibe_el_mensaje_del_administrador(self):
+        director = self.crear_usuario(
+            correo='director.inactivo@unipamplona.edu.co',
+            nombre='Director inactivo',
+            cedula='1000000016',
+            nombre_usuario='director.inactivo',
+            rol=self.rol_director,
+        )
+        Director.objects.create(usuario=director)
+        director.estado = Estado.INACTIVO
+        director.save(update_fields=['estado'])
+        response = self.enviar_login(director.correo_institucional)
+        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertNotContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_la_bienvenida_se_marca_para_ocultarse_sola(self):
+        response = self.client.post(
+            self.url_login,
+            {'correo': CORREO_PRUEBA, 'contrasena': CONTRASENA_PRUEBA},
+            follow=True,
+        )
+        self.assertContains(response, MENSAJE_INGRESO_OK)
+        self.assertContains(response, 'data-auto-ocultar')
+
+    def test_el_login_no_menciona_al_admo(self):
+        response = self.client.get(reverse('usuarios:login'))
+        self.assertNotContains(response, 'ADMO')
 
     def test_usuario_inactivo_con_contrasena_incorrecta_recibe_mensaje_generico(self):
         self.usuario.estado = Estado.INACTIVO
@@ -224,7 +256,7 @@ class LoginTests(TestCase):
         self.rol_estudiante.estado = Estado.INACTIVO
         self.rol_estudiante.save(update_fields=['estado'])
         response = self.enviar_login()
-        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
         self.assertNotIn(SESSION_KEY, self.client.session)
 
     def test_contrasena_incorrecta_incrementa_intentos_y_audita_fallo_sin_guardarla(self):

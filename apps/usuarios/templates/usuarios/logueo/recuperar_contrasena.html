@@ -7,8 +7,6 @@
 <link rel="stylesheet" href="{% static 'usuarios/css/acceso.css' %}">
 {% endblock %}
 
-{% block mensajes %}{% endblock %}
-
 {% block contenido %}
 <div class="acceso">
     {% include 'usuarios/logueo/_portada.html' %}
@@ -22,9 +20,6 @@
             </div>
             <p class="intro">Escribe el correo institucional con el que te registraron. Si la cuenta está habilitada, enviaremos una contraseña temporal a ese correo.</p>
 
-            {% for message in messages %}
-            <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %}" role="alert">{{ message }}</div>
-            {% endfor %}
             {% if form.non_field_errors %}
             <div class="alert alert-danger" role="alert">{{ form.non_field_errors.0 }}</div>
             {% endif %}

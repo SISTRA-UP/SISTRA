@@ -878,7 +878,7 @@ class ReenvioDeCredencialesDelDirector(BaseRegistro):
             )
 
         self.assertEqual(len(mail.outbox), 0)
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
         self.assertContains(respuesta, 'No se pudo enviar el correo')
         registro = self.auditorias().latest('id_auditoria')
         self.assertEqual(registro.resultado, 'Fallo')

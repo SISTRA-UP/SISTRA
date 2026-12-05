@@ -35,12 +35,6 @@
           {% if tipo_panel == 'estudiante' and request.session.sistra_tiene_varias_carreras %}
             <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra14-enlace">Cambiar de carrera</a>
           {% endif %}
-          <button type="button" class="sistra14-button-secondary" data-bs-toggle="modal" data-bs-target="#sistra14-notificaciones">
-            Notificaciones
-            {% if total_notificaciones > 0 %}
-              <span class="sistra14-notification-count">{{ total_notificaciones }}</span>
-            {% endif %}
-          </button>
         </div>
       </div>
 
@@ -338,31 +332,5 @@
     </div>
   </div>
 
-  <div class="modal fade" id="sistra14-notificaciones" tabindex="-1" aria-labelledby="sistra14-notificaciones-label" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content sistra14-page">
-        <div class="modal-header">
-          <h2 class="modal-title" id="sistra14-notificaciones-label">Notificaciones recientes</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          {% if notificaciones %}
-            {% for n in notificaciones %}
-              <div class="sistra14-message">
-                <p class="sistra14-secondary-text">{{ n.tipo }} · {{ n.fecha_creacion|date:"d/m/Y H:i" }}</p>
-                <p>{{ n.mensaje }}</p>
-                <form method="post" action="{% url 'dashboard:abrir_notificacion' n.pk %}">
-                  {% csrf_token %}
-                  <button type="submit" class="sistra14-modal-open-btn">Abrir</button>
-                </form>
-              </div>
-            {% endfor %}
-          {% else %}
-            <p class="sistra14-muted">No tienes acciones pendientes.</p>
-          {% endif %}
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 {% endblock %}
