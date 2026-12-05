@@ -74,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.usuarios.middleware.RenovarMarcadorSesionMiddleware',
     'apps.usuarios.middleware.CambioObligatorioContrasenaMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -194,6 +195,12 @@ MEDIA_ROOT = BASE_DIR / 'documentos'
 # Cada petición del usuario vuelve a contar los 10 minutos desde cero.
 
 SESSION_COOKIE_AGE = 10 * 60  # segundos
+
+# R4: cookie aparte que dice «hubo sesión» para mostrar MSG-13-06 y auditar la
+# sesión vencida. Dura mucho más que la sesión para reconocerla aunque la persona
+# vuelva horas después (portátil cerrado); se borra al usarla y al cerrar sesión.
+SESSION_ACTIVITY_COOKIE_NAME = 'sistra_hubo_sesion'
+SESSION_ACTIVITY_COOKIE_AGE = 30 * 24 * 60 * 60  # 30 días
 
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = 'usuarios:login'
