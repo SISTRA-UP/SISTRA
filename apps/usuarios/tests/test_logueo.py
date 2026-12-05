@@ -587,6 +587,36 @@ class LoginTests(TestCase):
         auditoria = Auditoria.objects.get(accion='Sesión vencida')
         self.assertEqual(auditoria.usuario_id, self.usuario.pk)
 
+    def test_sesion_vencida_se_reconoce_al_volver_horas_despues(self):
+        # Portátil cerrado: nadie hace peticiones que renueven la cookie, y la
+        # persona vuelve mucho después de que la sesión venció.
+        self.enviar_login()
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        instante_futuro = timezone.now().timestamp() + timedelta(hours=8).total_seconds()
+
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta = self.client.get(self.url_inicio_estudiante, follow=True)
+
+        self.assertContains(
+            respuesta,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
+        auditoria = Auditoria.objects.get(accion='Sesión vencida')
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
+        self.assertEqual(auditoria.resultado, 'Éxito')
+
+    def test_seguir_conectado_renueva_aunque_haya_un_latido_reciente(self):
+        # Si un latido falló por red hace menos de un minuto, el botón igual
+        # debe pedir la renovación: no puede quedarse esperando al siguiente.
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(self.url_cambio)
+
+        self.assertContains(respuesta, 'renovarSesion({ forzar: true })')
+
     def test_endpoint_actividad_requiere_sesion_autenticada(self):
         respuesta = self.client.post('/usuarios/sesion/actividad/')
 

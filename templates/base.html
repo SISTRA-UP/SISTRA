@@ -289,12 +289,14 @@
             }
         };
 
-        const renovarSesion = () => {
+        // La actividad renueva como mucho una vez por minuto; «Seguir conectado»
+        // renueva siempre, aunque un latido reciente haya fallado.
+        const renovarSesion = ({ forzar = false } = {}) => {
             const ahora = Date.now();
             if (promesaHeartbeat) {
                 return promesaHeartbeat;
             }
-            if (ahora - ultimoHeartbeatEnviado < intervaloHeartbeatMs) {
+            if (!forzar && ahora - ultimoHeartbeatEnviado < intervaloHeartbeatMs) {
                 return Promise.resolve(
                     ahora - ultimaRenovacionConfirmada < tiempoInactividadMs - avisoAntesMs
                 );
@@ -342,7 +344,7 @@
         });
 
         botonContinuar.addEventListener('click', async () => {
-            const renovada = await renovarSesion();
+            const renovada = await renovarSesion({ forzar: true });
             if (renovada) {
                 ocultarAviso();
             }
