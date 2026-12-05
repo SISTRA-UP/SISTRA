@@ -7,6 +7,24 @@ from django.shortcuts import redirect
 from django.urls import reverse
 
 
+class RenovarMarcadorSesionMiddleware:
+    """Mantiene vigente el marcador mientras la sesión siga autenticada."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        usuario = getattr(request, 'user', None)
+        if usuario is not None and usuario.is_authenticated:
+            # Importación diferida para evitar acoplar la carga del middleware
+            # con el módulo de vistas que también usa este middleware.
+            from apps.usuarios.views.logueo import _marcar_sesion
+
+            response = _marcar_sesion(response, usuario)
+        return response
+
+
 class CambioObligatorioContrasenaMiddleware:
     """Impide navegar por SISTRA con una contraseña temporal sin cambiarla."""
 
@@ -23,6 +41,7 @@ class CambioObligatorioContrasenaMiddleware:
             rutas_permitidas = {
                 reverse('usuarios:cambiar_contrasena'),
                 reverse('usuarios:logout'),
+                reverse('usuarios:actividad_sesion'),
             }
             ruta_static = urlsplit(settings.STATIC_URL).path.strip('/')
             prefijo_static = f'/{ruta_static}/' if ruta_static else ''
