@@ -1,5 +1,6 @@
 
 import io
+import os
 from datetime import date, datetime
 from xml.sax.saxutils import escape
 
@@ -7,9 +8,10 @@ from django.utils import timezone
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import landscape, letter
+from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import mm
+from reportlab.lib.units import cm, mm
+from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
@@ -17,6 +19,64 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+
+
+# Plantilla de la Universidad (pedido del PO, 6/12/2026, opción A): hoja carta
+# vertical, logos arriba, sellos y lema abajo, y el rojo de la plantilla en vez
+# del azul. Las imágenes salen del Word institucional que envió el PO.
+RECURSOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'recursos')
+ROJO_PLANTILLA = colors.HexColor('#B03535')
+GRIS_PLANTILLA = colors.HexColor('#404040')
+FILA_ALTERNA = colors.HexColor('#F4F4F4')
+LINEA_TABLA = colors.HexColor('#D9D9D9')
+MARGEN_IZQUIERDO = MARGEN_DERECHO = 2.5 * cm
+MARGEN_SUPERIOR = 4.2 * cm
+MARGEN_INFERIOR = 3.2 * cm
+ANCHO_UTIL = letter[0] - MARGEN_IZQUIERDO - MARGEN_DERECHO
+LEMA = (
+    ('Helvetica-BoldOblique', '"Formando nuevas generaciones con sello de excelencia comprometidos'),
+    ('Helvetica-BoldOblique', 'con la transformación social de las regiones y un país en paz"'),
+    ('Helvetica', 'Universidad de Pamplona · Pamplona - Norte de Santander - Colombia'),
+    ('Helvetica', 'Tels: (+57) 3153429495 - 3160244475 · www.unipamplona.edu.co'),
+)
+
+
+_IMAGENES = {}
+
+
+def _imagen(nombre):
+    """La imagen se lee una sola vez y el PDF la guarda una sola vez."""
+    if nombre not in _IMAGENES:
+        _IMAGENES[nombre] = ImageReader(os.path.join(RECURSOS, nombre))
+    return _IMAGENES[nombre]
+
+
+def _pintar_plantilla(lienzo, documento):
+    """Encabezado y pie de la plantilla institucional en cada página."""
+    ancho, alto = letter
+    lienzo.saveState()
+    alto_logos = 2.2 * cm
+    ancho_logos = alto_logos * 1350 / 347
+    lienzo.drawImage(
+        _imagen('plantilla_logos.jpg'),
+        (ancho - ancho_logos) / 2, alto - 1.2 * cm - alto_logos,
+        ancho_logos, alto_logos, mask='auto',
+    )
+    alto_sellos = 1.5 * cm
+    ancho_sellos = alto_sellos * 385 / 239
+    lienzo.drawImage(
+        _imagen('plantilla_sellos.jpg'),
+        MARGEN_IZQUIERDO, 1.1 * cm, ancho_sellos, alto_sellos, mask='auto',
+    )
+    lienzo.setFillColor(GRIS_PLANTILLA)
+    y = 2.35 * cm
+    for fuente, linea in LEMA:
+        lienzo.setFont(fuente, 6.5)
+        lienzo.drawString(MARGEN_IZQUIERDO + ancho_sellos + 0.4 * cm, y, linea)
+        y -= 0.3 * cm
+    lienzo.setFont('Helvetica', 8)
+    lienzo.drawRightString(ancho - MARGEN_DERECHO, 1.4 * cm, str(documento.page))
+    lienzo.restoreState()
 
 
 def _texto_seguro(valor):
@@ -61,7 +121,7 @@ def _crear_estilos():
         fontSize=14,
         leading=18,
         alignment=TA_CENTER,
-        textColor=colors.HexColor('#1a365d'),
+        textColor=ROJO_PLANTILLA,
         spaceAfter=5,
     ))
 
@@ -71,7 +131,7 @@ def _crear_estilos():
         fontSize=9,
         leading=12,
         alignment=TA_CENTER,
-        textColor=colors.HexColor('#4a5568'),
+        textColor=GRIS_PLANTILLA,
         spaceAfter=12,
     ))
 
@@ -101,7 +161,7 @@ def _crear_estilos():
         parent=estilos['Heading2'],
         fontSize=10,
         leading=13,
-        textColor=colors.HexColor('#1a365d'),
+        textColor=ROJO_PLANTILLA,
         spaceBefore=8,
         spaceAfter=7,
     ))
@@ -111,7 +171,7 @@ def _crear_estilos():
 
 def _tabla(data, anchos, encabezado=True):
     """Aplica un formato común a las tablas del reporte."""
-    ancho_disponible = landscape(letter)[0] - (24 * mm)
+    ancho_disponible = ANCHO_UTIL
     ancho_total = sum(anchos)
 
     if ancho_total > ancho_disponible:
@@ -126,7 +186,7 @@ def _tabla(data, anchos, encabezado=True):
     )
 
     instrucciones = [
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#cbd5e0')),
+        ('GRID', (0, 0), (-1, -1), 0.4, LINEA_TABLA),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('LEFTPADDING', (0, 0), (-1, -1), 4),
         ('RIGHTPADDING', (0, 0), (-1, -1), 4),
@@ -136,9 +196,13 @@ def _tabla(data, anchos, encabezado=True):
 
     if encabezado:
         instrucciones.extend([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#1a365d')),
+            ('BACKGROUND', (0, 0), (-1, 0), ROJO_PLANTILLA),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ])
+        instrucciones.extend(
+            ('BACKGROUND', (0, fila), (-1, fila), FILA_ALTERNA)
+            for fila in range(2, len(data), 2)
+        )
 
     tabla.setStyle(TableStyle(instrucciones))
     return tabla
@@ -158,11 +222,11 @@ def generar_pdf_trabajo_social(datos, rol_usuario, rango_fechas):
 
     doc = SimpleDocTemplate(
         buffer,
-        pagesize=landscape(letter),
-        rightMargin=12 * mm,
-        leftMargin=12 * mm,
-        topMargin=12 * mm,
-        bottomMargin=12 * mm,
+        pagesize=letter,
+        rightMargin=MARGEN_DERECHO,
+        leftMargin=MARGEN_IZQUIERDO,
+        topMargin=MARGEN_SUPERIOR,
+        bottomMargin=MARGEN_INFERIOR,
         title='Reporte de Trabajo Social',
         author='Universidad de Pamplona - SISTRA',
     )
@@ -344,7 +408,7 @@ def generar_pdf_trabajo_social(datos, rol_usuario, rango_fechas):
 
     elementos.append(_tabla(finales_data, anchos_finales))
 
-    doc.build(elementos)
+    doc.build(elementos, onFirstPage=_pintar_plantilla, onLaterPages=_pintar_plantilla)
 
     buffer.seek(0)
     return buffer
