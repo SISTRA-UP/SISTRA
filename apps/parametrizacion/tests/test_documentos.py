@@ -354,7 +354,8 @@ class DescargaPlantillaTests(MediaTemporalTestCase):
         self.assertIn('text/csv', resp.get('Content-Type', ''))
         contenido = b''.join(resp.streaming_content) if hasattr(resp, 'streaming_content') else resp.content
         primera_linea = contenido.decode('utf-8').strip().split('\r\n')[0]
-        self.assertEqual(primera_linea, 'nombre,cedula,correo,carrera')
+        # Pedido del PO (5/12/2026): el Director carga solo su carrera; no se pide.
+        self.assertEqual(primera_linea, 'nombre,cedula,correo')
 
     def test_director_descarga_csv_con_version(self):
         """Con versión vigente cargada devuelve ese archivo."""

@@ -93,6 +93,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'apps.seguimiento.context_processors.notificaciones',
+                'apps.personas.context_processors.carreras_del_estudiante',
             ],
         },
     },

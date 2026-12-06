@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
@@ -170,6 +171,32 @@ def dashboard_administrador(request):
         tablero=construir_tablero([carrera.pk] if carrera else None, request.GET,
                                   reverse('dashboard:administrador')),
     )
+
+
+def _volver(request):
+    """La página desde la que se pulsó, si es de SISTRA; si no, el Inicio."""
+    destino = request.META.get('HTTP_REFERER', '')
+    if destino and url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(destino)
+    return redirect('dashboard:inicio')
+
+
+@login_required
+@require_POST
+def borrar_notificacion(request, id_notificacion):
+    """Borra una notificación del usuario desde la campana (pedido del PO, 5/12/2026)."""
+    Notificacion.objects.filter(id_notificacion=id_notificacion, usuario=request.user).delete()
+    return _volver(request)
+
+
+@login_required
+@require_POST
+def borrar_notificaciones(request):
+    """Borra las notificaciones sin leer que la campana lista."""
+    Notificacion.objects.filter(usuario=request.user, fecha_lectura__isnull=True).delete()
+    return _volver(request)
 
 
 @never_cache

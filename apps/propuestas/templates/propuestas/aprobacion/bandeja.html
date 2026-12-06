@@ -590,13 +590,21 @@
                                 <button type="button" class="b l btn-detalle" data-id="{{ prop.pk }}">
                                     Ver detalle
                                 </button>
+                                {% if meta.reactivar_bloqueado %}
+                                <button type="button" class="b p" disabled aria-disabled="true"
+                                        title="{{ meta.reactivar_bloqueado }}" style="opacity: .45; cursor: not-allowed;">
+                                    Reactivar propuesta
+                                </button>
+                                <div class="t">{{ meta.reactivar_bloqueado }}</div>
+                                {% else %}
                                 <button type="button" class="b p btn-reactivar"
                                         data-id="{{ prop.pk }}"
                                         data-codigo="{{ prop.codigo }}"
                                         data-estudiante="{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}"
                                         data-dias="{{ sem.dias }}">
-                                    Reactivar Propuesta
+                                    Reactivar propuesta
                                 </button>
+                                {% endif %}
                             {% elif meta.bloqueada_reversion %}
                                 {# Bloqueada: cargue en UP, informe iniciado o esperando el reenvío del estudiante #}
                                 <div class="sl" style="opacity: .5;" role="radiogroup" aria-disabled="true" title="{{ meta.motivo_bloqueo }}">

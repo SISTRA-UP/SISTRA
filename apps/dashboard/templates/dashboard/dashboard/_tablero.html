@@ -1,12 +1,12 @@
 {% comment %}Tablero con gráficas del Director y del ADMO. Recibe `tablero` y `tipo_panel`.{% endcomment %}
 <div class="tablero-kpis">
   {% for k in tablero.kpis %}
-  <div class="tablero-card">
+  <a class="tablero-card tablero-card--enlace" href="{{ tablero.url_base }}?ver={{ k.ver }}" aria-label="{{ k.titulo }}: {{ k.valor }}. Ver la lista">
     <span class="tablero-kpi-titulo">{{ k.titulo }}</span>
     <span class="tablero-kpi-valor"><strong>{{ k.valor }}</strong> {{ k.de }}</span>
     <span class="tablero-barra" aria-hidden="true"><span style="width: {{ k.pct }}%"></span></span>
     <span class="tablero-nota">{{ k.nota }}</span>
-  </div>
+  </a>
   {% endfor %}
 </div>
 
@@ -40,11 +40,7 @@
       <ul class="tablero-lista-estados">
         {% for e in tablero.estados %}
         <li>
-          {% if tipo_panel == 'director' %}
-          <a href="{{ tablero.url_base }}?estado={{ e.nombre|urlencode }}#tabla-estudiantes"{% if e.elegido %} aria-current="true"{% endif %}><i style="background: {{ e.color }}"></i>{{ e.nombre }}<b>{{ e.n }}</b></a>
-          {% else %}
-          <span><i style="background: {{ e.color }}"></i>{{ e.nombre }}<b>{{ e.n }}</b></span>
-          {% endif %}
+          <a href="{{ tablero.url_base }}?ver=estado:{{ e.nombre|urlencode }}"><i style="background: {{ e.color }}"></i>{{ e.nombre }}<b>{{ e.n }}</b></a>
         </li>
         {% endfor %}
       </ul>
@@ -55,19 +51,31 @@
   </section>
 </div>
 
-{% if tablero.panel_mes or tablero.recorrido %}
+{% if tablero.panel_mes or tablero.recorrido or tablero.lista %}
 <div class="tablero-fondo" aria-hidden="true"></div>
 <aside class="tablero-panel" role="dialog" aria-modal="true" aria-labelledby="t-panel">
   <div class="tablero-cabecera">
     <div>
-      <span class="tablero-kpi-titulo">{% if tablero.panel_mes %}Detalle del mes{% else %}Recorrido del estudiante{% endif %}</span>
-      <h2 id="t-panel">{% if tablero.panel_mes %}{{ tablero.panel_mes.titulo }}{% else %}{{ tablero.recorrido.estudiante }}{% endif %}</h2>
+      <span class="tablero-kpi-titulo">{% if tablero.panel_mes %}Detalle del mes{% elif tablero.lista %}Lista{% else %}Recorrido del estudiante{% endif %}</span>
+      <h2 id="t-panel">{% if tablero.panel_mes %}{{ tablero.panel_mes.titulo }}{% elif tablero.lista %}{{ tablero.lista.titulo }}{% else %}{{ tablero.recorrido.estudiante }}{% endif %}</h2>
       {% if tablero.recorrido %}<span class="tablero-nota">{{ tablero.recorrido.carrera }}</span>{% endif %}
     </div>
     <a class="tablero-cerrar" href="{{ tablero.url_base }}" aria-label="Cerrar">&times;</a>
   </div>
 
-  {% if tablero.panel_mes %}
+  {% if tablero.lista %}
+  <p class="tablero-nota">{{ tablero.lista.filas|length }} en total. Pulsa un estudiante para ver su recorrido.</p>
+  <ul class="tablero-movs">
+    {% for f in tablero.lista.filas %}
+    <li>
+      {% if f.id_proceso %}<a href="{{ tablero.url_base }}?recorrido={{ f.id_proceso }}"><strong>{{ f.estudiante }}</strong></a>{% else %}<strong>{{ f.estudiante }}</strong>{% endif %}
+      <span class="tablero-nota">{{ f.carrera }} · {{ f.detalle }}</span>
+    </li>
+    {% empty %}
+    <li class="tablero-nota">No hay nada en esta lista.</li>
+    {% endfor %}
+  </ul>
+  {% elif tablero.panel_mes %}
   <div class="tablero-resumen">
     <div><strong>{{ tablero.panel_mes.enviadas }}</strong><span>Enviadas</span></div>
     <div><strong>{{ tablero.panel_mes.aprobadas }}</strong><span>Aprobadas</span></div>

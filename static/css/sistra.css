@@ -169,67 +169,48 @@ body {
   color: var(--sistra-rojo, #AD3333);
 }
 
-/* Ventana de notificaciones (se abre desde la barra superior en todas las pantallas) */
-.sistra-notif-modal .modal-content {
-  border: 1px solid var(--sistra-borde, #E3E6EC);
-  border-radius: var(--sistra-radius-card, 12px);
+/* Campana de notificaciones (pedido del PO, 5/12/2026): icono y listado desplegable */
+.sistra-campana { position: relative; }
+.sistra-campana__boton {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35);
+  background: transparent; color: #FFFFFF;
 }
-
-.sistra-notif-modal .modal-title {
-  margin: 0;
-  color: var(--sistra-texto, #1F2430);
-  font-size: 18px;
-  font-weight: 700;
+.sistra-campana__boton:hover, .sistra-campana__boton[aria-expanded="true"] { background: rgba(255, 255, 255, .16); }
+.sistra-campana__boton:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+.sistra-campana__numero {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: #FFFFFF; color: var(--sistra-rojo, #AD3333);
+  font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
 }
-
-.sistra-notif-modal .modal-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.sistra-campana__panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 1060;
+  width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto;
+  background: var(--sistra-superficie, #FFFFFF); color: var(--sistra-texto, #1F2430);
+  border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: var(--sistra-radius-card, 12px);
+  box-shadow: 0 16px 40px rgba(31, 36, 48, .18);
 }
-
-.sistra-notif-modal__item {
-  padding: 16px 20px;
-  border: 1px solid var(--sistra-borde, #E3E6EC);
-  border-radius: var(--sistra-radius-card, 12px);
-  background: var(--sistra-superficie, #FFFFFF);
-  font-size: 15px;
+.sistra-campana__cabecera {
+  position: sticky; top: 0; display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 12px; padding: 14px 16px; background: inherit; border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
 }
-
-.sistra-notif-modal__meta {
-  display: block;
-  margin: 0;
-  color: var(--sistra-texto-suave, #4B5263);
-  font-size: 13px;
+.sistra-campana__cabecera h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.sistra-campana__meta { display: block; color: var(--sistra-texto-suave, #4B5263); font-size: 13px; }
+.sistra-campana__lista { list-style: none; margin: 0; padding: 0; }
+.sistra-campana__item { padding: 12px 16px; border-bottom: 1px solid var(--sistra-borde, #E3E6EC); font-size: 14px; }
+.sistra-campana__item p { margin: 4px 0 8px; }
+.sistra-campana__acciones { display: flex; gap: 8px; }
+.sistra-campana__acciones form { margin: 0; }
+.sistra-campana__abrir, .sistra-campana__borrar {
+  min-height: 34px; padding: 4px 12px; border-radius: var(--sistra-radius-field, 6px);
+  font-size: 13px; font-weight: 600; background: var(--sistra-superficie, #FFFFFF);
 }
-
-.sistra-notif-modal__texto {
-  margin: 6px 0 12px;
-  color: var(--sistra-texto, #1F2430);
-}
-
-.sistra-notif-modal__vacio {
-  margin: 0;
-  color: var(--sistra-texto-suave, #4B5263);
-  font-size: 15px;
-}
-
-.sistra-notif-modal__abrir {
-  min-height: 36px;
-  padding: 6px 14px;
-  border: 1px solid var(--sistra-azul, #003366);
-  border-radius: var(--sistra-radius-field, 6px);
-  color: var(--sistra-azul, #003366);
-  background: var(--sistra-superficie, #FFFFFF);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sistra-notif-modal__abrir:hover,
-.sistra-notif-modal__abrir:focus-visible {
-  color: #FFFFFF;
-  background: var(--sistra-azul, #003366);
-}
+.sistra-campana__abrir { border: 1px solid var(--sistra-rojo, #AD3333); color: var(--sistra-rojo, #AD3333); }
+.sistra-campana__abrir:hover, .sistra-campana__abrir:focus-visible { background: var(--sistra-rojo, #AD3333); color: #FFFFFF; }
+.sistra-campana__borrar { border: 1px solid var(--sistra-borde, #E3E6EC); color: var(--sistra-texto-suave, #4B5263); }
+.sistra-campana__borrar:hover, .sistra-campana__borrar:focus-visible { border-color: var(--sistra-texto-suave, #4B5263); color: var(--sistra-texto, #1F2430); }
+.sistra-campana__vacio { padding: 18px 16px; color: var(--sistra-texto-suave, #4B5263); font-size: 14px; }
+.sistra-campana__pie { margin: 0; padding: 10px 16px; display: flex; justify-content: flex-end; }
 
 /* Contenedor principal + Menú lateral R9 */
 .sistra-shell {
@@ -484,39 +465,38 @@ body {
 }
 
 .sistra-toast {
-  max-width: min(560px, calc(100vw - 32px));
-  padding: 10px 22px;
+  /* Opción A elegida por el PO (5/12/2026): tarjeta blanca, esquinas casi rectas,
+     franja de color a la izquierda, icono y X para cerrar. */
+  --sistra-toast-color: var(--sistra-azul, #003366);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 12px 14px;
   border: 1px solid var(--sistra-borde, #E3E6EC);
-  border-radius: 22px;
+  border-left: 4px solid var(--sistra-toast-color);
+  border-radius: 6px;
   background: var(--sistra-superficie, #FFFFFF);
-  box-shadow: 0 8px 24px rgba(31, 36, 48, 0.14);
+  box-shadow: 0 6px 18px rgba(31, 36, 48, 0.12);
+  color: var(--sistra-texto, #1F2430);
   font-size: 15px;
-  font-weight: 600;
-  text-align: center;
+  font-weight: 400;
+  text-align: left;
   pointer-events: auto;
   animation: sistra-toast-entrada 0.35s ease-out;
   transition: opacity 0.6s ease, transform 0.6s ease;
 }
-
-.sistra-toast--success {
-  border-color: var(--sistra-verde-txt, #145A32);
-  color: var(--sistra-verde-txt, #145A32);
+.sistra-toast__icono { flex: none; margin-top: 1px; color: var(--sistra-toast-color); }
+.sistra-toast__texto { flex: 1; }
+.sistra-toast__cerrar {
+  flex: none; width: 28px; height: 28px; margin: -4px -4px 0 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--sistra-texto-suave, #4B5263); font-size: 20px; line-height: 1;
 }
-
-.sistra-toast--danger {
-  border-color: var(--sistra-rojo, #AD3333);
-  color: var(--sistra-rojo-hover, #8F2828);
-}
-
-.sistra-toast--warning {
-  border-color: #C98A00;
-  color: var(--sistra-amarillo-txt, #7A5400);
-}
-
-.sistra-toast--info {
-  border-color: var(--sistra-azul, #003366);
-  color: var(--sistra-azul, #003366);
-}
+.sistra-toast__cerrar:hover, .sistra-toast__cerrar:focus-visible { background: var(--sistra-gris, #E8EAF0); color: var(--sistra-texto, #1F2430); }
+.sistra-toast--success { --sistra-toast-color: #1F7A45; }
+.sistra-toast--danger { --sistra-toast-color: var(--sistra-rojo, #AD3333); }
+.sistra-toast--warning { --sistra-toast-color: #C98A00; }
+.sistra-toast--info { --sistra-toast-color: var(--sistra-azul, #003366); }
 
 .sistra-toast--ocultando {
   opacity: 0;
@@ -619,3 +599,22 @@ body {
 .obs-nota { display: flex; gap: 8px; background: #FFF4EB; border-radius: 8px; padding: 8px 10px; margin: 4px 0 6px; color: #8F3E00; font-size: 13px; line-height: 1.4; }
 .obs-nota svg { flex: none; margin-top: 2px; }
 .campo-a-corregir .form-control, .campo-a-corregir .form-select { border-color: #E07B2E; box-shadow: 0 0 0 3px rgba(224, 123, 46, .15); }
+
+/* Cambiar carrera (pedido del PO, 5/12/2026) */
+.sistra-topbar__btn--carrera {
+  white-space: nowrap;
+  background-color: #FFFFFF; border-color: #FFFFFF; color: var(--sistra-rojo, #AD3333); font-weight: 600;
+}
+.sistra-topbar__btn--carrera:hover, .sistra-topbar__btn--carrera:focus-visible {
+  background-color: var(--sistra-rojo-suave, #FBE3E0); color: var(--sistra-rojo-hover, #8F2828);
+}
+.sistra-carreras { display: flex; flex-direction: column; gap: 8px; }
+.sistra-carreras__opcion {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: var(--sistra-radius-card, 12px);
+}
+.sistra-carreras__opcion:has(input:checked) { border-color: var(--sistra-rojo, #AD3333); background: #FFF6F5; }
+.sistra-carreras__opcion input { width: 18px; height: 18px; accent-color: var(--sistra-rojo, #AD3333); flex: none; }
+.sistra-carreras__opcion span { flex: 1; display: flex; flex-direction: column; }
+.sistra-carreras__opcion small { color: var(--sistra-texto-suave, #4B5263); }
+.sistra-carreras__opcion em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--sistra-rojo, #AD3333); }

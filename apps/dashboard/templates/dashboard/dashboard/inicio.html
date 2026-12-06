@@ -32,20 +32,23 @@
           {% if tipo_panel == 'estudiante' and proceso %}
             <span class="sistra14-pastilla" data-estado="{{ proceso.estado }}">Proceso: {% if proceso.estado == 'Finalizada' %}Finalizado{% else %}{{ proceso.estado }}{% endif %}</span>
           {% endif %}
-          {% if tipo_panel == 'estudiante' and request.session.sistra_tiene_varias_carreras %}
-            <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra14-enlace">Cambiar de carrera</a>
-          {% endif %}
+          {# «Cambiar carrera» está ahora en la barra superior. #}
         </div>
       </div>
 
       {% if tarjetas %}
         <div class="sistra14-summary-grid">
           {% for t in tarjetas %}
+            {# Pedido del PO (5/12/2026): todas las cifras se pueden pulsar y abren su lista. #}
+            {% if tablero and t.ver %}
+            <a class="sistra14-summary-card sistra14-summary-card--enlace" href="{{ tablero.url_base }}?ver={{ t.ver|urlencode }}" aria-label="{{ t.titulo }}: {{ t.valor }}. Ver la lista">
+            {% else %}
             <div class="sistra14-summary-card">
+            {% endif %}
               <span class="sistra14-summary-dot" data-color="{{ t.borde }}"></span>
               <strong>{{ t.valor }}</strong>
               <span>{{ t.titulo }}</span>
-            </div>
+            {% if tablero and t.ver %}</a>{% else %}</div>{% endif %}
           {% endfor %}
         </div>
       {% endif %}

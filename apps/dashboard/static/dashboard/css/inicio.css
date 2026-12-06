@@ -611,7 +611,10 @@ color: var(--sistra-rojo-hover, #8F2828);
 .tablero-lista-estados i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
 .tablero-lista-estados b { margin-left: auto; font-variant-numeric: tabular-nums; }
 .tablero-fondo { position: fixed; inset: 0; background: rgba(31, 36, 48, .4); z-index: 1040; }
-.tablero-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 440px; max-width: 100%; background: #fff; z-index: 1050; padding: 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; box-shadow: -12px 0 40px rgba(31, 36, 48, .25); }
+/* Pedido del PO (5/12/2026): el detalle se abre centrado, de media pantalla, no pegado a la derecha. */
+.tablero-panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100vw - 32px)); max-height: min(82vh, 760px); background: #fff; z-index: 1050; padding: 24px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; border-radius: 12px; box-shadow: 0 24px 60px rgba(31, 36, 48, .28); }
+.tablero-card--enlace { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.tablero-card--enlace:hover, .tablero-card--enlace:focus-visible { border-color: #AD3333; box-shadow: 0 6px 18px rgba(31, 36, 48, .08); outline: none; }
 .tablero-panel h2 { color: #003366; font-size: 1.375rem; margin: 4px 0 0; }
 .tablero-cerrar { width: 44px; height: 44px; border-radius: 8px; background: #E8EAF0; color: #2A3040; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; text-decoration: none; flex: none; }
 .tablero-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -630,3 +633,7 @@ border-color: #AD3333;
 color: #FFFFFF;
 background: #AD3333;
 }
+
+/* Cifras del Inicio que se pueden pulsar (pedido del PO, 5/12/2026). */
+.sistra14-summary-card--enlace { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.sistra14-summary-card--enlace:hover, .sistra14-summary-card--enlace:focus-visible { border-color: #AD3333; box-shadow: 0 6px 18px rgba(31, 36, 48, .08); outline: none; }

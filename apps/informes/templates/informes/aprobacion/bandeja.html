@@ -221,17 +221,17 @@
 
                                     {% if informe.puede_decidir %}
                                         <div class="sistra07-decidir-grupo" role="group" aria-label="Decidir sobre el informe {{ informe.codigo }}">
-                                            <button type="button" class="btn sistra07-decidir-rechazar"
+                                            <button type="button" class="btn sistra07-decidir-rechazar{% if informe.estado == 'Rechazado' %} es-actual{% endif %}"
                                                 data-bs-toggle="modal" data-bs-target="#modal-decision"
                                                 data-url="{% url 'informes:decidir' informe.pk %}"
                                                 data-codigo="{{ informe.codigo }}" data-version="{{ informe.version_decision }}"
                                                 data-estado="{{ informe.estado }}" data-decision="Rechazado">Rechazado</button>
-                                            <button type="button" class="btn sistra07-decidir-modificar"
+                                            <button type="button" class="btn sistra07-decidir-modificar{% if informe.estado == 'Requiere modificación' %} es-actual{% endif %}"
                                                 data-bs-toggle="modal" data-bs-target="#modal-decision"
                                                 data-url="{% url 'informes:decidir' informe.pk %}"
                                                 data-codigo="{{ informe.codigo }}" data-version="{{ informe.version_decision }}"
                                                 data-estado="{{ informe.estado }}" data-decision="Requiere modificación">Modificar</button>
-                                            <button type="button" class="btn sistra07-decidir-aprobar"
+                                            <button type="button" class="btn sistra07-decidir-aprobar{% if informe.estado == 'Aprobado' %} es-actual{% endif %}"
                                                 data-bs-toggle="modal" data-bs-target="#modal-decision"
                                                 data-url="{% url 'informes:decidir' informe.pk %}"
                                                 data-codigo="{{ informe.codigo }}" data-version="{{ informe.version_decision }}"

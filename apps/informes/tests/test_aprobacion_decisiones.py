@@ -482,6 +482,17 @@ class DecisionInformeTests(TestCase):
             "&lt;script&gt;",
         )
 
+    def test_la_fila_usa_el_control_de_tres_opciones_de_propuestas(self):
+        # Pedido del PO (5/12/2026): mismo control de Aprobación de propuestas;
+        # la ventana ya no muestra el control deslizante.
+        respuesta = self.client.get(reverse("informes:aprobacion"))
+        self.assertContains(respuesta, "sistra07-decidir-grupo")
+        for decision in ("Rechazado", "Requiere modificación", "Aprobado"):
+            self.assertContains(respuesta, f'data-decision="{decision}"')
+        self.assertContains(respuesta, 'id="titulo-decision"')
+        self.assertContains(respuesta, "Confirmar aprobación del informe")
+        self.assertNotContains(respuesta, "Pedido del PO")
+
     def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
         url = reverse("informes:aprobacion")
         sin = self.client.get(url)

@@ -782,6 +782,21 @@ class TestReactivacionPropuestaForm(BaseAprobacionTestCase):
         self.assertEqual(audit.resultado, 'Bloqueado')
         self.assertIn(self.estudiante_1.usuario.nombre, audit.detalle)
 
+    def test_la_bandeja_muestra_reactivar_bloqueado_si_hay_otra_activa(self):
+        # Pedido del PO (5/12/2026): el botón sale desactivado con la nota.
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-1', estado=EstadoTramite.RECHAZADO)
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-2', estado=EstadoTramite.EN_REVISION)
+        self.client.force_login(self.user_director)
+        respuesta = self.client.get(reverse('propuestas:aprobacion'))
+        self.assertContains(respuesta, 'Tiene otra propuesta activa.')
+
+    def test_la_bandeja_deja_reactivar_si_no_hay_otra_activa(self):
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-3', estado=EstadoTramite.RECHAZADO)
+        self.client.force_login(self.user_director)
+        respuesta = self.client.get(reverse('propuestas:aprobacion'))
+        self.assertNotContains(respuesta, 'Tiene otra propuesta activa.')
+        self.assertContains(respuesta, 'btn-reactivar')
+
     def test_reactivar_falla_justificacion_invalida(self):
         """Falla si el motivo de reactivación tiene menos de 10 o más de 1000 caracteres."""
         form_vacio = ReactivacionPropuestaForm(data={'motivo_reactivacion': ''})

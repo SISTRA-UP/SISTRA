@@ -1,18 +1,11 @@
 {% comment %}
-Mensajes del sistema (django.contrib.messages) como avisos flotantes:
-centrados arriba, se ven unos segundos y se desvanecen solos (ver base.html).
-No ocupan espacio en la página. Los errores de validación de un formulario
-no pasan por aquí: siguen junto al campo o al formulario.
+Mensajes del sistema (django.contrib.messages) como avisos flotantes arriba.
+Formato único elegido por el PO (5/12/2026): ver _aviso.html. Los errores de un
+campo siguen debajo del campo y además sale arriba «Revisa los campos marcados
+en rojo» (base.html).
 {% endcomment %}
-{% if messages %}
-<div class="sistra-avisos{% if user.is_authenticated %} sistra-avisos--con-barra{% endif %}" aria-label="Mensajes del sistema">
+<div class="sistra-avisos{% if user.is_authenticated %} sistra-avisos--con-barra{% endif %}" id="sistraAvisos" aria-label="Mensajes del sistema">
     {% for message in messages %}
-    <div
-        class="sistra-toast sistra-toast--{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %}"
-        role="{% if 'error' in message.tags or 'warning' in message.tags %}alert{% else %}status{% endif %}"
-        aria-live="{% if 'error' in message.tags or 'warning' in message.tags %}assertive{% else %}polite{% endif %}"
-        data-auto-ocultar
-    >{{ message }}</div>
+    {% if 'error' in message.tags %}{% include '_aviso.html' with tipo='danger' texto=message %}{% elif 'warning' in message.tags %}{% include '_aviso.html' with tipo='warning' texto=message %}{% elif 'success' in message.tags %}{% include '_aviso.html' with tipo='success' texto=message %}{% else %}{% include '_aviso.html' with tipo='info' texto=message %}{% endif %}
     {% endfor %}
 </div>
-{% endif %}

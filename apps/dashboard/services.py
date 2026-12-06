@@ -348,38 +348,38 @@ def construir_contexto_director(usuario, filtros):
 
     tarjetas = [
         {
-            'titulo': 'Propuestas en revisión',
+            'titulo': 'Propuestas en revisión', 'ver': 'estado:En revisión',
             'valor': conteos_propuestas.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de concepto',
             'borde': 'primary',
         },
         {
-            'titulo': 'Requieren modificación',
+            'titulo': 'Requieren modificación', 'ver': 'estado:Requiere modificación',
             'valor': conteos_propuestas.get(EstadoTramite.REQUIERE_MODIFICACION, 0),
             'detalle': 'Devueltas a estudiantes',
             'borde': 'warning',
         },
         {
-            'titulo': 'Propuestas aprobadas',
+            'titulo': 'Propuestas aprobadas', 'ver': 'aprobadas',
             'valor': conteos_propuestas.get(EstadoTramite.APROBADO, 0)
             + conteos_propuestas.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Aprobadas en sistema o UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Propuestas rechazadas',
+            'titulo': 'Propuestas rechazadas', 'ver': 'estado:Rechazado',
             'valor': conteos_propuestas.get(EstadoTramite.RECHAZADO, 0),
             'detalle': 'No aprobadas en revisión',
             'borde': 'danger',
         },
         {
-            'titulo': 'Subido en UP por verificar',
+            'titulo': 'Subido en UP por verificar', 'ver': 'cargues',
             'valor': cargues_pendientes,
             'detalle': 'Declaraciones pendientes',
             'borde': 'info',
         },
         {
-            'titulo': 'Informes en revisión',
+            'titulo': 'Informes en revisión', 'ver': 'informes:En revisión',
             'valor': informes_en_revision,
             'detalle': 'Pendientes de revisión final',
             'borde': 'secondary',
@@ -597,38 +597,38 @@ def construir_contexto_administrador(usuario, filtros):
 
     tarjetas = [
         {
-            'titulo': 'Estudiantes activos',
+            'titulo': 'Estudiantes activos', 'ver': 'activos',
             'valor': inscripciones_qs.count(),
             'detalle': 'Inscripciones activas en curso',
             'borde': 'dark',
         },
         {
-            'titulo': 'Propuestas en revisión',
+            'titulo': 'Propuestas en revisión', 'ver': 'estado:En revisión',
             'valor': conteos_propuestas.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de concepto',
             'borde': 'primary',
         },
         {
-            'titulo': 'Propuestas aprobadas (total)',
+            'titulo': 'Propuestas aprobadas (total)', 'ver': 'aprobadas',
             'valor': conteos_propuestas.get(EstadoTramite.APROBADO, 0)
             + conteos_propuestas.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Aprobadas en sistema o UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Informes en revisión',
+            'titulo': 'Informes en revisión', 'ver': 'informes:En revisión',
             'valor': conteos_informes.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de evaluación',
             'borde': 'info',
         },
         {
-            'titulo': 'Informes aprobados en UP',
+            'titulo': 'Informes aprobados en UP', 'ver': 'informes:Aprobado en UP',
             'valor': conteos_informes.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Procesos culminados en UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Trámites rechazados',
+            'titulo': 'Trámites rechazados', 'ver': 'rechazados',
             'valor': conteos_propuestas.get(EstadoTramite.RECHAZADO, 0)
             + conteos_informes.get(EstadoTramite.RECHAZADO, 0),
             'detalle': 'Propuestas e informes rechazados',

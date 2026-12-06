@@ -36,7 +36,9 @@
                         {{ form_decision.nuevo_estado }}
                     </div>
 
-                    <div class="mb-4">
+                    {% comment %}Pedido del PO (5/12/2026): la decisión se elige en la fila, con el mismo
+                       control de propuestas; aquí ya no se muestra el control deslizante.{% endcomment %}
+                    <div class="mb-4" hidden>
                         <label for="control-decision" class="form-label">
                             Decisión del Director
                         </label>
@@ -197,6 +199,17 @@
     elegirModificacion.addEventListener("click", () => {
         control.value = "1";
         seleccionar();
+    });
+
+    // El título dice qué se va a confirmar, como en propuestas.
+    const titulo = document.getElementById("titulo-decision");
+    const TITULOS = {
+        "Rechazado": "Confirmar rechazo del informe",
+        "Requiere modificación": "Enviar informe a modificación",
+        "Aprobado": "Confirmar aprobación del informe",
+    };
+    modal.addEventListener("show.bs.modal", evento => {
+        titulo.textContent = TITULOS[evento.relatedTarget?.dataset.decision] || "Evaluar informe";
     });
 
     modal.addEventListener("shown.bs.modal", evento => {

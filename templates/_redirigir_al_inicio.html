@@ -1,0 +1,20 @@
+{% comment %}
+Pantallas de error (pedido del PO, 5/12/2026): no se muestra ningún cartel.
+La página lleva de inmediato al Inicio, como el logo de la barra; quien no
+ha iniciado sesión termina en el ingreso. Conserva el código HTTP (403, 404
+o 500) y no consulta la base de datos.
+{% endcomment %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta http-equiv="refresh" content="0;url=/">
+    <title>SISTRA-UP</title>
+    <link rel="icon" type="image/png" href="/static/img/favicon-32.png">
+    <script>window.location.replace('/');</script>
+</head>
+<body>
+    <noscript><a href="/">Ir al inicio de SISTRA</a></noscript>
+</body>
+</html>

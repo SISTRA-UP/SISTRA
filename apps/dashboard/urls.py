@@ -17,4 +17,10 @@ urlpatterns = [
         dashboard.abrir_notificacion,
         name='abrir_notificacion',
     ),
+    path(
+        'notificaciones/<int:id_notificacion>/borrar/',
+        dashboard.borrar_notificacion,
+        name='borrar_notificacion',
+    ),
+    path('notificaciones/borrar/', dashboard.borrar_notificaciones, name='borrar_notificaciones'),
 ]

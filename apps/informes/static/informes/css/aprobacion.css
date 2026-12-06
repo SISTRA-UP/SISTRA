@@ -160,7 +160,7 @@
     --bs-table-bg: transparent;
     color: var(--sistra-texto, #1F2430);
     font-size: 15px;
-    min-width: 1250px;
+    min-width: 960px; /* Cabe sin barra lateral de desplazamiento en una pantalla normal (5/12/2026). */
 }
 
 .sistra07-page .sistra07-tabla thead th {
@@ -271,10 +271,14 @@
 }
 
 .sistra07-page .sistra07-acciones-fila {
-    align-items: center;
+    /* El control de tres opciones arriba y «Ver detalle» debajo, para que quepa la fila. */
+    flex-direction: column;
+    align-items: flex-end;
     flex-wrap: nowrap !important;
-    min-width: 405px;
+    gap: 6px !important;
 }
+
+.sistra07-page .sistra07-acciones-fila .sistra07-decidir-grupo { order: -1; }
 
 .sistra07-page .sistra07-semaforo {
     display: block;
@@ -282,46 +286,34 @@
     width: fit-content;
 }
 
+/* Pedido del PO (5/12/2026): el mismo control de tres opciones de Aprobación de
+   propuestas (el que hizo Leal), para que las dos bandejas se vean igual. */
 .sistra07-page .sistra07-decidir-grupo {
     display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid #B9BFCC;
+    border-radius: 999px;
+    background: #FFFFFF;
     white-space: nowrap;
 }
 
 .sistra07-page .sistra07-decidir-grupo .btn {
-    border-radius: 0;
-    padding-inline: 10px;
+    height: 32px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: #4B5263;
+    font: 500 12px 'IBM Plex Sans', system-ui, sans-serif;
     white-space: nowrap;
+    transition: background-color .15s ease, color .15s ease;
 }
 
-.sistra07-page .sistra07-decidir-grupo .btn:first-child {
-    border-radius: 8px 0 0 8px;
-}
-
-.sistra07-page .sistra07-decidir-grupo .btn:last-child {
-    border-radius: 0 8px 8px 0;
-}
-
-.sistra07-page .sistra07-decidir-rechazar {
-    background: #B42318;
-    border-color: #B42318;
-    color: #FFFFFF;
-}
-
-.sistra07-page .sistra07-decidir-modificar {
-    background: #F2B01E;
-    border-color: #F2B01E;
-    color: #2E2100;
-}
-
-.sistra07-page .sistra07-decidir-aprobar {
-    background: #1E7D3E;
-    border-color: #1E7D3E;
-    color: #FFFFFF;
-}
-
-.sistra07-page .sistra07-decidir-grupo .btn:hover {
-    filter: brightness(.9);
-}
+.sistra07-page .sistra07-decidir-grupo .btn:hover { color: #1F2430; background: #F5F6F9; }
+.sistra07-page .sistra07-decidir-rechazar.es-actual { background: #B42318; color: #FFFFFF; font-weight: 600; }
+.sistra07-page .sistra07-decidir-modificar.es-actual { background: #F2B01E; color: #2E2100; font-weight: 600; }
+.sistra07-page .sistra07-decidir-aprobar.es-actual { background: #1E7D3E; color: #FFFFFF; font-weight: 600; }
 
 .sistra07-page .form-check-input:checked {
     background-color: var(--sistra-rojo, #AD3333);

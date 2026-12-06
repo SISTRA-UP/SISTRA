@@ -80,14 +80,15 @@ def construir_tablero(carreras_ids, parametros, url_base):
     total_procesos = procesos.count()
     terminados = procesos.filter(estado=EstadoAvance.FINALIZADA).count()
     sin_propuesta = max(activos - procesos.filter(propuestas__archivada=False).distinct().count(), 0)
+    # Pedido del PO (5/12/2026): cada tarjeta se puede pulsar y abre la lista de lo que cuenta.
     kpis = [
-        {'titulo': 'Estudiantes activos', 'valor': activos, 'de': '', 'pct': 100,
+        {'titulo': 'Estudiantes activos', 'valor': activos, 'de': '', 'pct': 100, 'ver': 'activos',
          'nota': f'{sin_propuesta} sin propuesta todavía'},
         {'titulo': 'Propuestas aprobadas', 'valor': aprobadas, 'de': f'/ {enviadas}', 'pct': _pct(aprobadas, enviadas),
-         'nota': f'{_pct(aprobadas, enviadas)} % de las enviadas'},
-        {'titulo': 'En revisión ahora', 'valor': conteo.get(EstadoTramite.EN_REVISION, 0), 'de': '',
+         'ver': 'aprobadas', 'nota': f'{_pct(aprobadas, enviadas)} % de las enviadas'},
+        {'titulo': 'En revisión ahora', 'valor': conteo.get(EstadoTramite.EN_REVISION, 0), 'de': '', 'ver': 'revision',
          'pct': _pct(conteo.get(EstadoTramite.EN_REVISION, 0), enviadas), 'nota': 'Esperan la decisión del Director'},
-        {'titulo': 'Procesos terminados', 'valor': terminados, 'de': f'/ {total_procesos}',
+        {'titulo': 'Procesos terminados', 'valor': terminados, 'de': f'/ {total_procesos}', 'ver': 'terminados',
          'pct': _pct(terminados, total_procesos), 'nota': 'Con el informe aprobado en UP'},
     ]
 
@@ -163,7 +164,87 @@ def construir_tablero(carreras_ids, parametros, url_base):
             'pasos': pasos,
         }
 
+    lista = _lista(parametros.get('ver') or '', propuestas, procesos, en_carreras)
+
     return {
         'kpis': kpis, 'barras': barras, 'estados': estados, 'dona': dona, 'total_estados': total_estados,
-        'panel_mes': panel_mes, 'recorrido': recorrido, 'url_base': url_base,
+        'panel_mes': panel_mes, 'recorrido': recorrido, 'lista': lista, 'url_base': url_base,
     }
+
+
+MAXIMO_EN_LISTA = 100
+
+
+def _fila_de_propuesta(p):
+    ec = p.proceso.estudiante_carrera
+    return {'estudiante': ec.estudiante.usuario.nombre, 'carrera': ec.carrera.nombre,
+            'detalle': f'{p.codigo} · {p.estado}', 'id_proceso': p.proceso_id}
+
+
+def _lista(ver, propuestas, procesos, en_carreras):
+    from apps.cargue_up.models import CargueUp, EstadoVerificacion
+    from apps.informes.models import Informe
+
+    """Lo que hay detrás de una tarjeta o de un estado del tablero (`?ver=`)."""
+    relacionadas = 'proceso__estudiante_carrera__estudiante__usuario', 'proceso__estudiante_carrera__carrera'
+    if ver == 'activos':
+        filas = []
+        inscripciones = (EstudianteCarrera.objects.filter(en_carreras('carrera_id'), estado='Activo')
+                         .select_related('estudiante__usuario', 'carrera', 'proceso')
+                         .order_by('estudiante__usuario__nombre')[:MAXIMO_EN_LISTA])
+        for ec in inscripciones:
+            proceso = getattr(ec, 'proceso', None)
+            ultima = (proceso.propuestas.filter(archivada=False).order_by('-pk').first() if proceso else None)
+            filas.append({'estudiante': ec.estudiante.usuario.nombre, 'carrera': ec.carrera.nombre,
+                          'detalle': f'{ultima.codigo} · {ultima.estado}' if ultima else 'Sin propuesta todavía',
+                          'id_proceso': proceso.pk if proceso else None})
+        return {'titulo': 'Estudiantes activos', 'filas': filas}
+    if ver in ('aprobadas', 'revision'):
+        estados = APROBADAS if ver == 'aprobadas' else (EstadoTramite.EN_REVISION,)
+        qs = propuestas.filter(estado__in=estados).select_related(*relacionadas).order_by('-fecha_actualizacion')
+        return {'titulo': 'Propuestas aprobadas' if ver == 'aprobadas' else 'Propuestas en revisión',
+                'filas': [_fila_de_propuesta(p) for p in qs[:MAXIMO_EN_LISTA]]}
+    if ver == 'terminados':
+        qs = (procesos.filter(estado=EstadoAvance.FINALIZADA)
+              .select_related('estudiante_carrera__estudiante__usuario', 'estudiante_carrera__carrera')
+              .order_by('-fecha_finalizacion')[:MAXIMO_EN_LISTA])
+        return {'titulo': 'Procesos terminados', 'filas': [{
+            'estudiante': p.estudiante_carrera.estudiante.usuario.nombre, 'carrera': p.estudiante_carrera.carrera.nombre,
+            'detalle': f'Terminó el {p.fecha_finalizacion:%d/%m/%Y}' if p.fecha_finalizacion else 'Terminado',
+            'id_proceso': p.pk} for p in qs]}
+    if ver.startswith('informes:') and ver[9:] in COLOR_ESTADO:
+        informes = (Informe.objects.filter(en_carreras('propuesta__proceso__estudiante_carrera__carrera_id'),
+                                           estado=ver[9:], archivado=False)
+                    .select_related('propuesta__proceso__estudiante_carrera__estudiante__usuario',
+                                    'propuesta__proceso__estudiante_carrera__carrera')
+                    .order_by('-fecha_actualizacion')[:MAXIMO_EN_LISTA])
+        return {'titulo': f'Informes: {ver[9:]}', 'filas': [{
+            **_fila_de_propuesta(i.propuesta), 'detalle': f'{i.codigo} · {i.estado}'} for i in informes]}
+    if ver == 'cargues':
+        cargues = (CargueUp.objects.filter(
+            Q(propuesta__isnull=False) & en_carreras('propuesta__proceso__estudiante_carrera__carrera_id')
+            | Q(informe__isnull=False) & en_carreras('informe__propuesta__proceso__estudiante_carrera__carrera_id'),
+            estado_verificacion=EstadoVerificacion.PENDIENTE)
+            .select_related('propuesta__proceso__estudiante_carrera__estudiante__usuario',
+                            'propuesta__proceso__estudiante_carrera__carrera',
+                            'informe__propuesta__proceso__estudiante_carrera__estudiante__usuario',
+                            'informe__propuesta__proceso__estudiante_carrera__carrera')[:MAXIMO_EN_LISTA])
+        filas = []
+        for c in cargues:
+            p = c.propuesta or c.informe.propuesta
+            filas.append({**_fila_de_propuesta(p),
+                          'detalle': f'{(c.propuesta or c.informe).codigo} · subido en UP, falta verificar'})
+        return {'titulo': 'Subido en UP por verificar', 'filas': filas}
+    if ver == 'rechazados':
+        qs = propuestas.filter(estado=EstadoTramite.RECHAZADO).select_related(*relacionadas)
+        filas = [_fila_de_propuesta(p) for p in qs[:MAXIMO_EN_LISTA]]
+        informes = (Informe.objects.filter(en_carreras('propuesta__proceso__estudiante_carrera__carrera_id'),
+                                           estado=EstadoTramite.RECHAZADO, archivado=False)
+                    .select_related('propuesta__proceso__estudiante_carrera__estudiante__usuario',
+                                    'propuesta__proceso__estudiante_carrera__carrera')[:MAXIMO_EN_LISTA])
+        filas += [{**_fila_de_propuesta(i.propuesta), 'detalle': f'{i.codigo} · Rechazado'} for i in informes]
+        return {'titulo': 'Trámites rechazados', 'filas': filas}
+    if ver.startswith('estado:') and ver[7:] in COLOR_ESTADO:
+        qs = propuestas.filter(estado=ver[7:]).select_related(*relacionadas).order_by('-fecha_actualizacion')
+        return {'titulo': f'Propuestas: {ver[7:]}', 'filas': [_fila_de_propuesta(p) for p in qs[:MAXIMO_EN_LISTA]]}
+    return None
