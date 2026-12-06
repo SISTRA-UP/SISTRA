@@ -43,7 +43,14 @@
 .vi-card .btn:focus-visible { box-shadow: 0 0 0 .2rem rgb(0 51 102 / 25%); }
 
 /* Acciones de la fila: los tres botones con el estilo de «Ver detalle» de propuestas */
-.vi-acciones { display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; justify-content: flex-end; }
+.vi-acciones { display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; justify-content: center; }
+
+/* Listas «por verificar / verificados»: todas las columnas centradas. El título no se
+   queda con todo el espacio y «Acciones» tiene una columna amplia donde los botones
+   quedan centrados, no pegados al borde derecho. */
+.vi-table-lista th, .vi-table-lista td { text-align: center; }
+.vi-table-lista th:last-child, .vi-table-lista td:last-child { width: 32%; }
+.vi-table-lista td:nth-child(3) { min-width: 220px; }
 .vi-detalle-btn { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: #E3EDFC; color: #174FA3; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
 .vi-detalle-btn:hover { background: #D0E2FA; color: #174FA3; }
 .vi-detalle-btn:focus-visible { outline: 3px solid var(--vi-azul); outline-offset: 2px; }

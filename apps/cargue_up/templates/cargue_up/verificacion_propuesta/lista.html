@@ -43,7 +43,7 @@
         {% if filas %}
         <div class="vi-card overflow-hidden">
             <div class="table-responsive">
-                <table class="table vi-table align-middle">
+                <table class="table vi-table vi-table-lista align-middle">
                     <caption class="visually-hidden">{% if vista == 'pendientes' %}Cargues por verificar{% else %}Cargues verificados{% endif %}</caption>
                     <thead>
                         <tr>
@@ -52,7 +52,7 @@
                             <th scope="col">Título</th>
                             <th scope="col">Fecha del aviso</th>
                             {% if vista == 'verificados' %}<th scope="col">Resultado</th>{% endif %}
-                            <th scope="col" class="text-end">Acciones</th>
+                            <th scope="col">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
