@@ -21,6 +21,10 @@ from apps.reportes.forms.reportes import (
 from apps.reportes.services.report_pdf_service import (
     generar_pdf_trabajo_social,
 )
+from apps.reportes.services.evidencias import (
+    documentos_del_reporte,
+    pegar_evidencias,
+)
 from apps.reportes.services.report_service import (
     obtener_datos_reporte_trabajo_social,
 )
@@ -155,6 +159,15 @@ def reportes(request):
             },
         )
 
+        # Pedido del PO (6/12/2026): «Descargar reporte + evidencias» pega al
+        # final los documentos extra de los informes aprobados del reporte.
+        con_evidencias = request.POST.get('evidencias') == '1'
+        detalle_evidencias = ''
+        if con_evidencias:
+            documentos = documentos_del_reporte(datos)
+            pdf, pegadas = pegar_evidencias(pdf, documentos)
+            detalle_evidencias = f' | Con evidencias: {pegadas} de {len(documentos)} documentos.'
+
         _registrar_auditoria(
             request.user,
             'reporte_descarga',
@@ -162,11 +175,13 @@ def reportes(request):
             (
                 f'{detalle_rango} | '
                 'Reporte de Trabajo Social generado correctamente.'
+                f'{detalle_evidencias}'
             ),
         )
 
         nombre_archivo = (
             f'reporte_trabajo_social_'
+            f'{"con_evidencias_" if con_evidencias else ""}'
             f'{fecha_desde:%Y%m%d}_'
             f'{fecha_hasta:%Y%m%d}.pdf'
         )

@@ -919,3 +919,87 @@ class TestAislamientoReportes(TestCase):
         self.assertEqual(len(datos['aprobados']), 2)
         datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'zona': 'Rural'})
         self.assertEqual(datos['aprobados'], [])
+
+
+    # --- Pedido del PO (6/12/2026): «Descargar reporte + evidencias» pega al
+    # final del reporte los documentos extra de los informes aprobados ---
+
+    def media_temporal(self):
+        import tempfile
+
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.carpeta.cleanup)
+        ajustes = override_settings(MEDIA_ROOT=self.carpeta.name)
+        ajustes.enable()
+        self.addCleanup(ajustes.disable)
+
+    def pdf_de(self, paginas):
+        import io as _io
+
+        from pypdf import PdfWriter
+
+        escritor = PdfWriter()
+        for _ in range(paginas):
+            escritor.add_blank_page(width=200, height=200)
+        salida = _io.BytesIO()
+        escritor.write(salida)
+        return salida.getvalue()
+
+    def cargar_evidencia(self, informe, paginas, nombre='evidencias.pdf'):
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        from apps.cargue_up.models import DocumentoExtra
+
+        contenido = self.pdf_de(paginas)
+        ruta = default_storage.save(f'documentos_extra/{nombre}', ContentFile(contenido))
+        return DocumentoExtra.objects.create(
+            informe=informe, usuario=informe.propuesta.proceso.estudiante_carrera.estudiante.usuario,
+            nombre_archivo=nombre, ruta_archivo=ruta, tamano_bytes=len(contenido),
+        )
+
+    def descargar(self, con_evidencias):
+        from pypdf import PdfReader
+        import io as _io
+
+        hoy = timezone.localdate()
+        datos = {
+            'filterDateStart': hoy.replace(day=1).isoformat(),
+            'filterDateEnd': hoy.isoformat(),
+        }
+        if con_evidencias:
+            datos['evidencias'] = '1'
+        respuesta = self.client.post(reverse('reportes:reportes'), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = b''.join(respuesta.streaming_content)
+        return respuesta, len(PdfReader(_io.BytesIO(contenido)).pages)
+
+    def test_con_evidencias_el_reporte_trae_sus_paginas_al_final(self):
+        self.media_temporal()
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        self.cargar_evidencia(informe, 3)
+        _, sin = self.descargar(False)
+        respuesta, con = self.descargar(True)
+        self.assertEqual(con, sin + 3)
+        self.assertIn('con_evidencias', respuesta['Content-Disposition'])
+        registro = Auditoria.objects.filter(accion='reporte_descarga').latest('pk')
+        self.assertIn('Con evidencias: 1 de 1 documentos.', registro.detalle)
+
+    def test_un_archivo_que_ya_no_esta_no_tumba_el_reporte(self):
+        self.media_temporal()
+        from django.core.files.storage import default_storage
+
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        documento = self.cargar_evidencia(informe, 2)
+        default_storage.delete(documento.ruta_archivo)
+        _, sin = self.descargar(False)
+        _, con = self.descargar(True)
+        self.assertEqual(con, sin)
+
+    def test_la_pagina_ofrece_las_dos_descargas(self):
+        self.client.force_login(self.usuario_admin)
+        respuesta = self.client.get(reverse('reportes:reportes'))
+        self.assertContains(respuesta, 'Descargar reporte + evidencias')
+        self.assertContains(respuesta, 'name="evidencias" value="1"')

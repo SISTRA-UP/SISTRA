@@ -1948,3 +1948,71 @@ class PlantillaDelCargueMasivo(BaseRegistro):
         self.assertEqual(respuesta.context['resumen']['registrados'], 1)
         self.assertEqual(respuesta.context['resumen']['errores'], [])
         self.assertTrue(self.inscripciones_de('ana.gil@unipamplona.edu.co').exists())
+
+
+class EliminarEstudianteDelDirector(BaseRegistro):
+    """Pedido del PO (6/12/2026): el Director elimina a un estudiante de su
+    carrera que no tenga nada registrado. Misma regla del ADMO."""
+
+    estudiante_de = ReenvioDeCredencialesDelDirector.estudiante_de
+
+    def eliminar(self, usuario, follow=False):
+        return self.client.post(
+            reverse('personas:estudiante_eliminar', args=[usuario.pk]), follow=follow
+        )
+
+    def test_la_lista_ofrece_eliminar(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, reverse('personas:estudiante_eliminar', args=[usuario.pk]))
+
+    def test_elimina_al_estudiante_sin_nada_registrado(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'Se eliminó a Estudiante de Prueba.')
+        self.assertFalse(Usuario.objects.filter(pk=usuario.pk).exists())
+        registro = Auditoria.objects.filter(accion='Eliminar estudiante').latest('pk')
+        self.assertEqual(registro.usuario, self.director)
+        self.assertEqual(registro.resultado, 'Éxito')
+
+    def test_no_toca_estudiantes_de_otra_carrera(self):
+        usuario = self.estudiante_de(self.otra_carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.eliminar(usuario)
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+
+    def test_no_toca_a_un_administrador_ni_a_otro_director(self):
+        respuesta = self.eliminar(self.director)
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Usuario.objects.filter(pk=self.director.pk).exists())
+
+    def test_con_dos_carreras_solo_lo_quita_de_la_suya(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        EstudianteCarrera.objects.create(
+            estudiante=usuario.estudiante, carrera=self.otra_carrera, estado=EstadoInscripcion.ACTIVO
+        )
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'ya no está inscrito en Ingeniería de Sistemas')
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+        self.assertEqual(
+            list(EstudianteCarrera.objects.filter(estudiante__usuario=usuario).values_list('carrera', flat=True)),
+            [self.otra_carrera.pk],
+        )
+
+    def test_con_actividad_no_se_elimina_y_se_explica(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        Auditoria.objects.create(
+            usuario=usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=usuario.pk, resultado='Éxito',
+        )
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'no se puede eliminar')
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+        self.assertTrue(EstudianteCarrera.objects.filter(estudiante__usuario=usuario).exists())
+        registro = Auditoria.objects.filter(accion='Eliminar estudiante').latest('pk')
+        self.assertEqual(registro.resultado, 'Fallo')
+
+    def test_solo_acepta_post(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.client.get(reverse('personas:estudiante_eliminar', args=[usuario.pk]))
+        self.assertEqual(respuesta.status_code, 405)

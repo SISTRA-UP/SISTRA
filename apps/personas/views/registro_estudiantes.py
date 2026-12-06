@@ -25,6 +25,9 @@ from apps.personas.forms.registro_estudiantes import (
     registrar_estudiante,
 )
 from apps.personas.models import DirectorCarrera, EstadoInscripcion
+from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, RESULTADO_FALLO
+from apps.seguimiento.models import Auditoria
+from apps.usuarios import eliminacion
 from apps.usuarios.permisos import requiere_permiso
 
 PLANTILLA = 'personas/registro_estudiantes/registrar.html'
@@ -201,6 +204,40 @@ def reenviar_credenciales_estudiante(request, id_usuario):
             f'contraseña temporal se cambió, así que hay que volver a '
             f'intentarlo.',
         )
+    return redirect('personas:estudiantes')
+
+
+@requiere_permiso('estudiante.registrar')
+@require_POST
+def eliminar_estudiante(request, id_usuario):
+    """El Director elimina a un estudiante **de su carrera** (PO, 6/12/2026).
+
+    Misma regla que el ADMO (`apps.usuarios.eliminacion`): solo si no tiene nada
+    registrado; con un trámite en curso o con historial no se elimina. La
+    carrera sale de su asignación, como en reenviar, y solo se le quita esa
+    inscripción: si el estudiante está en otra carrera, la cuenta se queda.
+    """
+    carrera = _carrera_del_director(request.user)
+    if carrera is None:
+        return _pantalla(request, None)
+
+    usuario = get_object_or_404(
+        _con_credenciales_pendientes(carrera).select_related('rol'), pk=id_usuario
+    )
+    nombre, cedula = usuario.nombre, usuario.cedula
+    resultado, mensaje = eliminacion.eliminar(usuario, request.user, carrera=carrera)
+    Auditoria.objects.create(
+        usuario=request.user,
+        accion='Eliminar estudiante',
+        tabla_afectada='usuario',
+        id_registro_afectado=id_usuario,
+        detalle=f'{nombre} (C.C. {cedula}) en {carrera.nombre} | {mensaje}',
+        resultado=RESULTADO_FALLO if resultado == eliminacion.NO_SE_PUEDE else RESULTADO_EXITO,
+    )
+    if resultado == eliminacion.NO_SE_PUEDE:
+        messages.warning(request, mensaje)
+    else:
+        messages.success(request, mensaje)
     return redirect('personas:estudiantes')
 
 

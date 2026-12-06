@@ -213,6 +213,7 @@
                     <th scope="row" class="fw-semibold">{{ pendiente.nombre }}</th>
                     <td>{{ pendiente.correo_institucional }}</td>
                     <td class="text-end">
+                      <div class="sistra-acciones">
                       <form method="post"
                             action="{% url 'personas:estudiante_reenviar' pendiente.pk %}"
                             data-confirmar="¿Enviarle una contraseña temporal nueva a {{ pendiente.nombre }}? La anterior deja de servir."
@@ -222,6 +223,15 @@
                           Reenviar credenciales
                         </button>
                       </form>
+                      {% comment %}Pedido del PO (6/12/2026): el Director elimina a un estudiante de su carrera que no tenga nada registrado.{% endcomment %}
+                      <form method="post"
+                            action="{% url 'personas:estudiante_eliminar' pendiente.pk %}"
+                            data-confirmar="¿Eliminar a {{ pendiente.nombre }} de tu carrera? Solo se puede si no tiene nada registrado en SISTRA."
+                            data-confirmar-titulo="Eliminar estudiante" data-confirmar-boton="Sí, eliminar">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                      </form>
+                      </div>
                     </td>
                   </tr>
                 {% endfor %}

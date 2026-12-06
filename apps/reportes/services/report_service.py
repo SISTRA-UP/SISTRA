@@ -194,6 +194,7 @@ def obtener_datos_reporte_trabajo_social(
             )
         )
         registro.update({
+            'id_informe': informe.pk,
             'estado_final': informe.estado,
             'fecha_decision': informe.fecha_decision,
             'tipo_rechazo': '',

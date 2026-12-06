@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
@@ -25,7 +25,8 @@ from apps.usuarios.forms.roles import (
     RolForm,
     UsuarioForm,
 )
-from apps.usuarios.models import Estado, Rol
+from apps.usuarios import eliminacion
+from apps.usuarios.models import ROL_ADMINISTRADOR, Estado, Rol
 from apps.usuarios.permisos import requiere_permiso
 
 Usuario = get_user_model()
@@ -266,12 +267,9 @@ def lista_usuarios(request):
     usuarios = list(usuarios)
     for usuario in usuarios:
         usuario.carreras = _carreras_de(usuario)
-        # Quien tiene perfil de estudiante o de Director no se puede eliminar
-        # nunca, así que no se le ofrece el botón. Sale de lo ya precargado.
-        usuario.tiene_perfil = (
-            getattr(usuario, 'estudiante', None) is not None
-            or getattr(usuario, 'director', None) is not None
-        )
+        # Pedido del PO (6/12/2026): «Eliminar» se ofrece a todos menos a los
+        # Administradores; si tiene historial, SISTRA lo explica al intentarlo.
+        usuario.se_puede_eliminar = usuario.rol.nombre != ROL_ADMINISTRADOR
 
     return render(
         request,
@@ -439,8 +437,12 @@ def _tramites_vigentes(**filtro):
     )
 
 
-def _motivo_para_no_inactivar(usuario):
-    """El mensaje que impide inactivar a este usuario, o None (decisión D12 del PO)."""
+def _motivo_para_no_inactivar(usuario, verbo='inactivar'):
+    """El mensaje que impide inactivar a este usuario, o None (decisión D12 del PO).
+
+    Eliminar usa la misma regla (pedido del PO, 6/12/2026): con un trámite en
+    curso no se elimina hasta que todo quede rechazado o terminado.
+    """
     from apps.informes.models import Informe
     from apps.personas.models import DirectorCarrera
     from apps.propuestas.models import EstadoTramite
@@ -455,7 +457,7 @@ def _motivo_para_no_inactivar(usuario):
         )
         tramite = informe or propuesta
         return (
-            f'No se puede inactivar a {usuario.nombre}: tiene un trámite vigente '
+            f'No se puede {verbo} a {usuario.nombre}: tiene un trámite vigente '
             f'({tramite.codigo} en {tramite.estado}).'
         )
     for asignacion in DirectorCarrera.objects.filter(
@@ -463,7 +465,7 @@ def _motivo_para_no_inactivar(usuario):
     ).select_related('carrera'):
         if _tramites_vigentes(proceso__estudiante_carrera__carrera=asignacion.carrera).exists():
             return (
-                f'No se puede inactivar a {usuario.nombre}: es el Director de '
+                f'No se puede {verbo} a {usuario.nombre}: es el Director de '
                 f'{asignacion.carrera.nombre} y hay trámites vigentes. Asigna otro Director primero.'
             )
     return None
@@ -510,41 +512,21 @@ def cambiar_estado_usuario(request, id_usuario):
 @requiere_permiso('usuario.eliminar')
 @require_POST
 def eliminar_usuario(request, id_usuario):
-    """Elimina a un usuario **solo si no tiene nada registrado**.
+    """Elimina a un usuario **solo si no tiene nada registrado** (PO, 6/12/2026).
 
-    Quién tiene historial no lo decide una lista escrita a mano: lo decide la
-    base. Todo lo que apunta a `usuario` usa `ON DELETE RESTRICT` (regla §17),
-    así que el `delete()` levanta `ProtectedError` y aquí se ofrece inactivar.
-
-    Por eso **ningún estudiante y ningún Director se puede eliminar**: su fila
-    en `estudiante` o en `director` ya lo protege. Lo único que se elimina es la
-    cuenta creada por error, sin perfil ni historial.
+    La regla vive en `apps.usuarios.eliminacion`, compartida con el Director:
+    nunca un Administrador ni la propia cuenta; con un trámite en curso no; con
+    historial (aunque sean propuestas rechazadas, que siguen en los reportes)
+    la base lo impide con `ON DELETE RESTRICT` y se ofrece inactivar.
     """
-    usuario = get_object_or_404(Usuario, pk=id_usuario)
-    if usuario.pk == request.user.pk:
-        messages.error(request, 'No puedes eliminar tu propia cuenta.')
-        return redirect('usuarios:usuarios')
-
-    nombre, retrato = usuario.nombre, _retrato(usuario)
-    try:
-        with transaction.atomic():
-            usuario.delete()
-            _auditar(request, 'Eliminar usuario', 'usuario', id_usuario, retrato)
-    except ProtectedError:
-        _auditar(
-            request,
-            'Eliminar usuario',
-            'usuario',
-            id_usuario,
-            retrato,
-            RESULTADO_FALLO,
-        )
-        messages.warning(
-            request,
-            f'{nombre} tiene información registrada en el sistema y no se puede '
-            f'eliminar. Puedes inactivarlo para que no vuelva a entrar.',
-        )
-        return redirect('usuarios:usuarios')
-
-    messages.success(request, f'Se eliminó a {nombre}.')
+    usuario = get_object_or_404(Usuario.objects.select_related('rol'), pk=id_usuario)
+    retrato = _retrato(usuario)
+    resultado, mensaje = eliminacion.eliminar(usuario, request.user)
+    if resultado == eliminacion.NO_SE_PUEDE:
+        _auditar(request, 'Eliminar usuario', 'usuario', id_usuario,
+                 f'{retrato} | {mensaje}', RESULTADO_FALLO)
+        messages.warning(request, mensaje)
+    else:
+        _auditar(request, 'Eliminar usuario', 'usuario', id_usuario, retrato)
+        messages.success(request, mensaje)
     return redirect('usuarios:usuarios')
