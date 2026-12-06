@@ -8,7 +8,14 @@
     <title>{% block titulo %}SISTRA-UP{% endblock %}</title>
     {# Escudo de la Universidad en la pestaña (pedido del PO, 5/12/2026). #}
     <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
-    <link rel="apple-touch-icon" href="{% static 'img/favicon-180.png' %}">
+    {# App instalable en el celular (pedido del PO, 6/12/2026). #}
+    <link rel="apple-touch-icon" href="{% static 'img/app-apple-180.png' %}">
+    <link rel="manifest" href="{% url 'dashboard:manifiesto' %}">
+    <meta name="theme-color" content="#AD3333">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="SISTRA-UP">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
     {# Una sola letra para todos los roles: IBM Plex Sans (la usa sistra.css en body). #}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -548,5 +555,13 @@ Opcionales: data-confirmar-titulo y data-confirmar-boton. Reemplaza al confirm()
 {% endblock %}
 
 {% block js %}{% endblock %}
+<script>
+    /* App instalable: el service worker solo muestra «Sin conexión» sin internet. */
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('{% url "dashboard:service_worker" %}', { scope: '/' }).catch(function () {});
+        });
+    }
+</script>
 </body>
 </html>
