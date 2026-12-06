@@ -704,13 +704,24 @@ class PantallaTests(BaseVerificacionTests):
         nada = self.client.get(self.url_lista, {'buscar': 'nadie-se-llama-asi'})
         self.assertContains(nada, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
 
-    def test_detalle_ofrece_las_dos_decisiones_cuando_esta_pendiente(self):
+    def test_detalle_pendiente_es_de_consulta_y_remite_a_la_lista(self):
+        # Las decisiones se registran desde los botones de la lista; el detalle no las repite.
         propuesta = self.crear_propuesta('pant')
         self.entrar_como_director()
         respuesta = self.client.get(self.url_detalle(propuesta))
         self.assertTemplateUsed(respuesta, 'cargue_up/verificacion_propuesta/detalle.html')
-        self.assertContains(respuesta, 'Confirmar Aprobado en UP')
-        self.assertContains(respuesta, 'Confirmar Rechazado en UP')
+        self.assertNotContains(respuesta, 'Confirmar Aprobado en UP')
+        self.assertNotContains(respuesta, 'Confirmar Rechazado en UP')
+        self.assertContains(respuesta, 'Registra el resultado con los botones')
+        self.assertContains(respuesta, 'Historial de cargues y verificaciones')
+
+    def test_detalle_muestra_el_formulario_si_la_decision_no_paso_la_validacion(self):
+        # Si el rechazo enviado desde la lista falla, el detalle vuelve a mostrar el formulario con el error.
+        propuesta = self.crear_propuesta('pant-error')
+        self.entrar_como_director()
+        respuesta = self.decidir(propuesta, RECHAZADO_UP, observacion='')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertContains(respuesta, 'Confirmar Rechazado en UP', status_code=400)
 
     def test_detalle_de_una_propuesta_ya_verificado_no_ofrece_decidir(self):
         propuesta = self.crear_propuesta('pant2')

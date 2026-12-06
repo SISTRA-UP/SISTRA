@@ -43,7 +43,7 @@
         {% if filas %}
         <div class="vi-card overflow-hidden">
             <div class="table-responsive">
-                <table class="table vi-table align-middle">
+                <table class="table vi-table vi-table-lista align-middle">
                     <caption class="visually-hidden">{% if vista == 'pendientes' %}Cargues por verificar{% else %}Cargues verificados{% endif %}</caption>
                     <thead>
                         <tr>
@@ -64,15 +64,15 @@
                             <td>{{ fila.propuesta.fecha_ultimo_cargue|date:"d/m/Y H:i" }}</td>
                             {% if vista == 'verificados' %}<td>{{ fila.propuesta.resultado_ultimo_cargue }}</td>{% endif %}
                             <td>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <a class="btn btn-sm btn-vi-outline"
+                                <div class="vi-acciones">
+                                    <a class="vi-detalle-btn"
                                        href="{% url 'cargue_up:verificacion_propuesta_detalle' fila.propuesta.pk %}">
                                         {% if vista == 'verificados' %}Corregir verificación{% else %}Ver detalle{% endif %}
                                     </a>
                                     {% if vista == 'pendientes' %}
-                                    <button type="button" class="btn btn-sm btn-vi-navy"
+                                    <button type="button" class="vi-detalle-btn"
                                             data-bs-toggle="modal" data-bs-target="#modal-apr-{{ fila.propuesta.pk }}">Aprobado en UP</button>
-                                    <button type="button" class="btn btn-sm btn-vi-red"
+                                    <button type="button" class="vi-detalle-btn"
                                             data-bs-toggle="modal" data-bs-target="#modal-rec-{{ fila.propuesta.pk }}">Rechazado en UP</button>
                                     {% endif %}
                                 </div>
@@ -108,7 +108,7 @@
         {% if vista == 'pendientes' %}
         {% for fila in filas %}
         <div class="modal fade vi-modal" id="modal-apr-{{ fila.propuesta.pk }}" tabindex="-1" aria-labelledby="titulo-apr-{{ fila.propuesta.pk }}" aria-hidden="true">
-            <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
                 <div class="modal-header">
                     <h2 class="modal-title h5" id="titulo-apr-{{ fila.propuesta.pk }}">Aprobado en UP</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -120,7 +120,7 @@
             </div></div>
         </div>
         <div class="modal fade vi-modal" id="modal-rec-{{ fila.propuesta.pk }}" tabindex="-1" aria-labelledby="titulo-rec-{{ fila.propuesta.pk }}" aria-hidden="true">
-            <div class="modal-dialog"><div class="modal-content">
+            <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
                 <div class="modal-header">
                     <h2 class="modal-title h5" id="titulo-rec-{{ fila.propuesta.pk }}">Rechazado en UP</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

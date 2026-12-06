@@ -189,19 +189,19 @@
 
 <!-- Modal de confirmación de envío (BRD paso 7) -->
 <div class="modal fade" id="modalConfirmarEnvio" tabindex="-1" aria-labelledby="modalEnvioLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalEnvioLabel">Confirmar envío de propuesta</h5>
+                <h2 class="modal-title" id="modalEnvioLabel">Confirmar envío de propuesta</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                ¿Estás seguro de que deseas enviar tu propuesta a revisión de tu Director?
-                Una vez enviada no podrás editarla hasta que el Director la revise.
+                <p class="mb-3">¿Estás seguro de que deseas enviar tu propuesta a revisión de tu Director?</p>
+                <p class="mb-0">Una vez enviada no podrás editarla hasta que el Director la revise.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Revisar antes</button>
-                <button type="button" id="btn-confirmar-envio" class="btn btn-primary">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Revisar antes</button>
+                <button type="button" id="btn-confirmar-envio" class="sistra-btn-confirmar">
                     Sí, enviar propuesta
                 </button>
             </div>

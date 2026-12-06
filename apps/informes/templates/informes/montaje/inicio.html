@@ -250,19 +250,19 @@
 
 <!-- Modal de confirmación antes de enviar -->
 <div class="modal fade" id="modalConfirmarEnvio" tabindex="-1" aria-labelledby="modalConfirmarEnvioLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--sistra-borde, #E3E6EC);">
-            <div class="modal-header" style="border-bottom: 1px solid var(--sistra-borde, #E3E6EC); padding: 24px;">
-                <h5 class="modal-title fw-bold" id="modalConfirmarEnvioLabel" style="font-size: 19px; color: var(--sistra-texto, #1F2430);">Confirmar envío</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalConfirmarEnvioLabel">Confirmar envío de informe</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body" style="padding: 24px;">
-                <p style="font-size: 15px; color: var(--sistra-texto, #1F2430);">¿Estás seguro de que deseas enviar el informe a revisión?</p>
-                <p class="text-muted small" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">Una vez enviado, no podrás modificarlo hasta que el Director tome una decisión.</p>
+            <div class="modal-body">
+                <p class="mb-3">¿Estás seguro de que deseas enviar tu informe a revisión de tu Director?</p>
+                <p class="mb-0">Una vez enviado no podrás modificarlo hasta que el Director tome una decisión.</p>
             </div>
-            <div class="modal-footer" style="border-top: 1px solid var(--sistra-borde, #E3E6EC); padding: 24px;">
-                <button type="button" class="btn px-4" data-bs-dismiss="modal" style="background-color: var(--sistra-gris, #E8EAF0); color: var(--sistra-gris-texto, #2A3040); border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">No, revisar</button>
-                <button type="button" class="btn px-4" id="btn-confirmar-envio" style="background-color: var(--sistra-rojo, #AD3333); color: #FFFFFF; border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">Sí, enviar</button>
+            <div class="modal-footer">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Revisar antes</button>
+                <button type="button" class="sistra-btn-confirmar" id="btn-confirmar-envio">Sí, enviar informe</button>
             </div>
         </div>
     </div>
@@ -270,19 +270,19 @@
 
 <!-- Modal de confirmación para cancelar -->
 <div class="modal fade" id="modalConfirmarCancelar" tabindex="-1" aria-labelledby="modalConfirmarCancelarLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--sistra-borde, #E3E6EC);">
-            <div class="modal-header" style="border-bottom: 1px solid var(--sistra-borde, #E3E6EC); padding: 24px;">
-                <h5 class="modal-title fw-bold" id="modalConfirmarCancelarLabel" style="font-size: 19px; color: var(--sistra-texto, #1F2430);">Cancelar</h5>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalConfirmarCancelarLabel">Descartar cambios</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
-            <div class="modal-body" style="padding: 24px;">
-                <p style="font-size: 15px; color: var(--sistra-texto, #1F2430);">Tienes cambios sin guardar. ¿Seguro que deseas cancelar?</p>
-                <p class="text-muted small" style="font-size: 13px; color: var(--sistra-texto-suave, #4B5263);">Perderás los cambios no guardados.</p>
+            <div class="modal-body">
+                <p class="mb-3">Tienes cambios sin guardar. ¿Seguro que deseas cancelar?</p>
+                <p class="mb-0">Perderás los cambios no guardados.</p>
             </div>
-            <div class="modal-footer" style="border-top: 1px solid var(--sistra-borde, #E3E6EC); padding: 24px;">
-                <button type="button" class="btn px-4" data-bs-dismiss="modal" style="background-color: var(--sistra-gris, #E8EAF0); color: var(--sistra-gris-texto, #2A3040); border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">Volver</button>
-                <button type="button" class="btn px-4" id="btn-confirmar-cancelar" style="background-color: var(--sistra-rojo, #AD3333); color: #FFFFFF; border-radius: 8px; min-height: 44px; font-weight: 600; border: none;">Sí, cancelar</button>
+            <div class="modal-footer">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Volver</button>
+                <button type="button" class="sistra-btn-confirmar" id="btn-confirmar-cancelar">Sí, descartar</button>
             </div>
         </div>
     </div>
