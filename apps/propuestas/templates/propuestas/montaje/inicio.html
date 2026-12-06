@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load formularios_administrables observaciones %}
 
 {% block titulo %}
     Montaje de Propuesta de Trabajo Social · SISTRA-UP
@@ -22,7 +23,7 @@
                 {% elif propuesta.estado == 'En revisión' %}
                     <span class="badge bg-warning text-dark fs-6">En revisión</span>
                 {% elif propuesta.estado == 'Requiere modificación' %}
-                    <span class="badge bg-info text-dark fs-6">Requiere modificación</span>
+                    <span class="badge fs-6" style="background: #FFE8D6; color: #8F3E00;">Requiere modificación</span>
                 {% elif propuesta.estado == 'Aprobado' %}
                     <span class="badge bg-success fs-6">Aprobado</span>
                 {% else %}
@@ -41,17 +42,23 @@
         </div>
     {% else %}
 
-        {% if observacion_director %}
-            <div class="alert alert-warning shadow-sm border-warning">
-                <h5 class="alert-heading fw-bold">Observaciones del Director (Requiere Modificación)</h5>
-                <p class="mb-0">{{ observacion_director|linebreaksbr }}</p>
+        {% if rechazo %}
+            <div class="alert alert-danger shadow-sm">
+                <p class="fw-bold mb-1">La propuesta fue rechazada. Puedes crear una nueva.</p>
+                {% if rechazo.tipo_rechazo %}<p class="mb-1">Tipo de rechazo: {{ rechazo.tipo_rechazo.nombre }}</p>{% endif %}
+                {% if rechazo.observacion %}<p class="mb-2">{{ rechazo.observacion|linebreaksbr }}</p>{% endif %}
+                <a class="btn btn-primary btn-sm" href="#form-propuesta">Crear nueva propuesta</a>
             </div>
         {% endif %}
+
+        {# Lo que pidió el Director: resumen arriba y cada observación debajo de su campo. #}
+        {% observaciones_vigentes form.instance as obs %}
+        {% include 'seguimiento/_resumen_observaciones.html' with que='propuesta' %}
 
         {% if bloqueado %}
             <div class="alert alert-info shadow-sm">
                 <i class="bi bi-info-circle me-1"></i>
-                Esta propuesta está actualmente en estado <strong>«{{ propuesta.estado }}»</strong> y se encuentra bloqueada para edición.
+                Esta propuesta está actualmente en estado <strong>{{ propuesta.estado }}</strong> y se encuentra bloqueada para edición.
             </div>
         {% endif %}
 
@@ -116,218 +123,37 @@
                 </div>
             {% endif %}
 
-            <!-- Sección 1: Información General -->
+            {# D4: las secciones y los campos salen de Parametrización › Formularios. #}
+            {% for numero, titulo, campos in form.secciones %}
             <div class="card shadow-sm mb-4">
                 <div class="card-header bg-primary text-white fw-semibold">
-                    1. Información General del Proyecto
+                    {{ numero }}. {{ titulo }}
                 </div>
                 <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.titulo.id_for_label }}" class="form-label fw-bold">
-                            {{ form.titulo.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.titulo }}
-                        {% if form.titulo.errors %}
-                            <div class="text-danger small mt-1">{{ form.titulo.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-6 col-sm-12">
-                            <label for="{{ form.entidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.entidad.label }} <span class="text-danger">*</span>
+                    <div class="row g-3">
+                        {% for campo in campos %}
+                        {% with nota=obs|observacion_del_campo:campo.name %}
+                        <div class="{% if campo.field.config.tipo == 'texto_largo' or campo.field.config.fijo %}col-12{% else %}col-md-6 col-sm-12{% endif %}{% if nota %} campo-a-corregir{% endif %}">
+                            <label for="{{ campo.id_for_label }}" class="form-label fw-bold">
+                                {{ campo.label }}{% if campo.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
                             </label>
-                            {{ form.entidad }}
-                            {% if form.entidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.entidad.errors.0 }}</div>
+                            {% if nota %}{% include 'seguimiento/_nota_campo.html' with autor=obs.autor %}{% endif %}
+                            {{ campo }}
+                            {% with ayuda=form|ayuda_del_campo:campo %}
+                            {% if ayuda or campo.field.config.minimo_caracteres %}
+                            <div class="form-text">{{ ayuda }}{% if campo.field.config.minimo_caracteres %} <span data-contador-de="{{ campo.id_for_label }}">{{ campo.value|default_if_none:""|length|default:"0" }}</span> escritos.{% endif %}</div>
+                            {% endif %}
+                            {% endwith %}
+                            {% if campo.errors %}
+                                <div class="text-danger small mt-1">{{ campo.errors.0 }}</div>
                             {% endif %}
                         </div>
-                        <div class="col-md-6 col-sm-12">
-                            <label for="{{ form.sector_entidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.sector_entidad.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.sector_entidad }}
-                            {% if form.sector_entidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.sector_entidad.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4 col-sm-12">
-                            <label for="{{ form.sector.id_for_label }}" class="form-label fw-bold">
-                                {{ form.sector.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.sector }}
-                            {% if form.sector.errors %}
-                                <div class="text-danger small mt-1">{{ form.sector.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-6">
-                            <label for="{{ form.fecha_inicio.id_for_label }}" class="form-label fw-bold">
-                                {{ form.fecha_inicio.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.fecha_inicio }}
-                            {% if form.fecha_inicio.errors %}
-                                <div class="text-danger small mt-1">{{ form.fecha_inicio.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-6">
-                            <label for="{{ form.fecha_fin.id_for_label }}" class="form-label fw-bold">
-                                {{ form.fecha_fin.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.fecha_fin }}
-                            {% if form.fecha_fin.errors %}
-                                <div class="text-danger small mt-1">{{ form.fecha_fin.errors.0 }}</div>
-                            {% endif %}
-                        </div>
+                        {% endwith %}
+                        {% endfor %}
                     </div>
                 </div>
             </div>
-
-            <!-- Sección 2: Ubicación y Población -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    2. Ubicación y Caracterización de la Población
-                </div>
-                <div class="card-body">
-                    <div class="row g-3 mb-3">
-                        <div class="col-md-4 col-sm-12">
-                            <label for="{{ form.zona.id_for_label }}" class="form-label fw-bold">
-                                {{ form.zona.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.zona }}
-                            {% if form.zona.errors %}
-                                <div class="text-danger small mt-1">{{ form.zona.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-12">
-                            <label for="{{ form.area.id_for_label }}" class="form-label fw-bold">
-                                {{ form.area.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.area }}
-                            {% if form.area.errors %}
-                                <div class="text-danger small mt-1">{{ form.area.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                        <div class="col-md-4 col-sm-12">
-                            <label for="{{ form.unidad.id_for_label }}" class="form-label fw-bold">
-                                {{ form.unidad.label }} <span class="text-danger">*</span>
-                            </label>
-                            {{ form.unidad }}
-                            {% if form.unidad.errors %}
-                                <div class="text-danger small mt-1">{{ form.unidad.errors.0 }}</div>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.poblacion_beneficiada.id_for_label }}" class="form-label fw-bold">
-                            {{ form.poblacion_beneficiada.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.poblacion_beneficiada }}
-                        {% if form.poblacion_beneficiada.errors %}
-                            <div class="text-danger small mt-1">{{ form.poblacion_beneficiada.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.identificacion_poblacion.id_for_label }}" class="form-label fw-bold">
-                            {{ form.identificacion_poblacion.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.identificacion_poblacion }}
-                        {% if form.identificacion_poblacion.errors %}
-                            <div class="text-danger small mt-1">{{ form.identificacion_poblacion.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección 3: Formulación y Diagnóstico -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    3. Formulación y Diagnóstico del Proyecto
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.resena_historica.id_for_label }}" class="form-label fw-bold">
-                            {{ form.resena_historica.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.resena_historica }}
-                        {% if form.resena_historica.errors %}
-                            <div class="text-danger small mt-1">{{ form.resena_historica.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.identificacion_necesidad.id_for_label }}" class="form-label fw-bold">
-                            {{ form.identificacion_necesidad.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.identificacion_necesidad }}
-                        {% if form.identificacion_necesidad.errors %}
-                            <div class="text-danger small mt-1">{{ form.identificacion_necesidad.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.justificacion.id_for_label }}" class="form-label fw-bold">
-                            {{ form.justificacion.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.justificacion }}
-                        {% if form.justificacion.errors %}
-                            <div class="text-danger small mt-1">{{ form.justificacion.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.objetivos.id_for_label }}" class="form-label fw-bold">
-                            {{ form.objetivos.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.objetivos }}
-                        {% if form.objetivos.errors %}
-                            <div class="text-danger small mt-1">{{ form.objetivos.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección 4: Metodología e Impacto -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-header bg-primary text-white fw-semibold">
-                    4. Metodología e Impacto Esperado
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <label for="{{ form.referente_teorico.id_for_label }}" class="form-label fw-bold">
-                            {{ form.referente_teorico.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.referente_teorico }}
-                        {% if form.referente_teorico.errors %}
-                            <div class="text-danger small mt-1">{{ form.referente_teorico.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.propuesta_social.id_for_label }}" class="form-label fw-bold">
-                            {{ form.propuesta_social.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.propuesta_social }}
-                        {% if form.propuesta_social.errors %}
-                            <div class="text-danger small mt-1">{{ form.propuesta_social.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="{{ form.impacto_social.id_for_label }}" class="form-label fw-bold">
-                            {{ form.impacto_social.label }} <span class="text-danger">*</span>
-                        </label>
-                        {{ form.impacto_social }}
-                        {% if form.impacto_social.errors %}
-                            <div class="text-danger small mt-1">{{ form.impacto_social.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
+            {% endfor %}
 
             <!-- Botones de Acción -->
             {% if not bloqueado %}
@@ -343,7 +169,7 @@
                             </button>
                             <!-- Enviar: abre modal de confirmación (paso 7 del flujo) -->
                             <button type="button" id="btn-abrir-modal-enviar"
-                                    class="btn btn-success px-4" {% if progreso < 100 %}disabled{% endif %}
+                                    class="btn btn-primary px-4" {% if progreso < 100 %}disabled{% endif %}
                                     data-bs-toggle="modal" data-bs-target="#modalConfirmarEnvio">
                                 Enviar propuesta
                             </button>
@@ -363,19 +189,19 @@
 
 <!-- Modal de confirmación de envío (BRD paso 7) -->
 <div class="modal fade" id="modalConfirmarEnvio" tabindex="-1" aria-labelledby="modalEnvioLabel" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="modalEnvioLabel">Confirmar envío de propuesta</h5>
+                <h2 class="modal-title" id="modalEnvioLabel">Confirmar envío de propuesta</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                ¿Estás seguro de que deseas enviar tu propuesta a revisión del Director de Carrera?
-                Una vez enviada no podrás editarla hasta que el Director la revise.
+                <p class="mb-3">¿Estás seguro de que deseas enviar tu propuesta a revisión de tu Director?</p>
+                <p class="mb-0">Una vez enviada no podrás editarla hasta que el Director la revise.</p>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Revisar antes</button>
-                <button type="button" id="btn-confirmar-envio" class="btn btn-success">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Revisar antes</button>
+                <button type="button" id="btn-confirmar-envio" class="sistra-btn-confirmar">
                     Sí, enviar propuesta
                 </button>
             </div>
@@ -385,6 +211,64 @@
 {% endblock %}
 
 {% block js %}
+{{ form.mapa_listas|json_script:"listas-propuesta" }}
+<script>
+// D4: «Mínimo N caracteres. N escritos.» se actualiza al escribir.
+document.querySelectorAll('[data-contador-de]').forEach(function (contador) {
+    var campo = document.getElementById(contador.dataset.contadorDe);
+    if (!campo) return;
+    campo.addEventListener('input', function () { contador.textContent = campo.value.length; });
+});
+</script>
+<script>
+// D3: listas que dependen de otra (Sector y Unidad dependen de Área). Las
+// opciones salen de Parametrización; aquí no hay listas escritas a mano.
+// Ningún <select> se deshabilita: un campo deshabilitado no se envía y borra el dato.
+(function () {
+    'use strict';
+    const nodo = document.getElementById('listas-propuesta');
+    if (!nodo) return;
+    const mapa = JSON.parse(nodo.textContent);
+    const VACIO = 'Selecciona una opción';
+
+    function etiquetaDeLista(clave) {
+        const select = document.querySelector('select[data-lista="' + clave + '"]');
+        const label = select ? document.querySelector('label[for="' + select.id + '"]') : null;
+        return label ? label.firstChild.textContent.trim() : clave;
+    }
+
+    function pintar(hija, valorPadre) {
+        const datos = mapa[hija.dataset.lista];
+        const actual = hija.value;
+        const anterior = Array.from(hija.options).find(o => o.value === actual && / \(valor anterior\)$/.test(o.textContent));
+        hija.innerHTML = '';
+        const vacia = document.createElement('option');
+        vacia.value = '';
+        vacia.textContent = valorPadre ? VACIO : 'Primero escoge ' + etiquetaDeLista(datos.depende_de);
+        hija.appendChild(vacia);
+        datos.opciones
+            .filter(o => valorPadre && (!o.padres.length || o.padres.includes(valorPadre)))
+            .forEach(o => {
+                const opcion = document.createElement('option');
+                opcion.value = o.valor;
+                opcion.textContent = o.valor;
+                hija.appendChild(opcion);
+            });
+        if (anterior) hija.appendChild(anterior);
+        hija.value = Array.from(hija.options).some(o => o.value === actual) ? actual : '';
+    }
+
+    document.querySelectorAll('select[data-depende-de]').forEach(hija => {
+        const padre = document.querySelector('select[data-lista="' + hija.dataset.dependeDe + '"]');
+        if (!padre) return;
+        pintar(hija, padre.value);
+        padre.addEventListener('change', () => {
+            pintar(hija, padre.value);
+            hija.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+})();
+</script>
 <script>
 (function() {
     'use strict';

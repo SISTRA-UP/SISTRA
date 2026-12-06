@@ -5,6 +5,7 @@ Solo el responsable de este requisito edita este archivo.
 
 from django import forms
 from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -15,6 +16,9 @@ from apps.personas.models import Director, DirectorCarrera
 # Un solo lugar para el dominio: lo define el login (SISTRA-13), que es quien lo exige.
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import ROL_ADMINISTRADOR, Estado, Permiso, Rol, RolPermiso
+from apps.usuarios.validadores import (
+    MSG_CEDULA, MSG_SIN_HTML, validar_cedula, validar_nombre_persona, validar_sin_html,
+)
 
 Usuario = get_user_model()
 
@@ -22,7 +26,8 @@ ROL_DIRECTOR = 'Director'
 
 # Los tres roles que exige la regla de negocio §3.6 (RG-01). No se renombran ni
 # se inactivan: el sistema los da por existentes.
-ROLES_BASE = ('Estudiante', 'Director', ROL_ADMINISTRADOR)
+ROL_ESTUDIANTE_BASE = 'Estudiante'
+ROLES_BASE = (ROL_ESTUDIANTE_BASE, 'Director', ROL_ADMINISTRADOR)
 
 # Lo mínimo que el rol Administrador tiene que conservar para poder deshacer un
 # cambio de permisos. Sin `rol.ver` no se llega a la lista; sin `rol.editar` no
@@ -74,6 +79,16 @@ class RolForm(forms.ModelForm):
         self._nombre_original = self.instance.nombre if self.instance.pk else None
         if not puede_asignar_permisos:
             del self.fields['permisos']
+        elif self._nombre_original == ROL_ESTUDIANTE_BASE:
+            # Pedido del PO (5/12/2026): los permisos del Estudiante son fijos.
+            # Se muestran, pero no se pueden cambiar.
+            self.fields['permisos'].initial = list(
+                Permiso.objects.filter(asignaciones__rol=self.instance).values_list(
+                    'id_permiso', flat=True
+                )
+            )
+            self.fields['permisos'].disabled = True
+            self.fields['permisos'].help_text = 'Los permisos del Estudiante son fijos.'
         elif self.instance.pk:
             self.fields['permisos'].initial = list(
                 Permiso.objects.filter(asignaciones__rol=self.instance).values_list(
@@ -102,7 +117,16 @@ class RolForm(forms.ModelForm):
         return elegidos
 
     def clean_nombre(self):
-        nombre = self.cleaned_data['nombre']
+        try:
+            nombre = validar_sin_html(self.cleaned_data['nombre'])
+        except ValidationError:
+            raise forms.ValidationError(MSG_SIN_HTML) from None
+        # H-11: «director» y «Director» son el mismo rol.
+        repetido = Rol.objects.filter(nombre__iexact=nombre)
+        if self.instance.pk:
+            repetido = repetido.exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise forms.ValidationError(f'Ya existe un rol llamado {repetido.first().nombre}.')
         if self._nombre_original in ROLES_BASE and nombre != self._nombre_original:
             raise forms.ValidationError(
                 f'{self._nombre_original} es un rol base del sistema: no se le puede '
@@ -118,6 +142,8 @@ class RolForm(forms.ModelForm):
         return rol
 
     def _sincronizar_permisos(self, rol):
+        if self._nombre_original == ROL_ESTUDIANTE_BASE:
+            return
         elegidos = {permiso.pk for permiso in self.cleaned_data['permisos']}
         actuales = set(
             RolPermiso.objects.filter(rol=rol).values_list('permiso_id', flat=True)
@@ -184,7 +210,7 @@ class UsuarioForm(forms.ModelForm):
         required=False,
         label='Carrera',
         empty_label='— ninguna —',
-        help_text='Obligatoria si el rol es Director: solo puede haber un Director activo por carrera.',
+        help_text='Obligatoria si el rol es Director. Una carrera puede tener varios Directores.',
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
 
@@ -200,9 +226,11 @@ class UsuarioForm(forms.ModelForm):
         help_texts = {
             'correo_institucional': 'Con este correo entra al sistema (RG-14).',
         }
+        # Mismo mensaje que el resto de la regla (D10), también para la de 16.
+        error_messages = {'cedula': {'max_length': MSG_CEDULA}}
         widgets = {
-            'nombre': forms.TextInput(attrs={'class': 'form-control', 'autofocus': True}),
-            'cedula': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
+            'nombre': forms.TextInput(attrs={'class': 'form-control', 'autofocus': True, 'data-solo': 'nombre'}),
+            'cedula': forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric', 'data-solo': 'digitos', 'pattern': '[0-9]{5,15}', 'maxlength': 15, 'autocomplete': 'off'}),
             'correo_institucional': forms.EmailInput(attrs={'class': 'form-control'}),
             'rol': forms.Select(attrs={'class': 'form-select'}),
         }
@@ -219,9 +247,12 @@ class UsuarioForm(forms.ModelForm):
         self.contrasena_temporal = None
         # Un rol inactivo deja sin permisos a sus usuarios, así que no se ofrece;
         # el que ya tenga el usuario sí se conserva, para no romper la edición.
+        # Pedido del PO (5/12/2026): los estudiantes solo los carga el Director
+        # de su carrera, así que el administrador no ofrece el rol Estudiante.
+        self.fields['rol'].empty_label = 'Selecciona una opción'
         self.fields['rol'].queryset = Rol.objects.filter(
             Q(estado=Estado.ACTIVO) | Q(pk=self.instance.rol_id)
-        ).order_by('nombre')
+        ).exclude(Q(nombre=ROL_ESTUDIANTE_BASE) & ~Q(pk=self.instance.rol_id)).order_by('nombre')
         asignacion = self.asignacion_activa(self.instance) if self.instance.pk else None
         self._carrera_original = asignacion.carrera if asignacion else None
         if asignacion:
@@ -248,6 +279,33 @@ class UsuarioForm(forms.ModelForm):
             .select_related('carrera')
             .first()
         )
+
+    def clean_nombre(self):
+        """Solo letras y los signos de un nombre (pedido del cliente, 2/12/2026).
+
+        Igual que la cédula, un nombre guardado antes de la regla que no se cambia se deja pasar.
+        """
+        nombre = (self.cleaned_data.get('nombre') or '').strip()
+        if self.instance.pk and nombre == self.instance.nombre:
+            return nombre
+        try:
+            return validar_nombre_persona(nombre)
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0], code='nombre_invalido')
+
+    def clean_cedula(self):
+        """Solo números, de 5 a 15 dígitos (D10), igual que en el registro.
+
+        Una cédula que ya estaba guardada y no se cambia se deja pasar: si no,
+        un usuario creado antes de esta regla no se podría volver a editar.
+        """
+        cedula = (self.cleaned_data.get('cedula') or '').strip()
+        if self.instance.pk and cedula == self.instance.cedula:
+            return cedula
+        try:
+            return validar_cedula(cedula)
+        except ValidationError as error:
+            raise forms.ValidationError(error.messages[0], code='cedula_invalida')
 
     def clean_correo_institucional(self):
         """Solo el dominio institucional, y normalizado.
@@ -283,16 +341,7 @@ class UsuarioForm(forms.ModelForm):
             self.add_error('carrera', 'Un Director necesita la carrera que va a dirigir.')
             return datos
 
-        ocupada = DirectorCarrera.objects.filter(carrera=carrera, activo=True)
-        if self.instance.pk:
-            ocupada = ocupada.exclude(director__usuario=self.instance)
-        otra = ocupada.select_related('director__usuario').first()
-        if otra:
-            self.add_error(
-                'carrera',
-                f'{carrera.nombre} ya tiene un Director activo: {otra.director.usuario.nombre}. '
-                f'Cámbiale primero el rol o la carrera.',
-            )
+        # H-09: una carrera puede tener varios Directores; cada uno ve solo su carrera.
         return datos
 
     @transaction.atomic

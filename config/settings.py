@@ -38,6 +38,10 @@ ALLOWED_HOSTS = lista_de_entorno('DJANGO_ALLOWED_HOSTS')
 
 CSRF_TRUSTED_ORIGINS = lista_de_entorno('DJANGO_CSRF_TRUSTED_ORIGINS')
 
+# H-07: dirección de SISTRA para los correos (p. ej. https://sistra.ejemplo.edu.co).
+# Si no se define, se usa el primer origen https de DJANGO_CSRF_TRUSTED_ORIGINS.
+SISTRA_URL = os.environ.get('SISTRA_URL', '').strip()
+
 
 # Application definition
 
@@ -70,6 +74,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.usuarios.middleware.RenovarMarcadorSesionMiddleware',
     'apps.usuarios.middleware.CambioObligatorioContrasenaMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -87,6 +92,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.seguimiento.context_processors.notificaciones',
+                'apps.personas.context_processors.carreras_del_estudiante',
             ],
         },
     },
@@ -189,6 +196,12 @@ MEDIA_ROOT = BASE_DIR / 'documentos'
 # Cada petición del usuario vuelve a contar los 10 minutos desde cero.
 
 SESSION_COOKIE_AGE = 10 * 60  # segundos
+
+# R4: cookie aparte que dice «hubo sesión» para mostrar MSG-13-06 y auditar la
+# sesión vencida. Dura mucho más que la sesión para reconocerla aunque la persona
+# vuelva horas después (portátil cerrado); se borra al usarla y al cerrar sesión.
+SESSION_ACTIVITY_COOKIE_NAME = 'sistra_hubo_sesion'
+SESSION_ACTIVITY_COOKIE_AGE = 30 * 24 * 60 * 60  # 30 días
 
 SESSION_SAVE_EVERY_REQUEST = True
 LOGIN_URL = 'usuarios:login'

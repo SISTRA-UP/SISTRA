@@ -1,15 +1,17 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 
-{% block titulo %}SISTRA-02 · Aprobación de propuestas{% endblock %}
+{% block titulo %}Aprobación de propuestas · SISTRA-UP{% endblock %}
 
 {% block css %}
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+{% load static %}
+<link rel="stylesheet" href="{% static 'css/bandeja_aprobacion.css' %}">
 <style>
     /* ==========================================================================
        ESTILOS OFICIALES SISTRA-02 · FIGMA MOCKUP & COMPATIBILIDAD BOOTSTRAP 5
        ========================================================================== */
     :root {
-        --sistra-blue: #1B3A8A;
+        --sistra-blue: #003366;
         --sistra-dark: #1F2430;
         --sistra-muted: #4B5263;
         --sistra-border: #E3E6EC;
@@ -22,107 +24,38 @@
 
     body {
         margin: 0;
-        font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif !important;
         color: var(--sistra-dark);
         background-color: var(--sistra-bg);
     }
 
-    /* Layout principal */
-    .sistra-contenedor {
-        min-height: 850px;
-        background: var(--sistra-bg);
-        padding: 28px 32px;
-        box-sizing: border-box;
-        display: flex;
-        flex-direction: column;
-        gap: 20px;
-    }
+    /* La bandeja usa static/css/bandeja_aprobacion.css (el mismo diseño que informes).
+       Aquí quedan solo los estilos de las ventanas de propuestas. */
 
-    /* Encabezado */
-    .subtitulo-modulo {
-        font-size: 13px;
-        color: var(--sistra-muted);
-        font-weight: 500;
-    }
-    .titulo-modulo {
-        margin: 4px 0 0;
-        font-size: 28px;
-        font-weight: 600;
-        color: var(--sistra-dark);
-    }
-
-    /* Barra de filtros y acciones superiores */
-    .card-filtros {
-        background: #fff;
-        border: 1px solid var(--sistra-border);
-        border-radius: 10px;
-        padding: 16px 20px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 16px;
-        align-items: center;
-        justify-content: space-between;
-    }
-    .fr {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        flex-wrap: wrap;
-    }
-
-    /* Input con icono de lupa */
-    .q {
-        position: relative;
-        display: flex;
-        align-items: center;
-        margin: 0;
-    }
-    .q svg {
-        position: absolute;
-        left: 12px;
-        pointer-events: none;
-    }
-    .q input {
-        height: 40px;
-        width: 380px;
-        padding: 0 12px 0 36px;
-        border: 1px solid var(--sistra-border-dark);
-        border-radius: 6px;
-        font: 14px 'IBM Plex Sans', system-ui, sans-serif;
-        color: var(--sistra-dark);
-        background: #fff;
-        box-sizing: border-box;
-    }
-    .q input:focus, .se:focus, .ta:focus {
-        outline: none;
-        border-color: var(--sistra-blue);
-        box-shadow: 0 0 0 3px rgba(27, 58, 138, 0.15);
-    }
-
-    /* Selectores */
+    /* Selectores y campos de las ventanas */
     .se, select.se {
         height: 40px !important;
         padding: 0 12px;
         border: 1px solid var(--sistra-border-dark);
         border-radius: 6px;
-        font: 14px 'IBM Plex Sans', system-ui, sans-serif;
+        font-family: inherit; font-size: 14px;
         background: #fff;
         color: var(--sistra-dark);
         cursor: pointer;
         box-sizing: border-box;
     }
-    .w select.se {
-        width: 100%;
-        height: 40px !important;
+    .se:focus, .ta:focus {
+        outline: none;
+        border-color: var(--sistra-blue);
+        box-shadow: 0 0 0 3px rgba(0, 51, 102, 0.15);
     }
 
-    /* Botones estándar del mockup */
+    /* Botones de las ventanas (Reintentar, Descargar) */
     .b {
         height: 38px;
         padding: 0 14px;
         border: 0;
         border-radius: 6px;
-        font: 500 13px 'IBM Plex Sans', system-ui, sans-serif;
+        font-family: inherit; font-size: 14px; font-weight: 500;
         color: #fff;
         cursor: pointer;
         white-space: nowrap;
@@ -130,87 +63,16 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        transition: opacity 0.15s ease, background-color 0.15s ease;
         text-decoration: none;
         box-sizing: border-box;
     }
-    .b:hover:not(:disabled) {
-        opacity: 0.92;
-        color: #fff;
-    }
-    .b.v { background: var(--sistra-green); }
-    .b.o { background: var(--sistra-yellow); color: #2E2100; }
-    .b.x { background: var(--sistra-red); }
+    .b:hover:not(:disabled) { opacity: 0.92; color: #fff; }
     .b.p { background: var(--sistra-blue); }
     .b.g { background: #E8EAF0; color: #2A3040; }
     .b.g:hover:not(:disabled) { background: #DDE1EA; color: #2A3040; }
-    .b.l { background: #E3EDFC; color: #174FA3; }
-    .b.l:hover:not(:disabled) { background: #D0E2FA; color: #174FA3; }
-    .b:disabled {
-        opacity: .45;
-        cursor: not-allowed;
-    }
+    .b:disabled { opacity: .45; cursor: not-allowed; }
 
-    /* Tabla con Grid del Mockup */
-    .tabla-contenedor {
-        position: relative;
-        background: #F5F6F9;
-        border: 1px solid #D5D9E2;
-        border-radius: 10px;
-        overflow-x: auto;
-    }
-    /* Indicador mientras la tabla se recarga (BRD: estado de carga). */
-    .tabla-cargando {
-        position: absolute;
-        inset: 0;
-        display: none;
-        align-items: flex-start;
-        justify-content: center;
-        padding-top: 80px;
-        gap: 10px;
-        background: rgba(245, 246, 249, .85);
-        z-index: 2;
-    }
-    .tabla-cargando.activo { display: flex; }
-    .tabla-grid {
-        min-width: 1290px;
-    }
-    .r {
-        display: grid;
-        grid-template-columns: 40px 90px 220px minmax(220px, 1fr) 100px 140px 420px;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 20px;
-        border-top: 1px solid var(--sistra-border);
-        font-size: 14px;
-        transition: background-color 0.15s ease;
-    }
-    .r:hover:not(.h) {
-        filter: brightness(0.98);
-    }
-    .h {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--sistra-muted);
-        text-transform: uppercase;
-        letter-spacing: .04em;
-        background: #E8EAF0;
-        border-top: 0;
-        padding-top: 14px;
-        padding-bottom: 14px;
-    }
-
-    /* Degradados oficiales del semáforo en fila */
-    .gv { background: linear-gradient(90deg, #CFEBD8, #F3FAF5); }
-    .ga { background: linear-gradient(90deg, #FBE7A6, #FFF8E0); }
-    .gr { background: linear-gradient(90deg, #F6C5BF, #FDF0EE); }
-    .r.neutro { background: #fff; }
-
-    /* Textos en celdas */
-    .n { font-weight: 600; color: var(--sistra-dark); }
-    .t { font-size: 13px; color: var(--sistra-muted); margin-top: 2px; }
-
-    /* Badges de Estado */
+    /* Texto de estado dentro de las ventanas */
     .s {
         display: inline-block;
         padding: 4px 10px;
@@ -219,83 +81,6 @@
         font-weight: 600;
         text-align: center;
     }
-    .s.e { background: #FFF1C2; color: #6B4A00; }
-    .s.ap { background: #DDF3E4; color: #14612F; }
-    .s.re { background: #FBE3E0; color: #8E1C12; }
-    .s.mo { background: #FFE8D6; color: #8F3E00; }
-
-    /* Control deslizante de 3 estados (Slider) */
-    .ac {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        justify-content: flex-end;
-    }
-    .sl {
-        display: flex;
-        gap: 2px;
-        padding: 2px;
-        border: 1px solid var(--sistra-border-dark);
-        border-radius: 999px;
-        background: #fff;
-    }
-    .sl button {
-        border: 0;
-        border-radius: 999px;
-        height: 32px;
-        padding: 0 12px;
-        background: none;
-        color: var(--sistra-muted);
-        font: 500 12px 'IBM Plex Sans', system-ui, sans-serif;
-        cursor: pointer;
-        transition: background-color 0.15s ease, color 0.15s ease;
-    }
-    .sl button:hover:not(:disabled) {
-        color: var(--sistra-dark);
-    }
-    .sl .r1 { background: var(--sistra-red) !important; color: #fff !important; font-weight: 600; }
-    .sl .y1 { background: var(--sistra-yellow) !important; color: #2E2100 !important; font-weight: 600; }
-    .sl .g1 { background: var(--sistra-green) !important; color: #fff !important; font-weight: 600; }
-    .sl button:disabled { cursor: not-allowed; }
-
-    /* Checkbox estilo Figma */
-    input[type=checkbox] {
-        width: 18px;
-        height: 18px;
-        accent-color: var(--sistra-blue);
-        cursor: pointer;
-    }
-    input[type=checkbox]:disabled {
-        cursor: not-allowed;
-        opacity: 0.4;
-    }
-
-    /* Muestras de la leyenda inferior */
-    .sw {
-        display: inline-block;
-        width: 28px;
-        height: 12px;
-        border-radius: 3px;
-        vertical-align: -1px;
-        margin: 0 6px 0 14px;
-        border: 1px solid rgba(0,0,0,0.06);
-    }
-
-    /* Banners de notificación */
-    .bn {
-        border-radius: 8px;
-        padding: 12px 16px;
-        font-size: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        margin-bottom: 8px;
-    }
-    .bn.bn-amarillo { background: #FFF1C2; color: #4A3300; border: 1px solid #F2B01E; }
-    .bn.bn-rojo { background: #FBE3E0; color: #8E1C12; border: 1px solid #B42318; }
-    .bn.bn-verde { background: #E6F5EA; color: #14612F; border: 1px solid #1E7D3E; }
-
     /* ==========================================================================
        ESTILOS PARA LOS MODALES DE FIGMA (Ver Detalle, Decisiones, Reactivar)
        ========================================================================== */
@@ -343,7 +128,7 @@
         border: 1px solid #D5D9E2;
         border-radius: 6px;
         background: #F5F6F9;
-        font: 14px 'IBM Plex Sans', system-ui, sans-serif;
+        font-family: inherit; font-size: 14px;
         color: var(--sistra-dark);
     }
     textarea.ro {
@@ -356,7 +141,7 @@
         padding: 10px 12px;
         border: 1px solid var(--sistra-border-dark);
         border-radius: 6px;
-        font: 14px 'IBM Plex Sans', system-ui, sans-serif;
+        font-family: inherit; font-size: 14px;
         resize: none;
         color: var(--sistra-dark);
     }
@@ -385,7 +170,7 @@
         text-align: center;
         line-height: 16px;
     }
-    .n {
+    .w .n {
         font-size: 12px;
         color: var(--sistra-muted);
         text-align: right;
@@ -440,251 +225,206 @@
 {% endblock %}
 
 {% block contenido %}
-<div class="sistra-contenedor">
-    {# Título y Breadcrumb oficial #}
-    <div>
-        <div class="subtitulo-modulo">
-            SISTRA-02 · Aprobación de propuesta
-            {% if carrera %}
-                · <span class="fw-semibold text-dark">{{ carrera.nombre }}</span>
-            {% endif %}
+<div class="bandeja">
+    {% include 'bandeja/_encabezado.html' with titulo='Aprobación de propuestas' descripcion='Consulta y evalúa las propuestas de los estudiantes de tu carrera.' %}
+
+    {# Barra de búsqueda y filtros (izquierda) y acciones masivas (derecha) #}
+    <div class="bandeja-filtros">
+        <form method="get" data-busqueda-en-vivo class="bandeja-fila-filtros" id="form-filtros">
+            <label class="bandeja-buscar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5263" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="M20 20l-4-4"></path>
+                </svg>
+                <input type="text" name="buscar" id="txt-busq-gen" value="{{ request.GET.buscar|default:'' }}"
+                       aria-label="Buscar por nombre, cédula, código o título"
+                       placeholder="Buscar por nombre, cédula, código o título">
+            </label>
+
+            <select name="estado" id="cmb-est" class="bandeja-se" aria-label="Filtrar por estado">
+                <option value="">Estado: Todos</option>
+                <option value="En revisión" {% if request.GET.estado == 'En revisión' %}selected{% endif %}>En revisión</option>
+                <option value="Aprobado" {% if request.GET.estado == 'Aprobado' %}selected{% endif %}>Aprobado</option>
+                <option value="Requiere modificación" {% if request.GET.estado == 'Requiere modificación' %}selected{% endif %}>Requiere modificación</option>
+                <option value="Rechazado" {% if request.GET.estado == 'Rechazado' %}selected{% endif %}>Rechazado</option>
+            </select>
+
+            <select name="semaforo" id="cmb-dias" class="bandeja-se" aria-label="Filtrar por semáforo y días">
+                <option value="">Semáforo: Todos</option>
+                <option value="verde" {% if request.GET.semaforo == 'verde' %}selected{% endif %}>0 a {{ limite_verde|default:7 }} días - Verde</option>
+                <option value="amarillo" {% if request.GET.semaforo == 'amarillo' %}selected{% endif %}>{{ limite_verde|add:1|default:8 }} a {{ limite_amarillo|default:14 }} días - Amarillo</option>
+                <option value="rojo" {% if request.GET.semaforo == 'rojo' %}selected{% endif %}>{{ limite_rojo|default:15 }}+ días - Rojo</option>
+            </select>
+
+            <button type="submit" class="bandeja-b bandeja-b-rojo">Buscar</button>
+            <a href="{% url 'propuestas:aprobacion' %}" class="bandeja-b bandeja-b-gris" title="Limpiar todos los filtros" id="btn-limpiar">Limpiar filtros</a>
+        </form>
+
+        <div class="bandeja-fila-filtros">
+            <span class="bandeja-contador" id="contador-seleccionadas">0 seleccionadas</span>
+            <button type="button" class="bandeja-b bandeja-b-verde" id="btn-masivo-aprobar" data-accion="aprobar" disabled>Aprobar seleccionados</button>
+            <button type="button" class="bandeja-b bandeja-b-rojo-fuerte" id="btn-masivo-rechazar" data-accion="rechazar" disabled>Rechazar seleccionados</button>
+            <button type="button" class="bandeja-b bandeja-b-azul" id="btn-masivo-reactivar" data-accion="reactivar" disabled>Reactivar seleccionados</button>
         </div>
-        <h1 class="titulo-modulo">Aprobación de propuestas</h1>
     </div>
 
-    {# Banners de mensajes oficiales del sistema #}
-
-        {# Barra de búsqueda, filtros y botones masivos (Mockup 1:1) #}
-        <div class="card-filtros">
-            {# Izquierda: Buscador y filtros #}
-            <form method="get" class="fr" id="form-filtros">
-                <label class="q">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5263" stroke-width="2" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <path d="M20 20l-4-4"></path>
-                    </svg>
-                    <input type="text" name="buscar" id="txt-busq-gen" value="{{ request.GET.buscar|default:'' }}"
-                           aria-label="Buscar por nombre, cédula, código o título"
-                           placeholder="Buscar por nombre, cédula, código o título">
-                </label>
-
-                <select name="estado" id="cmb-est" class="se" aria-label="Filtrar por estado">
-                    <option value="">Estado: Todos</option>
-                    <option value="En revisión" {% if request.GET.estado == 'En revisión' %}selected{% endif %}>En revisión</option>
-                    <option value="Aprobado" {% if request.GET.estado == 'Aprobado' %}selected{% endif %}>Aprobado</option>
-                    <option value="Requiere modificación" {% if request.GET.estado == 'Requiere modificación' %}selected{% endif %}>Requiere modificación</option>
-                    <option value="Rechazado" {% if request.GET.estado == 'Rechazado' %}selected{% endif %}>Rechazado</option>
-                </select>
-
-                <select name="semaforo" id="cmb-dias" class="se" aria-label="Filtrar por semáforo y días">
-                    <option value="">Semáforo: Todos</option>
-                    <option value="verde" {% if request.GET.semaforo == 'verde' %}selected{% endif %}>0 a {{ limite_verde|default:7 }} días - Verde</option>
-                    <option value="amarillo" {% if request.GET.semaforo == 'amarillo' %}selected{% endif %}>{{ limite_verde|add:1|default:8 }} a {{ limite_amarillo|default:14 }} días - Amarillo</option>
-                    <option value="rojo" {% if request.GET.semaforo == 'rojo' %}selected{% endif %}>{{ limite_rojo|default:15 }}+ días - Rojo</option>
-                </select>
-
-                <a href="{% url 'propuestas:aprobacion' %}" class="b g" style="height: 40px;" title="Limpiar todos los filtros" id="btn-limpiar">
-                    Limpiar filtros
-                </a>
-            </form>
-
-            {# Derecha: Acciones masivas con casillas #}
-            <div class="fr">
-                <span id="contador-seleccionadas" style="font-size: 13px; color: var(--sistra-muted); margin-right: 4px;">
-                    0 seleccionadas
-                </span>
-                <button type="button" class="b v" id="btn-masivo-aprobar" data-accion="aprobar" style="height: 40px;" disabled>
-                    Aprobar Masivo
-                </button>
-                <button type="button" class="b x" id="btn-masivo-rechazar" data-accion="rechazar" style="height: 40px;" disabled>
-                    Rechazar Masivo
-                </button>
-                <button type="button" class="b p" id="btn-masivo-reactivar" data-accion="reactivar" style="height: 40px;" disabled>
-                    Reactivar Masivo
-                </button>
-            </div>
+    {# Tabla: misma cuadrícula que la bandeja de informes #}
+    <div class="bandeja-tabla">
+        <div class="bandeja-cargando" id="tbl-cargando" role="status" aria-live="polite">
+            <span class="sp" style="width: 28px; height: 28px; border-width: 3px; border-color: #C9CEDA; border-top-color: #003366;"></span>
+            <div class="s">Cargando propuestas...</div>
         </div>
-
-        {# Tabla principal con estructura y diseño Figma #}
-        <div class="tabla-contenedor">
-            <div class="tabla-cargando" id="tbl-cargando" role="status" aria-live="polite">
-                <span class="sp" style="width: 28px; height: 28px; border-width: 3px; border-color: #C9CEDA; border-top-color: #1B3A8A;"></span>
-                <div class="s">Cargando propuestas...</div>
+        <div class="bandeja-grid" id="tbl-propuestas">
+            <div class="bandeja-r bandeja-h">
+                <input type="checkbox" id="chk-todos" aria-label="Seleccionar todos">
+                <div>Código</div>
+                <div>Cédula y estudiante</div>
+                <div>Título de la propuesta</div>
+                <div>Últ. modif.</div>
+                <div>Estado y días</div>
+                <div>Acciones</div>
             </div>
-            <div class="tabla-grid" id="tbl-propuestas">
-                {# Fila de encabezado #}
-                <div class="r h">
-                    <input type="checkbox" id="chk-todos" aria-label="Seleccionar todos">
-                    <div>Código</div>
-                    <div>Cédula y estudiante</div>
-                    <div>Título de la propuesta</div>
-                    <div>Últ. modif.</div>
-                    <div>Estado y días</div>
-                    <div style="text-align: right;">Acciones</div>
-                </div>
 
-                {# Filas de propuestas #}
-                {% for meta in propuestas_con_meta %}
-                    {% with prop=meta.propuesta sem=meta.semaforo %}
-                    <div class="r {% if sem.color == 'verde' %}gv{% elif sem.color == 'amarillo' %}ga{% elif sem.color == 'rojo' %}gr{% else %}neutro{% endif %}"
-                         id="fila-propuesta-{{ prop.pk }}" data-estado="{{ prop.estado }}" data-archivada="{{ prop.archivada|yesno:'true,false' }}">
-                        {# 1. Checkbox #}
-                        <div>
-                            <input type="checkbox" class="chk-fila" value="{{ prop.pk }}" data-estado="{{ prop.estado }}"
-                                   aria-label="Seleccionar {{ prop.codigo }}"
-                                   {% if meta.bloqueada_reversion %}disabled title="{{ meta.motivo_bloqueo }}"{% endif %}>
-                        </div>
-
-                        {# 2. Código #}
-                        <div class="fw-semibold font-monospace" style="color: var(--sistra-blue);">
-                            {{ prop.codigo }}
-                        </div>
-
-                        {# 3. Cédula y estudiante #}
-                        <div>
-                            <div class="n">{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}</div>
-                            <div class="t">C.C. {{ prop.proceso.estudiante_carrera.estudiante.usuario.cedula }}</div>
-                        </div>
-
-                        {# 4. Título de la propuesta #}
-                        <div>
-                            <div class="n" style="font-weight: 500;">{{ prop.titulo|default:"(Sin título registrado)" }}</div>
-                            <div class="t" style="font-size: 12px;">{{ prop.entidad|default:"Sin entidad especificada" }}</div>
-                        </div>
-
-                        {# 5. Última modificación #}
-                        <div style="font-size: 13px;">
-                            {{ prop.fecha_actualizacion|date:"d/m/Y"|default:prop.fecha_creacion|date:"d/m/Y"|default:"-" }}
-                        </div>
-
-                        {# 6. Estado y días #}
-                        <div>
-                            {% if prop.estado == 'En revisión' %}
-                                <span class="s e">En revisión</span>
-                                <div class="t">{{ sem.dias }} día{{ sem.dias|pluralize }}</div>
-                            {% elif prop.estado == 'Aprobado' %}
-                                <span class="s ap">Aprobado</span>
-                                <div class="t">
-                                    {% if meta.bloqueada_reversion %}
-                                        Finalizado · Cargado en UP
-                                    {% else %}
-                                        Finalizado (Detenido)
-                                    {% endif %}
-                                </div>
-                            {% elif prop.estado == 'Requiere modificación' %}
-                                <span class="s mo">Requiere modif.</span>
-                                <div class="t">{{ sem.dias }} día{{ sem.dias|pluralize }}</div>
-                            {% elif prop.estado == 'Rechazado' %}
-                                <span class="s re">Rechazado</span>
-                                <div class="t">Pausado en {{ sem.dias }} días</div>
-                            {% else %}
-                                <span class="s">{{ prop.estado }}</span>
-                            {% endif %}
-                        </div>
-
-                        {# 7. Acciones #}
-                        <div class="ac">
-                            {% if prop.estado == 'Rechazado' %}
-                                <button type="button" class="b l btn-detalle" data-id="{{ prop.pk }}">
-                                    Ver detalle
-                                </button>
-                                <button type="button" class="b p btn-reactivar"
-                                        data-id="{{ prop.pk }}"
-                                        data-codigo="{{ prop.codigo }}"
-                                        data-estudiante="{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}"
-                                        data-dias="{{ sem.dias }}">
-                                    Reactivar Propuesta
-                                </button>
-                            {% elif meta.bloqueada_reversion %}
-                                {# Bloqueada: cargue en UP, informe iniciado o esperando el reenvío del estudiante #}
-                                <div class="sl" style="opacity: .5;" role="radiogroup" aria-disabled="true" title="{{ meta.motivo_bloqueo }}">
-                                    <button type="button" role="radio" class="btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Rechazado</button>
-                                    <button type="button" role="radio" class="{% if prop.estado == 'Requiere modificación' %}y1 {% endif %}btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Modificar</button>
-                                    <button type="button" role="radio" class="{% if prop.estado != 'Requiere modificación' %}g1 {% endif %}btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Aprobado</button>
-                                </div>
-                                <button type="button" class="b l btn-detalle" data-id="{{ prop.pk }}">
-                                    Ver detalle
-                                </button>
-                            {% else %}
-                                {# Slider interactivo de 3 estados (EX-04) #}
-                                <div class="sl" role="radiogroup" aria-label="Cambiar estado {{ prop.codigo }}"
-                                     data-id="{{ prop.pk }}"
-                                     data-codigo="{{ prop.codigo }}"
-                                     data-estudiante="{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}"
-                                     data-estado="{{ prop.estado }}"
-                                     data-version="{{ prop.fecha_actualizacion.isoformat }}">
-                                    <button type="button" role="radio" aria-checked="{% if prop.estado == 'Rechazado' %}true{% else %}false{% endif %}"
-                                            class="btn-sl {% if prop.estado == 'Rechazado' %}r1{% endif %}"
-                                            data-target="Rechazado">
-                                        Rechazado
-                                    </button>
-                                    <button type="button" role="radio" aria-checked="{% if prop.estado == 'Requiere modificación' %}true{% else %}false{% endif %}"
-                                            class="btn-sl {% if prop.estado == 'Requiere modificación' %}y1{% endif %}"
-                                            data-target="Requiere modificación">
-                                        Modificar
-                                    </button>
-                                    <button type="button" role="radio" aria-checked="{% if prop.estado == 'Aprobado' %}true{% else %}false{% endif %}"
-                                            class="btn-sl {% if prop.estado == 'Aprobado' %}g1{% endif %}"
-                                            data-target="Aprobado">
-                                        Aprobado
-                                    </button>
-                                </div>
-                                <button type="button" class="b l btn-detalle" data-id="{{ prop.pk }}">
-                                    Ver detalle
-                                </button>
-                            {% endif %}
-                        </div>
+            {% for meta in propuestas_con_meta %}
+                {% with prop=meta.propuesta sem=meta.semaforo %}
+                <div class="bandeja-r {% if sem.color == 'verde' %}bandeja-verde{% elif sem.color == 'amarillo' %}bandeja-amarillo{% elif sem.color == 'rojo' %}bandeja-rojo{% else %}bandeja-neutra{% endif %}"
+                     id="fila-propuesta-{{ prop.pk }}" data-estado="{{ prop.estado }}" data-archivada="{{ prop.archivada|yesno:'true,false' }}">
+                    {# 1. Casilla #}
+                    <div>
+                        <input type="checkbox" class="chk-fila" value="{{ prop.pk }}" data-estado="{{ prop.estado }}"
+                               aria-label="Seleccionar {{ prop.codigo }}"
+                               {% if meta.bloqueada_reversion %}disabled title="{{ meta.motivo_bloqueo }}"{% endif %}>
                     </div>
-                    {% endwith %}
-                {% empty %}
-                    <div style="padding: 60px 20px; text-align: center; color: var(--sistra-muted);">
-                        <div style="width: 44px; height: 44px; border-radius: 50%; background: #E4EAF8; color: #1B3A8A; font-weight: 700; line-height: 44px; margin: 0 auto 10px; font-size: 16px;">i</div>
-                        {% if hay_filtros %}
-                            <div style="font-size: 15px; font-weight: 600; color: var(--sistra-dark); margin-bottom: 6px;">No se encontraron propuestas de {{ carrera.nombre|default:"la carrera" }} que coincidan con los criterios seleccionados</div>
-                            <p style="font-size: 13px; margin: 0 0 14px;">Puedes ajustar los filtros de búsqueda o restablecer la vista inicial.</p>
-                            <a href="{% url 'propuestas:aprobacion' %}" class="b g">Restablecer filtros</a>
+
+                    {# 2. Código #}
+                    <div class="bandeja-codigo">{{ prop.codigo }}</div>
+
+                    {# 3. Cédula y estudiante #}
+                    <div>
+                        <span class="bandeja-n">{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}</span>
+                        <span class="bandeja-t">C.C. {{ prop.proceso.estudiante_carrera.estudiante.usuario.cedula }}</span>
+                    </div>
+
+                    {# 4. Título de la propuesta #}
+                    <div>
+                        <span class="bandeja-n bandeja-titulo-celda">{{ prop.titulo|default:"(Sin título registrado)" }}</span>
+                        <span class="bandeja-t">{{ prop.entidad|default:"Sin entidad especificada" }}</span>
+                    </div>
+
+                    {# 5. Última modificación #}
+                    <div class="bandeja-fecha">
+                        {{ prop.fecha_actualizacion|date:"d/m/Y"|default:prop.fecha_creacion|date:"d/m/Y"|default:"-" }}
+                    </div>
+
+                    {# 6. Estado y días #}
+                    <div>
+                        {% if prop.estado == 'En revisión' %}
+                            <span class="bandeja-s bandeja-s-revision">En revisión</span>
+                            <span class="bandeja-t">{{ sem.dias }} día{{ sem.dias|pluralize }}</span>
+                        {% elif prop.estado == 'Aprobado' %}
+                            <span class="bandeja-s bandeja-s-aprobado">Aprobado</span>
+                            <span class="bandeja-t">{% if meta.bloqueada_reversion %}Finalizado · Cargado en UP{% else %}Finalizado (Detenido){% endif %}</span>
+                        {% elif prop.estado == 'Requiere modificación' %}
+                            <span class="bandeja-s bandeja-s-modificacion">Requiere modif.</span>
+                            <span class="bandeja-t">{{ sem.dias }} día{{ sem.dias|pluralize }}</span>
+                        {% elif prop.estado == 'Rechazado' %}
+                            <span class="bandeja-s bandeja-s-rechazado">Rechazado</span>
+                            <span class="bandeja-t">Pausado en {{ sem.dias }} días</span>
+                        {% elif prop.estado == 'Aprobado en UP' %}
+                            <span class="bandeja-s bandeja-s-aprobado">Aprobado en UP</span>
                         {% else %}
-                            <div style="font-size: 15px; font-weight: 600; color: var(--sistra-dark);">No tienes propuestas para revisar.</div>
+                            <span class="bandeja-s bandeja-s-neutro">{{ prop.estado }}</span>
                         {% endif %}
                     </div>
-                {% endfor %}
-            </div>
-        </div>
 
-        {# Pie de página con leyenda del semáforo y paginación #}
-        <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--sistra-muted); flex-wrap: wrap; gap: 10px;">
-            <div>
-                Semáforo en propuestas En revisión:
-                <span class="sw" style="background:#CFEBD8"></span>0 a {{ limite_verde|default:7 }} días
-                <span class="sw" style="background:#FBE7A6"></span>{{ limite_verde|add:1|default:8 }} a {{ limite_amarillo|default:14 }} días
-                <span class="sw" style="background:#F6C5BF"></span>{{ limite_rojo|default:15 }}+ días.
-                <span class="ms-2">Aprobado y Rechazado: fondo neutro.</span>
-            </div>
-
-            {% if pagina_obj.has_other_pages %}
-                <nav aria-label="Paginación de propuestas">
-                    <ul class="pagination pagination-sm mb-0">
-                        {% if pagina_obj.has_previous %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ pagina_obj.previous_page_number }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">Anterior</a>
-                            </li>
+                    {# 7. Acciones #}
+                    <div class="bandeja-ac">
+                        {% if prop.estado == 'Rechazado' %}
+                            <button type="button" class="bandeja-b bandeja-b-claro btn-detalle" data-id="{{ prop.pk }}">Ver detalle</button>
+                            {% if meta.reactivar_bloqueado %}
+                            {# Pedido del PO (5/12/2026): el estudiante ya tiene otra propuesta activa. #}
+                            <button type="button" class="bandeja-b bandeja-b-azul" disabled aria-disabled="true"
+                                    title="{{ meta.reactivar_bloqueado }}" style="opacity: .45; cursor: not-allowed;">Reactivar propuesta</button>
+                            <div class="t">{{ meta.reactivar_bloqueado }}</div>
+                            {% else %}
+                            <button type="button" class="bandeja-b bandeja-b-azul btn-reactivar"
+                                    data-id="{{ prop.pk }}"
+                                    data-codigo="{{ prop.codigo }}"
+                                    data-estudiante="{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}"
+                                    data-dias="{{ sem.dias }}">Reactivar propuesta</button>
+                            {% endif %}
+                        {% elif meta.bloqueada_reversion %}
+                            {# Bloqueada: cargue en UP, informe iniciado o esperando el reenvío del estudiante #}
+                            <div class="bandeja-sl bandeja-sl-bloqueado" role="radiogroup" aria-disabled="true" title="{{ meta.motivo_bloqueo }}">
+                                <button type="button" role="radio" class="op-rechazado btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Rechazado</button>
+                                <button type="button" role="radio" class="op-modificar{% if prop.estado == 'Requiere modificación' %} es-actual{% endif %} btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Modificar</button>
+                                <button type="button" role="radio" class="op-aprobado{% if prop.estado != 'Requiere modificación' %} es-actual{% endif %} btn-bloqueado" data-motivo="{{ meta.motivo_bloqueo }}">Aprobado</button>
+                            </div>
+                            <button type="button" class="bandeja-b bandeja-b-claro btn-detalle" data-id="{{ prop.pk }}">Ver detalle</button>
+                        {% else %}
+                            {# Deslizable de 3 estados (EX-04); la clase "sl" es el gancho del JS #}
+                            <div class="bandeja-sl sl" role="radiogroup" aria-label="Cambiar estado {{ prop.codigo }}"
+                                 data-id="{{ prop.pk }}"
+                                 data-codigo="{{ prop.codigo }}"
+                                 data-estudiante="{{ prop.proceso.estudiante_carrera.estudiante.usuario.nombre }}"
+                                 data-estado="{{ prop.estado }}"
+                                 data-version="{{ prop.fecha_actualizacion.isoformat }}">
+                                <button type="button" role="radio" aria-checked="{% if prop.estado == 'Rechazado' %}true{% else %}false{% endif %}"
+                                        class="btn-sl op-rechazado{% if prop.estado == 'Rechazado' %} es-actual{% endif %}"
+                                        data-target="Rechazado">Rechazado</button>
+                                <button type="button" role="radio" aria-checked="{% if prop.estado == 'Requiere modificación' %}true{% else %}false{% endif %}"
+                                        class="btn-sl op-modificar{% if prop.estado == 'Requiere modificación' %} es-actual{% endif %}"
+                                        data-target="Requiere modificación">Modificar</button>
+                                <button type="button" role="radio" aria-checked="{% if prop.estado == 'Aprobado' %}true{% else %}false{% endif %}"
+                                        class="btn-sl op-aprobado{% if prop.estado == 'Aprobado' %} es-actual{% endif %}"
+                                        data-target="Aprobado">Aprobado</button>
+                            </div>
+                            <button type="button" class="bandeja-b bandeja-b-claro btn-detalle" data-id="{{ prop.pk }}">Ver detalle</button>
                         {% endif %}
-                        {% for num in pagina_obj.paginator.page_range %}
-                            <li class="page-item {% if pagina_obj.number == num %}active{% endif %}">
-                                <a class="page-link" href="?page={{ num }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">{{ num }}</a>
-                            </li>
-                        {% endfor %}
-                        {% if pagina_obj.has_next %}
-                            <li class="page-item">
-                                <a class="page-link" href="?page={{ pagina_obj.next_page_number }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">Siguiente</a>
-                            </li>
-                        {% endif %}
-                    </ul>
-                </nav>
-            {% endif %}
+                    </div>
+                </div>
+                {% endwith %}
+            {% empty %}
+                <div class="bandeja-vacio">
+                    <div class="bandeja-vacio-icono">i</div>
+                    {% if hay_filtros %}
+                        <div class="bandeja-vacio-texto">{% mensaje_sin_resultados %}</div>
+                        <a href="{% url 'propuestas:aprobacion' %}" class="bandeja-b bandeja-b-gris">Restablecer filtros</a>
+                    {% else %}
+                        <div class="bandeja-vacio-texto mb-0">No tienes propuestas para revisar.</div>
+                    {% endif %}
+                </div>
+            {% endfor %}
         </div>
+    </div>
+
+    {# Pie: leyenda del semáforo y paginación #}
+    <div class="bandeja-pie">
+        {% include 'bandeja/_leyenda.html' with tramite='propuestas' hasta_verde=limite_verde|default:7 desde_amarillo=limite_verde|add:1|default:8 hasta_amarillo=limite_amarillo|default:14 desde_rojo=limite_rojo|default:15 %}
+
+        {% if pagina_obj.has_other_pages %}
+            <nav aria-label="Paginación de propuestas">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if pagina_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ pagina_obj.previous_page_number }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">Anterior</a>
+                        </li>
+                    {% endif %}
+                    {% for num in pagina_obj.paginator.page_range %}
+                        <li class="page-item {% if pagina_obj.number == num %}active{% endif %}">
+                            <a class="page-link" href="?page={{ num }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">{{ num }}</a>
+                        </li>
+                    {% endfor %}
+                    {% if pagina_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?page={{ pagina_obj.next_page_number }}{% if request.GET.buscar %}&buscar={{ request.GET.buscar|urlencode }}{% endif %}{% if request.GET.estado %}&estado={{ request.GET.estado|urlencode }}{% endif %}{% if request.GET.semaforo %}&semaforo={{ request.GET.semaforo|urlencode }}{% endif %}">Siguiente</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        {% endif %}
+    </div>
 </div>
-
 {# Inclusión de modales con diseño Figma y Bootstrap 5 #}
 {% include "propuestas/aprobacion/modales.html" %}
 
@@ -819,14 +559,17 @@ document.addEventListener('DOMContentLoaded', function () {
     // -------------------------------------------------------------
     const MSG_02_05 = '{{ msg_02_05|escapejs }}';
     const MIN_OBS = 10;
-    const MAX_OBS = 1000;
+    const MAX_OBS = {{ max_obs }};
+    const raizCampos = document.querySelector('#modal-decision [data-obs-campos]');
 
     function mensajeFaltante(cfg) {
         const { obs: obsObligatoria, tipo: tipoObligatorio } = cfg.requisitos();
         const largo = cfg.obs.value.trim().length;
         if (cfg.obs.value.length > MAX_OBS) {
-            return 'El texto ingresado supera el límite máximo permitido de 1000 caracteres.';
+            return `El texto ingresado supera el límite máximo permitido de ${MAX_OBS} caracteres.`;
         }
+        const extra = cfg.extra ? cfg.extra() : '';
+        if (extra) return extra;
         const faltaTipo = tipoObligatorio && !cfg.tipo.value;
         const faltaObs = obsObligatoria && largo < MIN_OBS;
         if (!faltaTipo && !faltaObs) return '';
@@ -864,11 +607,15 @@ document.addEventListener('DOMContentLoaded', function () {
         obs: document.getElementById('dec-obs'),
         tipo: document.getElementById('dec-tipo-rechazo'),
         errorDiv: document.getElementById('dec-error'),
+        // Requiere modificación: basta con campos marcados; la observación general es opcional.
         requisitos: () => {
             const estado = document.getElementById('dec-nuevo-estado').value;
-            return { obs: estado !== 'Aprobado', tipo: estado === 'Rechazado' };
+            const conCampos = estado === 'Requiere modificación' && obsCampos.marcados(raizCampos) > 0;
+            return { obs: estado !== 'Aprobado' && !conCampos, tipo: estado === 'Rechazado' };
         },
+        extra: () => obsCampos.mensaje(raizCampos),
     });
+    raizCampos.addEventListener('obs-campos-cambio', () => actualizarConfirmar(confirmarDecision, true));
     const confirmarReactivar = vigilarConfirmar({
         btn: document.getElementById('btn-confirmar-reactivar'),
         obs: document.getElementById('rea-motivo'),
@@ -888,55 +635,17 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     // -------------------------------------------------------------
-    // 2. Filtros con auto-envío
+    // 2. Filtros: la búsqueda en vivo la hace static/js/busqueda_en_vivo.js
+    //    (D9); aquí solo se muestra el indicador de carga al enviar.
     // -------------------------------------------------------------
     const formFiltros = document.getElementById('form-filtros');
     const indicadorTabla = document.getElementById('tbl-cargando');
     const mostrarCargandoTabla = () => indicadorTabla.classList.add('activo');
-
-    const cmbEstado = document.getElementById('cmb-est');
-    const cmbDias = document.getElementById('cmb-dias');
-    [cmbEstado, cmbDias].forEach(sel => {
-        if (sel) {
-            sel.addEventListener('change', () => {
-                mostrarCargandoTabla();
-                formFiltros.submit();
-            });
-        }
-    });
     formFiltros.addEventListener('submit', mostrarCargandoTabla);
     document.querySelectorAll('.pagination a.page-link').forEach(a => a.addEventListener('click', mostrarCargandoTabla));
     // Al volver con "Atrás" el navegador puede restaurar la página con el indicador visible.
     window.addEventListener('pageshow', () => indicadorTabla.classList.remove('activo'));
 
-    // TXT-BUSQ-GEN · filtra en tiempo real: se envía al dejar de escribir.
-    const ESPERA_BUSQUEDA_MS = 500;
-    const CLAVE_FOCO_BUSQUEDA = 'sistra02.busqueda-en-vivo';
-    const txtBusqueda = document.getElementById('txt-busq-gen');
-    if (txtBusqueda) {
-        const valorInicial = txtBusqueda.value.trim();
-        let temporizadorBusqueda = null;
-        txtBusqueda.addEventListener('input', () => {
-            clearTimeout(temporizadorBusqueda);
-            temporizadorBusqueda = setTimeout(() => {
-                if (txtBusqueda.value.trim() === valorInicial) return;
-                try { sessionStorage.setItem(CLAVE_FOCO_BUSQUEDA, '1'); } catch (e) { /* sin almacenamiento */ }
-                mostrarCargandoTabla();
-                formFiltros.submit();
-            }, ESPERA_BUSQUEDA_MS);
-        });
-        // Tras recargar por la búsqueda en vivo se devuelve el foco al campo, con el cursor al final.
-        let volverAlCampo = false;
-        try {
-            volverAlCampo = sessionStorage.getItem(CLAVE_FOCO_BUSQUEDA) === '1';
-            sessionStorage.removeItem(CLAVE_FOCO_BUSQUEDA);
-        } catch (e) { /* sin almacenamiento */ }
-        if (volverAlCampo) {
-            txtBusqueda.focus();
-            const fin = txtBusqueda.value.length;
-            txtBusqueda.setSelectionRange(fin, fin);
-        }
-    }
 
     // -------------------------------------------------------------
     // 3. Selección masiva y botones de acción (Regla RN-02-03)
@@ -1044,13 +753,26 @@ document.addEventListener('DOMContentLoaded', function () {
                     document.getElementById('det-est-cedula').value = (data.estudiante && data.estudiante.cedula) || 'No registrado';
                     document.getElementById('det-est-programa').value = (data.estudiante && data.estudiante.programa) || data.programa || 'No registrado';
                     document.getElementById('det-titulo').value = data.titulo || 'Sin título registrado';
-                    document.getElementById('det-descripcion').value = data.objetivos || data.justificacion || 'No registrado';
-                    document.getElementById('det-entidad').value = data.entidad || 'No registrada';
-                    document.getElementById('det-sector-entidad').value = data.sector_entidad || 'No registrado';
-                    
-                    const fechasCrono = data.cronograma && data.cronograma.length > 0;
-                    document.getElementById('det-fecha-inicio').value = data.fecha_inicio || (fechasCrono ? data.cronograma[0].fecha_inicio : 'No registrado');
-                    document.getElementById('det-fecha-fin').value = data.fecha_fin || (fechasCrono ? data.cronograma[data.cronograma.length - 1].fecha_fin : 'No registrado');
+                    // D4: los campos salen de Formularios; cortos en la ficha, largos en Contenido.
+                    const pintarCampo = (contenedor, campo) => {
+                        const caja = document.createElement('div');
+                        const etiqueta = document.createElement('label');
+                        etiqueta.className = 'fl';
+                        etiqueta.textContent = campo.etiqueta;
+                        const valor = document.createElement(campo.largo ? 'textarea' : 'input');
+                        valor.className = 'ro';
+                        valor.readOnly = true;
+                        valor.value = campo.valor;
+                        valor.setAttribute('aria-label', campo.etiqueta);
+                        if (campo.largo) { valor.style.height = '90px'; valor.style.resize = 'none'; }
+                        caja.append(etiqueta, valor);
+                        contenedor.appendChild(caja);
+                    };
+                    const cortos = document.getElementById('det-campos-cortos');
+                    const largos = document.getElementById('det-campos-largos');
+                    cortos.replaceChildren();
+                    largos.replaceChildren();
+                    (data.campos || []).filter(c => c.clave !== 'titulo').forEach(c => pintarCampo(c.largo ? largos : cortos, c));
 
                     // Visor y descarga de documento PDF (EX-06)
                     const btnDescargar = document.getElementById('det-btn-descargar');
@@ -1070,49 +792,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     }
 
                     // 2. Contenido detallado del proyecto (Pestaña 2)
-                    document.getElementById('det-objetivos-full').value = data.objetivos || 'Sin objetivos registrados en el formulario.';
-                    document.getElementById('det-justificacion-full').value = data.justificacion || 'Sin justificación registrada en el formulario.';
-                    document.getElementById('det-necesidad').value = data.identificacion_necesidad || 'Sin necesidad identificada.';
-                    document.getElementById('det-resena').value = data.resena_historica || 'Sin reseña histórica registrada.';
-                    document.getElementById('det-referente').value = data.referente_teorico || 'Sin referentes teóricos registrados.';
-                    document.getElementById('det-impacto').value = data.impacto_social || 'Sin impacto social registrado.';
-                    document.getElementById('det-propuesta-social').value = data.propuesta_social || 'Sin propuesta social registrada.';
-                    document.getElementById('det-poblacion-beneficiada').value = data.poblacion_beneficiada || 'No especificada';
-                    document.getElementById('det-identificacion-poblacion').value = data.identificacion_poblacion || 'No especificada';
-                    document.getElementById('det-zona').value = data.zona || 'No registrada';
-                    document.getElementById('det-area').value = data.area || 'No registrada';
-                    document.getElementById('det-sector-ubi').value = data.sector || 'No registrado';
-                    document.getElementById('det-unidad').value = data.unidad || 'No registrada';
 
-                    // 3. Cronograma de actividades (Pestaña 3)
-                    const cronoBadge = document.getElementById('det-crono-badge');
-                    const cronoTbody = document.getElementById('det-cronograma-tbody');
-                    const cronoVacio = document.getElementById('det-cronograma-vacio');
-                    cronoTbody.innerHTML = '';
-                    if (data.cronograma && data.cronograma.length > 0) {
-                        cronoBadge.textContent = data.cronograma.length;
-                        cronoVacio.style.display = 'none';
-                        data.cronograma.forEach(act => {
-                            const tr = document.createElement('tr');
-                            [
-                                ['text-center fw-semibold text-muted', act.orden],
-                                ['fw-semibold text-dark', act.nombre],
-                                ['text-secondary', act.descripcion || '-'],
-                                ['text-nowrap', act.fecha_inicio || '-'],
-                                ['text-nowrap', act.fecha_fin || '-'],
-                                ['text-secondary', act.responsable || '-'],
-                            ].forEach(([clase, valor]) => {
-                                const td = document.createElement('td');
-                                td.className = clase;
-                                td.textContent = valor;
-                                tr.appendChild(td);
-                            });
-                            cronoTbody.appendChild(tr);
-                        });
-                    } else {
-                        cronoBadge.textContent = '0';
-                        cronoVacio.style.display = 'block';
-                    }
 
                     // 4. Historial de revisiones (Pestaña 4)
                     const histBadge = document.getElementById('det-hist-badge');
@@ -1127,7 +807,7 @@ document.addEventListener('DOMContentLoaded', function () {
                                 ['s', 'color: var(--sistra-muted);', h.fecha_hora],
                                 ['ch', '', h.tipo_accion],
                                 ['fw-medium text-dark', 'min-width: 140px;', h.usuario],
-                                ['', 'color: var(--sistra-dark);', h.observacion || h.motivo_reactivacion || 'Sin observaciones registradas'],
+                                ['', 'color: var(--sistra-dark);', [h.observacion || h.motivo_reactivacion, ...(h.observaciones_campos || []).map(o => `${o.etiqueta}: ${o.texto}`)].filter(Boolean).join(' · ') || 'Sin observaciones registradas'],
                             ].forEach(([clase, estilo, valor]) => {
                                 const span = document.createElement('span');
                                 if (clase) span.className = clase;
@@ -1201,10 +881,10 @@ document.addEventListener('DOMContentLoaded', function () {
             txtObs.value = '';
             txtObs.classList.remove('er');
             errorDiv.style.display = 'none';
-            document.getElementById('dec-contador').textContent = '0 / 1000';
+            document.getElementById('dec-contador').textContent = '0 / ' + MAX_OBS;
 
             if (targetEstado === 'Aprobado') {
-                document.getElementById('dec-titulo').textContent = 'Confirmar Aprobación de Propuesta(s)';
+                document.getElementById('dec-titulo').textContent = 'Aprobar propuesta';
                 banner.className = 'i iv';
                 banner.style.background = '#E6F5EA';
                 banner.style.color = '#14612F';
@@ -1213,10 +893,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 grupoTipoRechazo.style.display = 'none';
                 labelObs.textContent = 'Observaciones (opcional)';
                 txtObs.placeholder = 'Escriba una observación para el estudiante';
-                btnSubmit.className = 'b v';
-                btnSubmit.textContent = 'Confirmar Aprobación';
+                btnSubmit.className = 'sistra-btn-confirmar';
+                btnSubmit.textContent = 'Confirmar aprobación';
             } else if (targetEstado === 'Requiere modificación') {
-                document.getElementById('dec-titulo').textContent = 'Enviar Propuesta a Modificación';
+                document.getElementById('dec-titulo').textContent = 'Enviar a modificación';
                 banner.className = 'i ib';
                 banner.style.background = '#FFF1C2';
                 banner.style.color = '#4A3300';
@@ -1225,10 +905,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 grupoTipoRechazo.style.display = 'none';
                 labelObs.textContent = 'Correcciones o motivo (obligatorio)';
                 txtObs.placeholder = 'Detalle los ajustes que debe realizar el estudiante';
-                btnSubmit.className = 'b o';
-                btnSubmit.textContent = 'Confirmar y Notificar';
+                btnSubmit.className = 'sistra-btn-confirmar';
+                btnSubmit.textContent = 'Confirmar y avisar';
             } else if (targetEstado === 'Rechazado') {
-                document.getElementById('dec-titulo').textContent = 'Confirmar Rechazo de Propuesta(s)';
+                document.getElementById('dec-titulo').textContent = 'Rechazar propuesta';
                 banner.className = 'i ir';
                 banner.style.background = '#FBE3E0';
                 banner.style.color = '#8E1C12';
@@ -1237,8 +917,27 @@ document.addEventListener('DOMContentLoaded', function () {
                 grupoTipoRechazo.style.display = 'block';
                 labelObs.textContent = 'Observación (obligatoria)';
                 txtObs.placeholder = 'Registre el motivo del rechazo';
-                btnSubmit.className = 'b x';
-                btnSubmit.textContent = 'Confirmar Rechazo';
+                btnSubmit.className = 'sistra-btn-confirmar';
+                btnSubmit.textContent = 'Confirmar rechazo';
+            }
+
+            // Requiere modificación: el Director marca campos y escribe una observación en cada uno.
+            const conCampos = targetEstado === 'Requiere modificación';
+            obsCampos.reiniciar(raizCampos);
+            obsCampos.mostrar(raizCampos, conCampos);
+            document.getElementById('dec-dialogo').style.maxWidth = conCampos ? '620px' : '440px';
+            if (conCampos) {
+                labelObs.textContent = 'Observación general (opcional si marcas campos)';
+                txtObs.placeholder = 'Comentario general para el estudiante';
+                fetch(`/propuestas/aprobacion/${idPropuesta}/detalle/`)
+                    .then(res => (res.ok && !res.redirected ? res.json() : null))
+                    .then(data => {
+                        if (!data) return;
+                        const valores = {};
+                        (data.campos || []).forEach(c => { valores[c.clave] = c.valor; });
+                        obsCampos.valores(raizCampos, valores);
+                    })
+                    .catch(() => {});
             }
 
             document.getElementById('dec-tipo-rechazo').value = '';
@@ -1264,8 +963,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorDec = document.getElementById('dec-contador');
     txtObsDec.addEventListener('input', function () {
         const len = this.value.length;
-        contadorDec.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorDec.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorDec.style.color = 'var(--sistra-red)';
             contadorDec.style.fontWeight = '600';
         } else {
@@ -1293,7 +992,7 @@ document.addEventListener('DOMContentLoaded', function () {
             txtMotivo.value = '';
             txtMotivo.classList.remove('er');
             document.getElementById('rea-error').style.display = 'none';
-            document.getElementById('rea-contador').textContent = '0 / 1000';
+            document.getElementById('rea-contador').textContent = '0 / ' + MAX_OBS;
 
             actualizarConfirmar(confirmarReactivar, false);
             modalReactivar.show();
@@ -1315,8 +1014,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorRea = document.getElementById('rea-contador');
     txtMotivoRea.addEventListener('input', function () {
         const len = this.value.length;
-        contadorRea.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorRea.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorRea.style.color = 'var(--sistra-red)';
             contadorRea.style.fontWeight = '600';
         } else {
@@ -1348,10 +1047,10 @@ document.addEventListener('DOMContentLoaded', function () {
         txtObs.value = '';
         txtObs.classList.remove('er');
         errorDiv.style.display = 'none';
-        document.getElementById('mas-contador').textContent = '0 / 1000';
+        document.getElementById('mas-contador').textContent = '0 / ' + MAX_OBS;
 
         if (accion === 'aprobar') {
-            document.getElementById('mas-titulo').textContent = 'Confirmar Aprobación de Propuesta(s)';
+            document.getElementById('mas-titulo').textContent = 'Aprobar propuestas';
             banner.className = 'i iv';
             banner.style.background = '#E6F5EA';
             banner.style.color = '#14612F';
@@ -1360,10 +1059,10 @@ document.addEventListener('DOMContentLoaded', function () {
             grupoTipo.style.display = 'none';
             labelObs.textContent = 'Observaciones (opcional)';
             txtObs.placeholder = 'Escriba una observación general';
-            btnSubmit.className = 'b v';
-            btnSubmit.textContent = 'Confirmar Aprobación';
+            btnSubmit.className = 'sistra-btn-confirmar';
+            btnSubmit.textContent = 'Confirmar aprobación';
         } else if (accion === 'rechazar') {
-            document.getElementById('mas-titulo').textContent = 'Confirmar Rechazo de Propuesta(s)';
+            document.getElementById('mas-titulo').textContent = 'Rechazar propuestas';
             banner.className = 'i ir';
             banner.style.background = '#FBE3E0';
             banner.style.color = '#8E1C12';
@@ -1372,10 +1071,10 @@ document.addEventListener('DOMContentLoaded', function () {
             grupoTipo.style.display = 'block';
             labelObs.textContent = 'Observación (obligatoria)';
             txtObs.placeholder = 'Registre el motivo del rechazo';
-            btnSubmit.className = 'b x';
-            btnSubmit.textContent = 'Confirmar Rechazo';
+            btnSubmit.className = 'sistra-btn-confirmar';
+            btnSubmit.textContent = 'Confirmar rechazo';
         } else if (accion === 'reactivar') {
-            document.getElementById('mas-titulo').textContent = 'Confirmar Reactivación de Propuesta(s)';
+            document.getElementById('mas-titulo').textContent = 'Reactivar propuestas';
             banner.className = 'i ib';
             banner.style.background = '#E4EAF8';
             banner.style.color = '#1B3A8A';
@@ -1384,8 +1083,8 @@ document.addEventListener('DOMContentLoaded', function () {
             grupoTipo.style.display = 'none';
             labelObs.textContent = 'Justificación de reactivación (obligatoria)';
             txtObs.placeholder = 'Escriba la justificación para auditoría';
-            btnSubmit.className = 'b p';
-            btnSubmit.textContent = 'Confirmar Reactivación';
+            btnSubmit.className = 'sistra-btn-confirmar';
+            btnSubmit.textContent = 'Confirmar reactivación';
         }
 
         document.getElementById('mas-tipo-rechazo').value = '';
@@ -1412,8 +1111,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const contadorMas = document.getElementById('mas-contador');
     txtObsMas.addEventListener('input', function () {
         const len = this.value.length;
-        contadorMas.textContent = `${len} / 1000`;
-        if (len > 1000) {
+        contadorMas.textContent = `${len} / ${MAX_OBS}`;
+        if (len > MAX_OBS) {
             contadorMas.style.color = 'var(--sistra-red)';
             contadorMas.style.fontWeight = '600';
         } else {

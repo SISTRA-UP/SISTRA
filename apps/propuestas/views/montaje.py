@@ -9,12 +9,13 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico, VersionPlantilla
+from apps.parametrizacion.formularios import avance, campos_activos, leer_valor
+from apps.parametrizacion.models import FormularioAdministrable, VersionPlantilla
+from apps.parametrizacion.servicios import periodo_vigente_de
 from apps.personas.models import DirectorCarrera, EstadoInscripcion, Estudiante
 from apps.personas.services import inscripcion_activa
 from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.forms.montaje import (
-    CAMPOS_OBLIGATORIOS_ENVIO,
     ESTADOS_EDITABLES,
     MSG_01_01,
     MSG_01_02,
@@ -22,6 +23,7 @@ from apps.propuestas.forms.montaje import (
     MSG_01_04,
     MSG_01_07,
     MSG_01_08,
+    MSG_SIN_PERIODO_DE_LA_CARRERA,
     CargaPlantillaWordForm,
     PropuestaMontajeForm,
 )
@@ -54,24 +56,10 @@ def _obtener_proceso_estudiante(usuario, inscripcion=None):
 
 
 def _calcular_avance_propuesta(propuesta) -> int:
-    """Calcula el porcentaje de avance (0-100 %) según campos obligatorios diligenciados."""
+    """Porcentaje (0-100 %) de los campos obligatorios activos diligenciados (D4)."""
     if not propuesta:
         return 0
-    llenos = 0
-    for campo in CAMPOS_OBLIGATORIOS_ENVIO:
-        val = getattr(propuesta, campo, None)
-        if val is not None and str(val).strip():
-            llenos += 1
-    return round(100 * llenos / len(CAMPOS_OBLIGATORIOS_ENVIO)) if CAMPOS_OBLIGATORIOS_ENVIO else 0
-
-
-def _obtener_director_carrera(carrera):
-    """Devuelve la asignación activa del Director de la carrera."""
-    if not carrera:
-        return None
-    return DirectorCarrera.objects.filter(
-        carrera=carrera, activo=True
-    ).select_related('director__usuario').first()
+    return avance(propuesta, FormularioAdministrable.PROPUESTA)
 
 
 def _registrar_auditoria(usuario, accion, resultado, id_registro=None, detalle=''):
@@ -130,28 +118,33 @@ def inicio(request):
             word_form = CargaPlantillaWordForm(request.POST, request.FILES)
             if word_form.is_valid():
                 try:
-                    datos_extraidos, avisos = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
-                    for aviso in avisos:
-                        messages.warning(request, aviso)
-
-                    completados = sum(1 for v in datos_extraidos.values() if v)
+                    datos_extraidos, sin_llenar = extraer_datos_plantilla(word_form.cleaned_data['archivo'])
+                    completados = len(datos_extraidos)
                     _registrar_auditoria(
                         request.user, 'Cargar plantilla', 'Éxito',
                         id_registro=propuesta.pk if propuesta else None,
-                        detalle=f'Se leyeron {completados} campos.',
+                        detalle=f'Se leyeron {completados} campos.'
+                        + (f' Sin llenar: {", ".join(sin_llenar)}.' if sin_llenar else ''),
                     )
 
                     initial_data = {}
                     if propuesta:
-                        for c in CAMPOS_OBLIGATORIOS_ENVIO:
-                            initial_data[c] = getattr(propuesta, c, '')
+                        for c in campos_activos(FormularioAdministrable.PROPUESTA):
+                            initial_data[c.clave] = leer_valor(propuesta, c)
                     initial_data.update(datos_extraidos)
                     form = PropuestaMontajeForm(initial=initial_data, instance=propuesta)
-                    messages.success(
-                        request,
-                        f'Se autocompletaron {completados} campo(s) desde la plantilla Word. '
-                        'Revisa la información y pulsa «Guardar borrador».',
-                    )
+                    # D5: solo cuenta los campos que sí se llenaron y nombra los que no.
+                    if sin_llenar:
+                        messages.warning(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. '
+                            f'Revisa a mano: {", ".join(sin_llenar)}.',
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            f'Se autocompletaron {completados} campo(s) desde la plantilla. Revísalos antes de enviar.',
+                        )
                 except PlantillaInvalidaError as err:
                     detalle = getattr(err, 'detalle_auditoria', str(err))
                     _registrar_auditoria(
@@ -225,15 +218,10 @@ def inicio(request):
                                 },
                             )
 
-                        # Periodo vigente — sin fallback
-                        periodo_activo = PeriodoAcademico.objects.filter(
-                            estado=EstadoPeriodo.VIGENTE
-                        ).order_by('-fecha_inicio').first()
+                        # Periodo vigente de la carrera del estudiante (D6), sin fallback
+                        periodo_activo = periodo_vigente_de(proceso.estudiante_carrera.carrera)
                         if not periodo_activo:
-                            messages.error(
-                                request,
-                                'No hay un periodo académico vigente. Comunícate con tu Director.',
-                            )
+                            messages.error(request, MSG_SIN_PERIODO_DE_LA_CARRERA)
                             return render(
                                 request, 'propuestas/montaje/inicio.html',
                                 {
@@ -306,16 +294,15 @@ def inicio(request):
                             detalle=f'Estado anterior: {estado_anterior}.',
                         )
 
-                        # Notificación al Director de Carrera
-                        dir_carrera = _obtener_director_carrera(proceso.estudiante_carrera.carrera)
-                        if dir_carrera and dir_carrera.director and dir_carrera.director.usuario:
+                        # Aviso a todos los Directores de la carrera (H-09).
+                        for director_usuario in DirectorCarrera.usuarios_activos_de(proceso.estudiante_carrera.carrera):
                             Notificacion.objects.create(
-                                usuario=dir_carrera.director.usuario,
+                                usuario=director_usuario,
                                 propuesta=instancia,
                                 tipo='Propuesta enviada',
                                 mensaje=(
-                                    f'El estudiante {request.user.nombre} ha enviado la propuesta '
-                                    f'«{instancia.titulo}» para su revisión.'
+                                    f'El estudiante {request.user.nombre} envió para revisión su propuesta: '
+                                    f'{instancia.titulo}.'
                                 ),
                             )
 
@@ -358,14 +345,15 @@ def inicio(request):
     progreso = _calcular_avance_propuesta(propuesta) if propuesta else form.calcular_avance()
     bloqueado = bool(propuesta and propuesta.estado not in ESTADOS_EDITABLES)
 
-    # Observaciones si la propuesta viene de 'Requiere modificación'
-    observacion_director = ''
-    if propuesta and propuesta.estado == EstadoTramite.REQUIERE_MODIFICACION:
-        ultimo_historial = HistorialEstado.objects.filter(
-            propuesta=propuesta, estado_nuevo=EstadoTramite.REQUIERE_MODIFICACION
-        ).order_by('-fecha_hora').first()
-        if ultimo_historial:
-            observacion_director = ultimo_historial.observacion
+    # Aviso fijo cuando la última propuesta fue rechazada y no hay otra activa.
+    rechazo = None
+    if not propuesta:
+        rechazo = (
+            HistorialEstado.objects.filter(
+                propuesta__proceso=proceso, propuesta__archivada=False,
+                propuesta__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+            ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
+        )
 
     return render(
         request,
@@ -376,7 +364,7 @@ def inicio(request):
             'word_form': CargaPlantillaWordForm(),
             'progreso': progreso,
             'bloqueado': bloqueado,
-            'observacion_director': observacion_director,
+            'rechazo': rechazo,
             'carrera': proceso.estudiante_carrera.carrera,
         },
     )

@@ -99,14 +99,19 @@ class DocumentosView(ParametrizarRequeridoMixin, View):
         return self._mostrar(request, form)
 
     def _mostrar(self, request, form_parametros):
+        from apps.propuestas.services.plantilla_word import guias_de_la_plantilla
+
+        # La de propuesta ya no se sube: se arma sola con Formularios › Propuesta (D5).
         plantillas = (
             Plantilla.objects.prefetch_related('versiones')
+            .exclude(tipo='propuesta')
             .order_by('tipo', 'nombre', 'pk')
         )
         return render(request, self.template_name, {
             **contexto_menu(request.user),
             'seccion': 'documentos',
             'plantillas': plantillas,
+            'guias_propuesta': guias_de_la_plantilla(),
             'form_plantilla': PlantillaForm(),
             'form_parametros': form_parametros,
         })
@@ -127,7 +132,7 @@ class CrearPlantillaView(ParametrizarRequeridoMixin, View):
                 detalle=f'{plantilla.nombre} ({plantilla.tipo})',
                 resultado='Éxito',
             )
-            messages.success(request, f'Plantilla «{plantilla.nombre}» creada.')
+            messages.success(request, f'Se creó la plantilla {plantilla.nombre}.')
         else:
             for errores in form.errors.values():
                 for error in errores:
@@ -162,7 +167,7 @@ class EditarPlantillaView(ParametrizarRequeridoMixin, View):
                 detalle=f'{plantilla.nombre}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Plantilla «{plantilla.nombre}» actualizada.')
+            messages.success(request, f'Se actualizó la plantilla {plantilla.nombre}.')
             return redirect('parametrizacion:documentos')
         return render(request, self.template_name, {
             **contexto_menu(request.user),
@@ -189,6 +194,13 @@ class SubirVersionView(ParametrizarRequeridoMixin, View):
             'versiones': plantilla.versiones.order_by('-numero_version', 'pk'),
         })
 
+    def dispatch(self, request, *args, **kwargs):
+        plantilla = Plantilla.objects.filter(pk=kwargs.get('pk')).first()
+        if plantilla is not None and plantilla.tipo == 'propuesta' and request.user.has_perm('sistema.parametrizar'):
+            messages.error(request, 'La plantilla de propuesta se arma sola con Formularios › Propuesta: no se sube a mano.')
+            return redirect('parametrizacion:documentos')
+        return super().dispatch(request, *args, **kwargs)
+
     def post(self, request, pk):
         plantilla = get_object_or_404(Plantilla, pk=pk)
         form = VersionPlantillaForm(request.POST, request.FILES)
@@ -206,7 +218,7 @@ class SubirVersionView(ParametrizarRequeridoMixin, View):
         # Validación de extensión según tipo de plantilla (BRD: configuración por tipo)
         extensiones = _extensiones_para(plantilla.tipo)
         if not any(archivo.name.lower().endswith(ext) for ext in extensiones):
-            form.add_error('archivo', f'Para plantillas de tipo «{plantilla.tipo}» solo se permiten: {", ".join(extensiones)}.')
+            form.add_error('archivo', f'Para plantillas de tipo {plantilla.tipo} solo se permiten: {", ".join(extensiones)}.')
             return render(request, self.template_name, {
                 **contexto_menu(request.user),
                 'seccion': 'documentos',
@@ -258,7 +270,7 @@ class SubirVersionView(ParametrizarRequeridoMixin, View):
 
         messages.success(
             request,
-            f'Versión {numero} de «{plantilla.nombre}» cargada y activada.',
+            f'Se cargó y activó la versión {numero} de la plantilla {plantilla.nombre}.',
         )
         return redirect('parametrizacion:documentos')
 
@@ -287,7 +299,7 @@ class DescargaPlantillaCsvEstudiantesView(PermissionRequiredMixin, View):
 
     Accesible a quien tenga `estudiante.cargar_csv` (Director y ADMO).
     Si no hay versión vigente cargada, devuelve un CSV básico con las
-    columnas acordadas con SISTRA-10 (nombre, cedula, correo, carrera).
+    columnas nombre, cedula y correo (la carrera es la del Director).
     URL: parametrizacion:plantilla_csv_estudiantes
     """
     permission_required = 'estudiante.cargar_csv'
@@ -310,31 +322,26 @@ class DescargaPlantillaCsvEstudiantesView(PermissionRequiredMixin, View):
         response = HttpResponse(content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = 'attachment; filename="plantilla_estudiantes.csv"'
         writer = csv.writer(response)
-        writer.writerow(['nombre', 'cedula', 'correo', 'carrera'])
+        writer.writerow(['nombre', 'cedula', 'correo'])
         return response
 
 
 class DescargaPlantillaPropuestaEstudianteView(EstudianteOAdministradorMixin, View):
-    """Descarga la versión vigente de la plantilla de propuesta para el Estudiante.
+    """Descarga la plantilla de Word de la propuesta (Estudiante y ADMO).
 
-    Accesible al Estudiante y al Administrador (ADMO).
-    Si no hay versión vigente cargada, devuelve 404 para que el módulo
-    de propuestas sepa que aún no hay plantilla disponible.
+    Decisión D5 del PO: se arma sola con Parametrización › Formularios ›
+    Propuesta, así que siempre trae los campos activos y nunca da 404.
     URL: parametrizacion:plantilla_propuesta_estudiante
     """
 
     def get(self, request):
-        from django.conf import settings
-        from django.http import Http404
-        plantilla = Plantilla.objects.filter(tipo='propuesta', estado='Activo').order_by('pk').first()
-        if plantilla:
-            version = plantilla.versiones.filter(es_vigente=True).order_by('-numero_version', 'pk').first()
-            if version:
-                ruta = os.path.join(settings.MEDIA_ROOT, version.ruta_archivo)
-                if os.path.exists(ruta):
-                    return FileResponse(
-                        open(ruta, 'rb'),
-                        as_attachment=True,
-                        filename=version.nombre_archivo,
-                    )
-        raise Http404('No hay versión vigente de la plantilla de propuesta.')
+        from io import BytesIO
+
+        from apps.propuestas.services.plantilla_word import generar_docx_plantilla_oficial
+
+        return FileResponse(
+            BytesIO(generar_docx_plantilla_oficial()),
+            as_attachment=True,
+            filename='plantilla_propuesta_trabajo_social.docx',
+            content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        )

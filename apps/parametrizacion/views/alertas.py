@@ -15,6 +15,7 @@ CAMPOS_A_CLAVES = {
     'frecuencia_recordatorio_dias': 'recordatorio.frecuencia_dias',
     'dias_archivado_propuesta': 'dias_archivado_propuesta_rechazada',
     'dias_archivado_informe': 'dias_archivado_informe_rechazado',
+    'max_caracteres_observacion': 'observaciones.max_caracteres',
     'url_up': 'url_up',
 }
 

@@ -14,6 +14,7 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
+from apps.cargue_up.forms import documentos_extra as documentos_informe
 from apps.informes.forms.montaje import (
     InformeForm,
     MSG_06_01,
@@ -21,9 +22,13 @@ from apps.informes.forms.montaje import (
     MSG_06_03,
     MSG_06_04,
     MSG_06_05,
+    MAXIMO_CARACTERES,
     MINIMO_CARACTERES,
+    MSG_MAXIMO_CARACTERES,
 )
 from apps.informes.models import Informe
+from apps.parametrizacion.formularios import avance
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.permisos import requiere_permiso
@@ -48,17 +53,10 @@ ESTADOS_BLOQUEADOS = [
 
 
 def _calcular_avance(informe):
-    """Calcula el % de avance. Un campo cuenta como lleno si tiene >= 50 caracteres."""
-    campos = ['resultados', 'conclusiones', 'recomendaciones']
-    llenos = 0
-    for campo in campos:
-        if isinstance(informe, dict):
-            valor = informe.get(campo, '') or ''
-        else:
-            valor = getattr(informe, campo, '') or ''
-        if len(valor.strip()) >= MINIMO_CARACTERES:
-            llenos += 1
-    return int((llenos / len(campos)) * 100)
+    """% de obligatorios activos completos (D4). Recibe el informe o los datos limpios."""
+    if isinstance(informe, dict):
+        return avance(None, FormularioAdministrable.INFORME, informe)
+    return avance(informe, FormularioAdministrable.INFORME)
 
 
 def _registrar_auditoria(usuario, informe, accion, resultado, detalle):
@@ -164,6 +162,9 @@ def inicio(request):
         return render(request, 'informes/montaje/inicio.html', {
             'sin_acceso': True,
             'mensaje_error': MSG_06_05,
+            'minimo_caracteres': MINIMO_CARACTERES,
+            'maximo_caracteres': MAXIMO_CARACTERES,
+            'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
         })
 
     # --- Manejo de POST ---
@@ -241,8 +242,14 @@ def inicio(request):
                 avance_post = _calcular_avance(form.cleaned_data)
 
                 # CORREGIDO: Si no cumple el avance, NO redirigimos. 
+                faltan = documentos_informe.faltantes(informe)
                 if avance_post < 100:
                     messages.error(request, MSG_06_03)
+                elif faltan:
+                    # Pedido del cliente: sin los documentos obligatorios no se envía.
+                    messages.error(request, documentos_informe.MSG_FALTAN.format(faltan=', '.join(faltan)))
+                    _registrar_auditoria(usuario, informe, 'Enviar informe', RESULTADO_BLOQUEADO,
+                                         'Faltan documentos: ' + ', '.join(faltan))
                 else:
                     try:
                         with transaction.atomic():
@@ -292,14 +299,12 @@ def inicio(request):
 
                                 # Notificación al Director
                                 from apps.personas.models import DirectorCarrera
-                                director_carrera = DirectorCarrera.objects.filter(
-                                    carrera=propuesta.proceso.estudiante_carrera.carrera,
-                                    activo=True,
-                                ).first()
-
-                                if director_carrera:
+                                # H-09: se avisa a todos los Directores de la carrera.
+                                for director_usuario in DirectorCarrera.usuarios_activos_de(
+                                    propuesta.proceso.estudiante_carrera.carrera
+                                ):
                                     Notificacion.objects.create(
-                                        usuario=director_carrera.director.usuario,
+                                        usuario=director_usuario,
                                         informe=informe_bloqueado,
                                         tipo='informe_enviado_revision',
                                         mensaje=(
@@ -334,24 +339,23 @@ def inicio(request):
 
     # Si no hay informe (GET sin informe), mostrar botón "Crear Informe"
     if not informe:
+        rechazo = HistorialEstado.objects.filter(
+            informe__propuesta=propuesta, informe__archivado=False,
+            informe__estado=EstadoTramite.RECHAZADO, estado_nuevo=EstadoTramite.RECHAZADO,
+        ).select_related('tipo_rechazo').order_by('-fecha_hora').first()
         return render(request, 'informes/montaje/inicio.html', {
+            'rechazo': rechazo,
             'propuesta': propuesta,
             'informe': None,
             'form': None,
             'sin_acceso': False,
             'mostrar_boton_crear': True,
             'minimo_caracteres': MINIMO_CARACTERES,
+            'maximo_caracteres': MAXIMO_CARACTERES,
+            'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
         })
 
     bloqueado = informe.estado in ESTADOS_BLOQUEADOS
-
-    # --- Observación del Director (SISTRA-07) ---
-    ultima_observacion = None
-    if informe.estado == EstadoTramite.REQUIERE_MODIFICACION:
-        ultima_observacion = HistorialEstado.objects.filter(
-            informe=informe,
-            estado_nuevo=EstadoTramite.REQUIERE_MODIFICACION,
-        ).order_by('-fecha_hora').first()
 
     # --- Avance actualizado ---
     informe.refresh_from_db()
@@ -382,10 +386,11 @@ def inicio(request):
         'form': form,
         'avance': avance,
         'bloqueado': bloqueado,
-        'ultima_observacion': ultima_observacion,
         'clase_progreso': clase_progreso,
         'clase_estado': clase_estado,
         'sin_acceso': False,
         'minimo_caracteres': MINIMO_CARACTERES,
+        'maximo_caracteres': MAXIMO_CARACTERES,
+        'msg_maximo_caracteres': MSG_MAXIMO_CARACTERES,
     }
     return render(request, 'informes/montaje/inicio.html', context)

@@ -1,0 +1,24 @@
+name: Sincronizar test con develop
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-test
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # Fast-forward: si test tiene commits propios, el push falla en vez de pisarlos.
+      - name: Avanzar test hasta develop
+        run: git push origin HEAD:refs/heads/test

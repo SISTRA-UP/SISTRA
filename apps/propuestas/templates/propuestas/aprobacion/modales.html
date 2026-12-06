@@ -1,7 +1,7 @@
 {# Modales oficiales de SISTRA-02 (Aprobación, Modificación, Rechazo, Reactivación y Ver Detalle) #}
 {# Estructurados con Bootstrap 5.3 y fidelidad visual 100% al Mockup Figma #}
 
-{# 1. Modal: Ver Detalle de Propuesta (900px, Ficha rápida, Detalle exhaustivo, Cronograma e Historial) #}
+{# 1. Modal: Ver Detalle de Propuesta (900px, Ficha rápida, Detalle exhaustivo e Historial) #}
 <div class="modal fade" id="modal-detalle" tabindex="-1" aria-labelledby="modalDetalleTitulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered" style="max-width: 920px;">
         <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25); overflow: hidden;">
@@ -18,7 +18,7 @@
                     </div>
                 </div>
 
-                {# Pestañas para navegación completa entre Ficha/PDF, Contenido Detallado, Cronograma e Historial #}
+                {# Pestañas para navegación completa entre Ficha/PDF, Contenido Detallado e Historial #}
                 <ul class="nav nav-tabs mb-3" id="det-pestanas" role="tablist" style="border-bottom: 1px solid var(--sistra-border); gap: 4px;">
                     <li class="nav-item" role="presentation">
                         <button class="nav-link active fw-semibold" id="tab-ficha-btn" data-bs-toggle="tab" data-bs-target="#tab-ficha-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-dark);">
@@ -28,11 +28,6 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link fw-semibold" id="tab-contenido-btn" data-bs-toggle="tab" data-bs-target="#tab-contenido-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-muted);">
                             Contenido del Proyecto
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link fw-semibold" id="tab-cronograma-btn" data-bs-toggle="tab" data-bs-target="#tab-cronograma-panel" type="button" role="tab" style="font-size: 13px; color: var(--sistra-muted);">
-                            Cronograma (<span id="det-crono-badge">0</span>)
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -74,30 +69,8 @@
                                         <label class="fl">Título de la propuesta</label>
                                         <input class="ro" readonly id="det-titulo" value="">
                                     </div>
-                                    <div>
-                                        <label class="fl">Descripción y objetivos</label>
-                                        <textarea class="ro" style="height: 84px; resize: none;" readonly id="det-descripcion"></textarea>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Lugar o entidad</label>
-                                            <input class="ro" readonly id="det-entidad" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Sector entidad</label>
-                                            <input class="ro" readonly id="det-sector-entidad" value="">
-                                        </div>
-                                    </div>
-                                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-                                        <div>
-                                            <label class="fl">Fecha de inicio</label>
-                                            <input class="ro" readonly id="det-fecha-inicio" value="">
-                                        </div>
-                                        <div>
-                                            <label class="fl">Fecha de fin</label>
-                                            <input class="ro" readonly id="det-fecha-fin" value="">
-                                        </div>
-                                    </div>
+                                    {# D4: los campos cortos del formulario, en dos columnas. #}
+                                    <div id="det-campos-cortos" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;"></div>
                                 </div>
 
                                 {# Columna Derecha: Vista previa del documento PDF (EX-06) #}
@@ -135,104 +108,11 @@
 
                         {# PESTAÑA 2: CONTENIDO COMPLETO Y MARCO SOCIAL #}
                         <div class="tab-pane fade" id="tab-contenido-panel" role="tabpanel">
-                            <div style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;">
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Objetivos generales y específicos</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-objetivos-full"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Justificación</label>
-                                        <textarea class="ro" style="height: 95px; resize: none;" readonly id="det-justificacion-full"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Identificación de la necesidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-necesidad"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Reseña histórica de la comunidad</label>
-                                        <textarea class="ro" style="height: 90px; resize: none;" readonly id="det-resena"></textarea>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="fl">Referente teórico y metodológico</label>
-                                    <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-referente"></textarea>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Impacto social proyectado</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-impacto"></textarea>
-                                    </div>
-                                    <div>
-                                        <label class="fl">Propuesta social formulada</label>
-                                        <textarea class="ro" style="height: 85px; resize: none;" readonly id="det-propuesta-social"></textarea>
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
-                                    <div>
-                                        <label class="fl">Población beneficiada</label>
-                                        <input class="ro" readonly id="det-poblacion-beneficiada" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Identificación de la población</label>
-                                        <input class="ro" readonly id="det-identificacion-poblacion" value="">
-                                    </div>
-                                </div>
-
-                                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">
-                                    <div>
-                                        <label class="fl">Zona</label>
-                                        <input class="ro" readonly id="det-zona" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Área</label>
-                                        <input class="ro" readonly id="det-area" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Sector</label>
-                                        <input class="ro" readonly id="det-sector-ubi" value="">
-                                    </div>
-                                    <div>
-                                        <label class="fl">Unidad</label>
-                                        <input class="ro" readonly id="det-unidad" value="">
-                                    </div>
-                                </div>
-                            </div>
+                            {# D4: los textos largos del formulario, a lo ancho y en su orden. #}
+                            <div id="det-campos-largos" style="display: flex; flex-direction: column; gap: 14px; max-height: 480px; overflow-y: auto; padding-right: 6px;"></div>
                         </div>
 
-                        {# PESTAÑA 3: CRONOGRAMA DE ACTIVIDADES #}
-                        <div class="tab-pane fade" id="tab-cronograma-panel" role="tabpanel">
-                            <div style="max-height: 480px; overflow-y: auto;">
-                                <div class="tabla-contenedor" style="border-radius: 8px;">
-                                    <table class="table table-hover align-middle mb-0" style="font-size: 13px;">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th style="width: 45px; text-align: center;">#</th>
-                                                <th style="width: 220px;">Actividad</th>
-                                                <th>Descripción</th>
-                                                <th style="width: 110px;">Inicio</th>
-                                                <th style="width: 110px;">Fin</th>
-                                                <th style="width: 160px;">Responsable</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="det-cronograma-tbody">
-                                            {# Filas inyectadas por JS #}
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div id="det-cronograma-vacio" style="display: none; padding: 30px; text-align: center; color: var(--sistra-muted); font-size: 13px;">
-                                    Esta propuesta no registra actividades en el formulario web (el cronograma completo se encuentra en el documento PDF adjunto).
-                                </div>
-                            </div>
-                        </div>
-
-                        {# PESTAÑA 4: HISTORIAL DE REVISIONES Y DECISIONES #}
+                        {# PESTAÑA 3: HISTORIAL DE REVISIONES Y DECISIONES #}
                         <div class="tab-pane fade" id="tab-historial-panel" role="tabpanel">
                             <div style="max-height: 480px; overflow-y: auto; padding: 4px;">
                                 <div id="det-historial-lista">
@@ -254,17 +134,23 @@
 
 {# 2. Modal: Confirmación de Decisión Individual (Aprobar, Modificar, Rechazar) #}
 <div class="modal fade" id="modal-decision" tabindex="-1" aria-labelledby="dec-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" id="form-decision" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" id="dec-dialogo" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" id="form-decision">
                 {% csrf_token %}
                 <input type="hidden" name="nuevo_estado" id="dec-nuevo-estado" value="">
                 {# Versión vista al abrir la bandeja: detecta pestañas desactualizadas (SIS-54) #}
                 <input type="hidden" name="fecha_actualizacion" id="dec-version" value="">
 
-                <h2 id="dec-titulo">Confirmar Aprobación de Propuesta(s)</h2>
-                <div class="s" id="dec-subtitulo">Cargando propuesta...</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="dec-titulo">Aprobar propuesta</h2>
+                        <span class="sistra-modal-subtitulo" id="dec-subtitulo">Cargando propuesta...</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
 
+                <div class="modal-body w">
                 {# Banner contextual informativo #}
                 <div class="i iv" id="dec-banner">
                     La propuesta pasará al proceso de cargue al sistema UP y se notificará al estudiante.
@@ -281,27 +167,30 @@
                     </select>
                 </div>
 
+                {# Requiere modificación: campos marcados con su observación (pedido del cliente). #}
+                {% include 'seguimiento/_marcar_campos.html' with prefijo='prop' %}
+
                 {# Campo de Observación / Correcciones #}
                 <div>
                     <label for="dec-obs" id="dec-label-obs" class="fl">Observaciones (opcional)</label>
-                    <textarea name="observacion" id="dec-obs" class="ta" placeholder="Escriba una observación para el estudiante"></textarea>
+                    <textarea name="observacion" id="dec-obs" class="ta" maxlength="{{ max_obs }}" placeholder="Escriba una observación para el estudiante"></textarea>
                 </div>
 
                 {# Mensaje de error de validación local #}
                 <div class="m" id="dec-error" style="display: none;"></div>
 
-                {# Contador de caracteres 0 / 1000 #}
-                <div class="n" id="dec-contador">0 / 1000</div>
+                {# Contador de caracteres (máximo de Parametrización) #}
+                <div class="n" id="dec-contador">0 / {{ max_obs }}</div>
 
-                {# Botones Cancelar y Confirmar #}
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal" id="btn-cancelar-decision">Cancelar</button>
-                    <button type="submit" class="b v" id="btn-confirmar-decision">Confirmar Aprobación</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal" id="btn-cancelar-decision">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-decision">Confirmar aprobación</button>
                 </div>
             </form>
         </div>
@@ -310,14 +199,20 @@
 
 {# 3. Modal: Reactivación Individual (RG-04 / EX-02) #}
 <div class="modal fade" id="modal-reactivar" tabindex="-1" aria-labelledby="rea-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" id="form-reactivar" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" id="form-reactivar">
                 {% csrf_token %}
-                <h2 id="rea-titulo">Confirmar Reactivación de Propuesta</h2>
-                <div class="s" id="rea-subtitulo">Cargando propuesta...</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="rea-titulo">Reactivar propuesta</h2>
+                        <span class="sistra-modal-subtitulo" id="rea-subtitulo">Cargando propuesta...</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
 
-                <div class="i ib" style="background: #E4EAF8; color: #1B3A8A; border: 1px solid #1B3A8A;">
+                <div class="modal-body w">
+                <div class="i ib">
                     Se verificó que el estudiante no tiene otra propuesta ni informe activo. La propuesta retornará a En revisión conservando su conteo previo en el semáforo (<span id="rea-dias">--</span> días) y quedará registrada en auditoría.
                 </div>
 
@@ -331,16 +226,17 @@
                     Por políticas de auditoría, es estrictamente obligatorio registrar en el campo de texto la justificación por la cual se reactiva esta propuesta (mínimo 10 caracteres).
                 </div>
 
-                <div class="n" id="rea-contador">0 / 1000</div>
+                <div class="n" id="rea-contador">0 / {{ max_obs }}</div>
 
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="b p" id="btn-confirmar-reactivar">Confirmar Reactivación</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-reactivar">Confirmar reactivación</button>
                 </div>
             </form>
         </div>
@@ -349,15 +245,22 @@
 
 {# 4. Modal: Acciones Masivas (Aprobar Masivo, Rechazar Masivo, Reactivar Masivo) #}
 <div class="modal fade" id="modal-masivo" tabindex="-1" aria-labelledby="mas-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" action="{% url 'propuestas:accion_masiva' %}" id="form-masivo" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" action="{% url 'propuestas:accion_masiva' %}" id="form-masivo">
                 {% csrf_token %}
                 <input type="hidden" name="accion" id="mas-accion" value="">
                 <div id="mas-contenedor-ids"></div>
 
-                <h2 id="mas-titulo">Confirmar Acción Masiva</h2>
-                <div class="s" id="mas-subtitulo">0 propuestas seleccionadas</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="mas-titulo">Acción masiva</h2>
+                        <span class="sistra-modal-subtitulo" id="mas-subtitulo">0 propuestas seleccionadas</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body w">
 
                 <div class="i iv" id="mas-banner">
                     Se procesarán las propuestas seleccionadas.
@@ -382,16 +285,17 @@
 
                 <div class="m" id="mas-error" style="display: none;"></div>
 
-                <div class="n" id="mas-contador">0 / 1000</div>
+                <div class="n" id="mas-contador">0 / {{ max_obs }}</div>
 
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="b v" id="btn-confirmar-masivo">Confirmar</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-masivo">Confirmar</button>
                 </div>
             </form>
         </div>
@@ -400,16 +304,19 @@
 
 {# 5. Modal: Bloqueo de Reversión (EX-05 / MSG-14) #}
 <div class="modal fade" id="modal-bloqueo" tabindex="-1" aria-labelledby="bloq-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <div class="w" style="width: 100%; background: #FBE3E0; border: 1px solid #B42318; color: #8E1C12;">
-                <div class="cd" style="font-weight: 600; font-size: 14px; margin-bottom: 4px;" id="bloq-titulo">MSG-14 · Error de regla de negocio</div>
-                <div style="font-size: 13px; line-height: 1.5;" id="bloq-mensaje">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="bloq-titulo">No se puede cambiar esta propuesta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="i ir" id="bloq-mensaje">
                     No es posible modificar ni rechazar esta propuesta porque el estudiante ya notificó su cargue oficial en el sistema de la UP (estado 'Cargado en UP') o ya inició el montaje de su informe final de trabajo social.
                 </div>
-                <div style="margin-top: 12px; text-align: right;">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cerrar</button>
-                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>

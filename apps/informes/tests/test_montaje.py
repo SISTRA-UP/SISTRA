@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from datetime import date
 
+from apps.parametrizacion.models import OpcionLista
 from apps.usuarios.models import Usuario, Rol, Permiso, RolPermiso
 # Se agregaron Director y DirectorCarrera para las pruebas de concurrencia E4
 from apps.personas.models import Estudiante, EstudianteCarrera, Director, DirectorCarrera
@@ -19,12 +20,14 @@ from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, RESULTADO_BLOQUEAD
 
 TEXTO_VALIDO = 'A' * 100
 TEXTO_CORTO = 'A' * 10
-TEXTO_LARGO = 'A' * 1500
+TEXTO_LARGO = 'A' * 20001
 
 
 class MontajeInformeTests(TestCase):
 
     def setUp(self):
+        # Los documentos obligatorios se prueban en cargue_up/tests/test_documentos_extra.py.
+        OpcionLista.objects.filter(lista__clave='documentos_informe').update(estado='Inactivo')
         self.client = Client()
 
         self.rol, _ = Rol.objects.get_or_create(
@@ -139,7 +142,7 @@ class MontajeInformeTests(TestCase):
         self._login()
         response = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Crear Informe')
+        self.assertContains(response, 'Crear informe')
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta).count(), 0)
         self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
         response = self.client.get(reverse('informes:montaje'))
@@ -152,7 +155,7 @@ class MontajeInformeTests(TestCase):
         response = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta).count(), 0)
-        self.assertContains(response, 'Crear Informe')
+        self.assertContains(response, 'Crear informe')
 
     def test_post_crear_informe_crea_uno_solo(self):
         self._login()
@@ -244,7 +247,7 @@ class MontajeInformeTests(TestCase):
         rechazado = self._crear_informe(EstadoTramite.RECHAZADO)
         response_get = self.client.get(reverse('informes:montaje'))
         self.assertEqual(response_get.status_code, 200)
-        self.assertContains(response_get, 'Crear Informe')
+        self.assertContains(response_get, 'Crear informe')
         rechazado.refresh_from_db()
         self.assertEqual(rechazado.estado, EstadoTramite.RECHAZADO)
         self.assertEqual(Informe.objects.filter(propuesta=self.propuesta, estado=EstadoTramite.BORRADOR).count(), 0)
@@ -254,13 +257,28 @@ class MontajeInformeTests(TestCase):
         self.assertIsNotNone(nuevo)
         self.assertNotEqual(nuevo.codigo, rechazado.codigo)
 
-    def test_mas_de_1000_caracteres_se_rechaza(self):
+    def test_mas_de_20000_caracteres_se_rechaza(self):
+        """D11: 20.001 caracteres no se guardan y sale el mensaje del máximo."""
         self._login()
         self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
         data = {'accion': 'guardar_borrador', 'resultados': TEXTO_LARGO, 'conclusiones': TEXTO_VALIDO, 'recomendaciones': TEXTO_VALIDO}
         response = self.client.post(reverse('informes:montaje'), data)
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Máximo')
+        self.assertContains(response, 'Máximo 20.000 caracteres.')
+        informe = Informe.objects.get(propuesta=self.propuesta)
+        self.assertNotEqual(len(informe.resultados or ''), 20001)
+
+    def test_20000_caracteres_por_campo_se_guardan(self):
+        """D11: el informe admite 20.000 caracteres en cada campo."""
+        self._login()
+        self.client.post(reverse('informes:montaje'), {'accion': 'crear_informe'})
+        texto = 'A' * 20000
+        data = {'accion': 'guardar_borrador', 'resultados': texto, 'conclusiones': texto, 'recomendaciones': texto}
+        response = self.client.post(reverse('informes:montaje'), data)
+        self.assertEqual(response.status_code, 302)
+        informe = Informe.objects.get(propuesta=self.propuesta)
+        self.assertEqual(len(informe.resultados), 20000)
+        self.assertEqual(len(informe.recomendaciones), 20000)
 
     def test_menos_de_50_no_se_puede_enviar(self):
         self._login()
@@ -292,7 +310,28 @@ class MontajeInformeTests(TestCase):
         informe = Informe.objects.filter(propuesta=self.propuesta).first()
         self.assertTrue(Auditoria.objects.filter(id_registro_afectado=informe.id_informe, accion='Enviar informe').exists())
 
-
+    def test_mensaje_del_sistema_sale_una_sola_vez(self):
+        """R10: los mensajes los pinta solo la plantilla base, no se duplican en la tarjeta."""
+        self._login()
+        self._crear_informe(EstadoTramite.EN_REVISION)
+        
+        data = {
+            'accion': 'guardar_borrador', 
+            'resultados': TEXTO_VALIDO, 
+            'conclusiones': TEXTO_VALIDO, 
+            'recomendaciones': TEXTO_VALIDO
+        }
+        response = self.client.post(reverse('informes:montaje'), data, follow=True)
+        
+        mensajes = [str(m) for m in response.context['messages']]
+        self.assertTrue(mensajes, "No se encontraron mensajes en la respuesta")
+        
+        # Verifica que el mensaje solo aparezca 1 vez en todo el contenido HTML
+        self.assertEqual(
+            response.content.decode().count(mensajes[0]), 
+            1, 
+            f"El mensaje '{mensajes[0]}' aparece más de una vez en el HTML"
+        )
 # ==============================================================================
 # PRUEBAS DE CONCURRENCIA REAL (E3 y E4)
 # Se usa TransactionTestCase porque TestCase envuelve todo en una transacción
@@ -303,6 +342,7 @@ class MontajeInformeConcurrenciaTests(TransactionTestCase):
     serialized_rollback = True
     
     def setUp(self):
+        OpcionLista.objects.filter(lista__clave='documentos_informe').update(estado='Inactivo')
         self.rol, _ = Rol.objects.get_or_create(nombre='Estudiante', defaults={'estado': 'Activo'})
         self.usuario = Usuario.objects.create_user(
             correo_institucional='conc@unipamplona.edu.co', nombre='Conc Test',

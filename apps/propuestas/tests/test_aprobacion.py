@@ -64,7 +64,7 @@ from apps.propuestas.forms.aprobacion import (
     sanitizar_texto,
 )
 from apps.propuestas.forms.aprobacion_masiva import AccionMasivaForm
-from apps.propuestas.models import ActividadCronograma, EstadoTramite, Propuesta
+from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.propuestas.views.aprobacion import ELEMENTOS_POR_PAGINA
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.models import Estado, Permiso, Rol, RolPermiso
@@ -529,7 +529,7 @@ class TestModificacionPropuestaForm(BaseAprobacionTestCase):
     def test_modificar_exito_con_observacion_valida(self):
         """Solicita modificación con observación de 10 a 1000 caracteres (RN-02-02)."""
         prop = self.crear_propuesta(self.estudiante_1, 'PROP-MOD-1')
-        obs = 'Ajustar la sección 3 del cronograma y ampliar beneficiarios.'
+        obs = 'Ajustar la sección 3 de la metodología y ampliar beneficiarios.'
         form = ModificacionPropuestaForm(data={'observacion': obs})
         self.assertTrue(form.is_valid())
 
@@ -781,6 +781,21 @@ class TestReactivacionPropuestaForm(BaseAprobacionTestCase):
         self.assertEqual(audit.accion, 'REACTIVAR_PROPUESTA_BLOQUEADA')
         self.assertEqual(audit.resultado, 'Bloqueado')
         self.assertIn(self.estudiante_1.usuario.nombre, audit.detalle)
+
+    def test_la_bandeja_muestra_reactivar_bloqueado_si_hay_otra_activa(self):
+        # Pedido del PO (5/12/2026): el botón sale desactivado con la nota.
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-1', estado=EstadoTramite.RECHAZADO)
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-2', estado=EstadoTramite.EN_REVISION)
+        self.client.force_login(self.user_director)
+        respuesta = self.client.get(reverse('propuestas:aprobacion'))
+        self.assertContains(respuesta, 'Tiene otra propuesta activa.')
+
+    def test_la_bandeja_deja_reactivar_si_no_hay_otra_activa(self):
+        self.crear_propuesta(self.estudiante_1, 'PROP-REA-BAN-3', estado=EstadoTramite.RECHAZADO)
+        self.client.force_login(self.user_director)
+        respuesta = self.client.get(reverse('propuestas:aprobacion'))
+        self.assertNotContains(respuesta, 'Tiene otra propuesta activa.')
+        self.assertContains(respuesta, 'btn-reactivar')
 
     def test_reactivar_falla_justificacion_invalida(self):
         """Falla si el motivo de reactivación tiene menos de 10 o más de 1000 caracteres."""
@@ -1559,7 +1574,10 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         self.client.force_login(self.user_director)
         html = self.client.get(reverse('propuestas:aprobacion')).content.decode('utf-8')
 
-        self.assertIn('ESPERA_BUSQUEDA_MS', html)
+        # D9: la búsqueda en vivo es la misma de todas las listas (static/js/busqueda_en_vivo.js).
+        self.assertIn('id="form-filtros"', html)
+        self.assertIn('data-busqueda-en-vivo', html)
+        self.assertIn('js/busqueda_en_vivo.js', html)
         self.assertIn('id="tbl-cargando"', html)
 
     def test_bandeja_usa_msg_02_05_para_campos_obligatorios(self):
@@ -1568,6 +1586,21 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         html = self.client.get(reverse('propuestas:aprobacion')).content.decode('utf-8')
 
         self.assertIn(f"const MSG_02_05 = '{MSG_02_05}';", html)
+
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        """D9: con todos los campos vacíos se ven todas las propuestas, y el formulario busca en vivo."""
+        self.crear_propuesta(self.estudiante_1, 'PROP-D9-01')
+        self.crear_propuesta(self.estudiante_2, 'PROP-D9-02')
+        self.client.force_login(self.user_director)
+        url = reverse('propuestas:aprobacion')
+        sin = self.client.get(url)
+        vacios = self.client.get(url, {'buscar': '', 'estado': '', 'semaforo': ''})
+        pks = lambda r: [m['propuesta'].pk for m in r.context['propuestas_con_meta']]
+        self.assertEqual(len(pks(sin)), 2)
+        self.assertEqual(pks(vacios), pks(sin))
+        self.assertContains(sin, 'data-busqueda-en-vivo')
+        self.assertContains(sin, '>Buscar</button>')
+        self.assertContains(sin, 'js/busqueda_en_vivo.js')
 
     def test_bandeja_vacia_muestra_mensaje_del_brd_sin_filtros(self):
         """Sin propuestas ni filtros se muestra el estado vacío del BRD, sin 'Restablecer filtros'."""
@@ -1585,7 +1618,7 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
             reverse('propuestas:aprobacion'), {'buscar': 'texto-que-no-existe'}
         ).content.decode('utf-8')
 
-        self.assertIn('que coincidan con los criterios seleccionados', html)
+        self.assertIn('No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.', html)
         self.assertIn('Restablecer filtros', html)
         self.assertNotIn('No tienes propuestas para revisar.', html)
 
@@ -1845,7 +1878,7 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
             url,
             {
                 'fecha_actualizacion': prop.fecha_actualizacion.isoformat(), 'nuevo_estado': EstadoTramite.REQUIERE_MODIFICACION,
-                'observacion': 'Ajustar el cronograma propuesto',
+                'observacion': 'Ajustar la metodología propuesta',
             },
         )
 
@@ -2038,15 +2071,6 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
     def test_detalle_propuesta_lazy_json(self):
         """Endpoint JSON lazy de detalle responde estructura completa (SISTRA-01 + historial)."""
         prop = self.crear_propuesta(self.estudiante_1, 'PROP-JSON-DET', dias_envio=3)
-        ActividadCronograma.objects.create(
-            propuesta=prop,
-            nombre='Taller Comunitario',
-            descripcion='Taller inicial',
-            fecha_inicio=timezone.localdate(),
-            fecha_fin=timezone.localdate() + timedelta(days=10),
-            orden=1,
-            responsable='Estudiante 1',
-        )
 
         self.client.force_login(self.user_director)
         url = reverse('propuestas:detalle_propuesta', args=[prop.pk])
@@ -2062,8 +2086,35 @@ class TestVistasAprobacion(BaseAprobacionTestCase):
         self.assertEqual(datos['estudiante']['programa'], self.carrera.nombre)
         self.assertEqual(datos['semaforo']['color'], 'verde')
         self.assertTrue(datos['puede_revertir'])
-        self.assertEqual(len(datos['cronograma']), 1)
-        self.assertEqual(datos['cronograma'][0]['nombre'], 'Taller Comunitario')
+        # D2 del PO: el detalle ya no trae actividades planificadas.
+        self.assertFalse([clave for clave in datos if 'ronograma' in clave])
+
+    def test_d4_el_detalle_trae_los_campos_activos_y_sin_entidad_si_se_inactiva(self):
+        from io import BytesIO
+
+        from pypdf import PdfReader
+
+        from apps.parametrizacion.models import CampoFormulario
+
+        prop = self.crear_propuesta(self.estudiante_1, 'PROP-D4-DET')
+        Propuesta.objects.filter(pk=prop.pk).update(entidad='Fundación Visible', objetivos='Objetivo largo')
+        self.client.force_login(self.user_director)
+        url = reverse('propuestas:detalle_propuesta', args=[prop.pk])
+        campos = self.client.get(url).json()['campos']
+        self.assertEqual(campos[0]['etiqueta'], 'Título de la propuesta')
+        por_etiqueta = {c['etiqueta']: c for c in campos}
+        self.assertEqual(por_etiqueta['Entidad']['valor'], 'Fundación Visible')
+        self.assertTrue(por_etiqueta['Objetivos']['largo'])
+        self.assertFalse(por_etiqueta['Zona']['largo'])
+        self.assertEqual(por_etiqueta['Unidad regional']['valor'], '—')
+
+        CampoFormulario.objects.filter(formulario='propuesta', clave='entidad').update(estado='Inactivo')
+        etiquetas = [c['etiqueta'] for c in self.client.get(url).json()['campos']]
+        self.assertNotIn('Entidad', etiquetas)
+        documento = self.client.get(reverse('propuestas:descargar_documento', args=[prop.pk]))
+        texto = ' '.join(p.extract_text() or '' for p in PdfReader(BytesIO(b''.join(documento.streaming_content))).pages)
+        self.assertNotIn('Fundación Visible', texto)
+        self.assertIn('Objetivo largo', texto)
 
     def test_descargar_documento_entrega_el_pdf_de_la_propuesta_del_estudiante(self):
         """SIS-51 · B1e: «Ver documento» entrega el PDF armado con los datos de la propuesta

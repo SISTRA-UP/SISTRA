@@ -6,6 +6,7 @@ from unittest.mock import patch
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core import mail
 from django.core.cache import cache
+from django.contrib.sessions.models import Session
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -25,6 +26,8 @@ from apps.usuarios.views.logueo import (
     MENSAJE_CAMBIO_INVALIDO,
     MENSAJE_CAMBIO_OK,
     MENSAJE_INACTIVO,
+    MENSAJE_INACTIVO_ESTUDIANTE,
+    MENSAJE_INGRESO_OK,
     MENSAJE_RECUPERACION,
     _HASH_CONTRASENA_RELLENO,
     _clave_cache_recuperacion,
@@ -99,7 +102,8 @@ class LoginTests(TestCase):
         self.assertContains(response, 'name="correo"')
         self.assertContains(response, 'name="contrasena"')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
-        self.assertContains(response, 'Estudiante, Director o ADMO')
+        self.assertContains(response, 'Trabajo social estudiantil')
+        self.assertContains(response, 'Si aún no tienes cuenta, pídela a tu director.')
         self.assertContains(response, '¿Olvidaste tu contraseña?')
         self.assertNotContains(response, 'Registrar una cuenta')
         self.assertIn('no-store', response['Cache-Control'])
@@ -206,12 +210,42 @@ class LoginTests(TestCase):
         self.usuario.estado = Estado.INACTIVO
         self.usuario.save(update_fields=['estado'])
         response = self.enviar_login()
-        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
+        self.assertContains(response, 'Comunícate con tu director')
         self.assertNotIn(SESSION_KEY, self.client.session)
         self.assertEqual(
             Auditoria.objects.get(accion='Iniciar sesión').resultado,
             'Fallo',
         )
+
+    def test_director_inactivo_recibe_el_mensaje_del_administrador(self):
+        director = self.crear_usuario(
+            correo='director.inactivo@unipamplona.edu.co',
+            nombre='Director inactivo',
+            cedula='1000000016',
+            nombre_usuario='director.inactivo',
+            rol=self.rol_director,
+        )
+        Director.objects.create(usuario=director)
+        director.estado = Estado.INACTIVO
+        director.save(update_fields=['estado'])
+        response = self.enviar_login(director.correo_institucional)
+        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertNotContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_la_bienvenida_se_marca_para_ocultarse_sola(self):
+        response = self.client.post(
+            self.url_login,
+            {'correo': CORREO_PRUEBA, 'contrasena': CONTRASENA_PRUEBA},
+            follow=True,
+        )
+        self.assertContains(response, MENSAJE_INGRESO_OK)
+        self.assertContains(response, 'data-auto-ocultar')
+
+    def test_el_login_no_menciona_al_admo(self):
+        response = self.client.get(reverse('usuarios:login'))
+        self.assertNotContains(response, 'ADMO')
 
     def test_usuario_inactivo_con_contrasena_incorrecta_recibe_mensaje_generico(self):
         self.usuario.estado = Estado.INACTIVO
@@ -223,7 +257,7 @@ class LoginTests(TestCase):
         self.rol_estudiante.estado = Estado.INACTIVO
         self.rol_estudiante.save(update_fields=['estado'])
         response = self.enviar_login()
-        self.assertContains(response, MENSAJE_INACTIVO)
+        self.assertContains(response, MENSAJE_INACTIVO_ESTUDIANTE)
         self.assertNotIn(SESSION_KEY, self.client.session)
 
     def test_contrasena_incorrecta_incrementa_intentos_y_audita_fallo_sin_guardarla(self):
@@ -425,15 +459,35 @@ class LoginTests(TestCase):
         self.assertIn('contraseña temporal', mail.outbox[0].body.lower())
         self.assertIn(temporal, mail.outbox[0].body)
         self.usuario.refresh_from_db()
-        self.assertTrue(self.usuario.requiere_cambio_contrasena)
-        self.assertTrue(self.usuario.check_password(temporal))
-        self.assertTrue(self.usuario.password.startswith('pbkdf2_sha256$'))
+        # H-14: la contraseña actual sigue sirviendo hasta que se use la temporal.
+        self.assertFalse(self.usuario.check_password(temporal))
+        self.assertTrue(self.usuario.contrasena_temporal_hash.startswith('pbkdf2_sha256$'))
         auditoria = Auditoria.objects.get(accion='Recuperar contraseña')
         self.assertEqual(auditoria.resultado, 'Éxito')
         self.assertNotIn(temporal, auditoria.detalle)
 
         respuesta_login = self.enviar_login(contrasena=temporal)
         self.assertRedirects(respuesta_login, self.url_cambio)
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.requiere_cambio_contrasena)
+        self.assertTrue(self.usuario.check_password(temporal))
+        self.assertEqual(self.usuario.contrasena_temporal_hash, '')
+
+    @override_settings(
+        MAILERS={'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}},
+        DEFAULT_FROM_EMAIL='SISTRA-UP <sistra@example.org>',
+    )
+    def test_h14_la_contrasena_actual_sigue_sirviendo_tras_pedir_recuperacion(self):
+        temporal = 'Temporal-Segura-2026!Az'
+        with patch('apps.usuarios.views.logueo.get_random_string', return_value=temporal):
+            self.client.post(self.url_recuperacion, {'correo': self.usuario.correo_institucional})
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.contrasena_temporal_hash)
+        self.enviar_login()
+        self.usuario.refresh_from_db()
+        # Entró con la de siempre: la temporal deja de servir.
+        self.assertEqual(self.usuario.contrasena_temporal_hash, '')
+        self.assertFalse(self.usuario.check_password(temporal))
 
     @override_settings(
         MAILERS={'default': {'BACKEND': 'django.core.mail.backends.locmem.EmailBackend'}},
@@ -513,6 +567,173 @@ class LoginTests(TestCase):
             'Fallo',
         )
 
+    def test_sesion_vencida_muestra_aviso_y_audita_una_sola_vez(self):
+        self.enviar_login()
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+
+        respuesta = self.client.get(self.url_inicio_estudiante, follow=True)
+
+        self.assertContains(
+            respuesta,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
+        auditorias = Auditoria.objects.filter(accion='Sesión vencida')
+        self.assertEqual(auditorias.count(), 1)
+        auditoria = auditorias.get()
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
+        self.assertEqual(auditoria.resultado, 'Éxito')
+
+        respuesta_repetida = self.client.get(self.url_login)
+        self.assertNotContains(respuesta_repetida, 'Tu sesión terminó por inactividad')
+        self.assertEqual(auditorias.count(), 1)
+
+    def test_respuesta_autenticada_renueva_cookie_antes_de_que_caduque(self):
+        self.enviar_login()
+        marcador_inicial = self.client.cookies['sistra_hubo_sesion'].value
+        instante_futuro = timezone.now().timestamp() + timedelta(minutes=21).total_seconds()
+
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta_autenticada = self.client.get(self.url_cambio)
+
+        self.assertEqual(respuesta_autenticada.status_code, 200)
+        marcador_renovado = self.client.cookies['sistra_hubo_sesion'].value
+        self.assertNotEqual(marcador_renovado, marcador_inicial)
+
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta_vencida = self.client.get(
+                self.url_inicio_estudiante,
+                follow=True,
+            )
+
+        self.assertContains(
+            respuesta_vencida,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
+        auditoria = Auditoria.objects.get(accion='Sesión vencida')
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
+
+    def test_sesion_vencida_se_reconoce_al_volver_horas_despues(self):
+        # Portátil cerrado: nadie hace peticiones que renueven la cookie, y la
+        # persona vuelve mucho después de que la sesión venció.
+        self.enviar_login()
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() - timedelta(seconds=1)
+        )
+        instante_futuro = timezone.now().timestamp() + timedelta(hours=8).total_seconds()
+
+        with patch('django.core.signing.time.time', return_value=instante_futuro):
+            respuesta = self.client.get(self.url_inicio_estudiante, follow=True)
+
+        self.assertContains(
+            respuesta,
+            'Tu sesión terminó por inactividad. Ingresa de nuevo.',
+        )
+        auditoria = Auditoria.objects.get(accion='Sesión vencida')
+        self.assertEqual(auditoria.usuario_id, self.usuario.pk)
+        self.assertEqual(auditoria.resultado, 'Éxito')
+
+    def test_seguir_conectado_renueva_aunque_haya_un_latido_reciente(self):
+        # Si un latido falló por red hace menos de un minuto, el botón igual
+        # debe pedir la renovación: no puede quedarse esperando al siguiente.
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(self.url_cambio)
+
+        self.assertContains(respuesta, 'renovarSesion({ forzar: true })')
+
+    def test_endpoint_actividad_requiere_sesion_autenticada(self):
+        respuesta = self.client.post('/usuarios/sesion/actividad/')
+
+        self.assertEqual(respuesta.status_code, 401)
+        self.assertEqual(respuesta.content, b'')
+
+    def test_usuario_sin_sesion_previa_no_ve_aviso_de_expiracion(self):
+        respuesta = self.client.get(self.url_login)
+
+        self.assertNotContains(respuesta, 'Tu sesión terminó por inactividad')
+        self.assertFalse(Auditoria.objects.filter(accion='Sesión vencida').exists())
+
+    def test_endpoint_actividad_responde_ok_y_extiende_sesion(self):
+        self.enviar_login()
+        session_key = self.client.session.session_key
+        Session.objects.filter(session_key=session_key).update(
+            expire_date=timezone.now() + timedelta(seconds=30)
+        )
+        expiracion_anterior = Session.objects.get(session_key=session_key).expire_date
+
+        respuesta = self.client.post('/usuarios/sesion/actividad/')
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.content, b'ok')
+        expiracion_nueva = Session.objects.get(session_key=session_key).expire_date
+        self.assertGreater(expiracion_nueva, expiracion_anterior)
+
+    def test_endpoint_actividad_permite_cambio_obligatorio_de_contrasena(self):
+        self.usuario.requiere_cambio_contrasena = True
+        self.usuario.save(update_fields=['requiere_cambio_contrasena'])
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.post('/usuarios/sesion/actividad/')
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.content, b'ok')
+
+    def test_endpoint_actividad_requiere_csrf_y_acepta_token_valido(self):
+        cliente_seguro = Client(enforce_csrf_checks=True)
+        cliente_seguro.force_login(self.usuario)
+
+        respuesta_sin_token = cliente_seguro.post('/usuarios/sesion/actividad/')
+
+        self.assertEqual(respuesta_sin_token.status_code, 403)
+        cliente_seguro.get(self.url_cambio)
+        token_csrf = cliente_seguro.cookies['csrftoken'].value
+        respuesta_con_token = cliente_seguro.post(
+            '/usuarios/sesion/actividad/',
+            HTTP_X_CSRFTOKEN=token_csrf,
+        )
+        self.assertEqual(respuesta_con_token.status_code, 200)
+        self.assertEqual(respuesta_con_token.content, b'ok')
+
+    def test_base_muestra_aviso_de_sesion_a_usuario_autenticado(self):
+        self.usuario.requiere_cambio_contrasena = True
+        self.usuario.save(update_fields=['requiere_cambio_contrasena'])
+        self.client.force_login(self.usuario)
+
+        respuesta = self.client.get(self.url_cambio)
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertContains(respuesta, 'Tu sesión está por cerrarse')
+        self.assertContains(respuesta, 'Seguir conectado')
+        self.assertContains(respuesta, 'data-warning-seconds="60"')
+        self.assertContains(respuesta, 'data-timeout-seconds="600"')
+        self.assertContains(
+            respuesta,
+            'ahora - ultimaRenovacionConfirmada < tiempoInactividadMs - avisoAntesMs',
+        )
+        self.assertContains(respuesta, '/usuarios/sesion/actividad/')
+        self.assertContains(respuesta, 'Date.now() - ultimaRenovacionConfirmada')
+        self.assertContains(respuesta, "['keydown', 'mousedown', 'mousemove'")
+        self.assertContains(respuesta, 'intervaloHeartbeatMs = 60 * 1000')
+
+    def test_cierre_forzado_por_rol_no_se_registra_como_sesion_vencida(self):
+        self.enviar_login()
+        self.rol_estudiante.estado = Estado.INACTIVO
+        self.rol_estudiante.save(update_fields=['estado'])
+
+        respuesta = self.client.get(self.url_inicio_estudiante, follow=True)
+
+        self.assertNotContains(respuesta, 'Tu sesión terminó por inactividad')
+        self.assertFalse(Auditoria.objects.filter(accion='Sesión vencida').exists())
+        self.assertEqual(self.client.cookies['sistra_hubo_sesion'].value, '')
+
     def test_login_required_usa_login_url_global(self):
         respuesta = self.client.get(self.url_inicio_estudiante)
         self.assertEqual(respuesta.status_code, 302)
@@ -539,9 +760,11 @@ class LoginTests(TestCase):
     def test_logout_audita_cierre_y_finaliza_sesion(self):
         self.enviar_login()
         self.assertIn(SESSION_KEY, self.client.session)
+        self.assertIn('sistra_hubo_sesion', self.client.cookies)
         respuesta = self.client.post(self.url_logout)
         self.assertRedirects(respuesta, self.url_login)
         self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertEqual(self.client.cookies['sistra_hubo_sesion'].value, '')
         auditoria = Auditoria.objects.get(accion='Cerrar sesión')
         self.assertEqual(auditoria.usuario_id, self.usuario.pk)
         self.assertEqual(auditoria.resultado, 'Éxito')

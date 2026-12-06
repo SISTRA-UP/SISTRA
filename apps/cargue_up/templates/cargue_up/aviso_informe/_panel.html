@@ -90,13 +90,17 @@
                 {% csrf_token %}
                 <input type="hidden" name="id_informe" value="{{ p.informe.pk }}">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="titulo-confirmar-informe">Confirmar cargue</h5>
+                    <h2 class="modal-title" id="titulo-confirmar-informe">Confirmar cargue en UP</h2>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
-                <div class="modal-body">¿Confirmas que ya cargaste tu informe en la Plataforma UP?</div>
+                <div class="modal-body">
+                    <p class="mb-3">¿Confirmas que ya subiste tu informe a la Plataforma UP?</p>
+                    <p class="sistra-modal-resumen">{{ p.informe.codigo }}</p>
+                    <p class="mb-0">Esta acción registrará el aviso y notificará a tu Director.</p>
+                </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-up-outline" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-up-primary">Confirmar</button>
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar">Sí, subí el informe</button>
                 </div>
             </form>
         </div>
@@ -105,4 +109,4 @@
 {% endif %}
 
 {# PRO-16 · Documentos extra: aparece debajo de «Mi informe» cuando el informe queda Aprobado en UP. #}
-{% include 'cargue_up/documentos_extra/_panel.html' %}
+

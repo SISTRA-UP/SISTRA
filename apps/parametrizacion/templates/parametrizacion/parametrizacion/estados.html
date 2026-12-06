@@ -34,12 +34,12 @@
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
-                    <th scope="col" style="width: 80px;">Orden</th>
+                    <th scope="col" class="sis-col-order">Orden</th>
                     <th scope="col">Nombre de la etapa</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Obligatoria</th>
                     <th scope="col">Estado</th>
-                    <th scope="col" class="text-end" style="min-width: 170px;">Acciones</th>
+                    <th scope="col" class="text-end sis-col-actions">Acciones</th>
                 </tr>
             </thead>
             <tbody>
@@ -65,16 +65,16 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <div class="btn-group btn-group-sm" role="group">
-                            <a class="btn btn-outline-secondary"
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
                                href="{% url 'parametrizacion:actividad_editar' actividad.pk %}">
                                 Editar
                             </a>
                             <form method="post" action="{% url 'parametrizacion:actividad_eliminar' actividad.pk %}"
-                                  style="display: inline;"
-                                  onsubmit="return confirm('¿Está seguro de eliminar la etapa «{{ actividad.nombre }}»?');">
+                                  data-confirmar="¿Eliminar la etapa {{ actividad.nombre }}?"
+                                  data-confirmar-titulo="Eliminar etapa" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
                                     Eliminar
                                 </button>
                             </form>
@@ -100,7 +100,7 @@
     <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
             <h2 id="titulo-rechazos" class="h5 mb-1">Tipos de rechazo</h2>
-            <p class="text-muted small mb-0">Causales estandarizadas para el rechazo de propuestas e informes finales.</p>
+            <p class="text-muted small mb-0">Tipos de rechazo: las causales que el Director escoge al rechazar una propuesta o un informe. Salen en los reportes.</p>
         </div>
         <span class="badge bg-light text-dark border">{{ tipos_rechazo|length }} tipos registrados</span>
     </div>
@@ -110,15 +110,28 @@
         <table class="table table-hover align-middle mb-0">
             <thead>
                 <tr>
+                    <th scope="col" class="sis-col-order">Orden</th>
                     <th scope="col">Motivo o causal</th>
                     <th scope="col">Descripción</th>
                     <th scope="col">Estado</th>
-                    <th scope="col" class="text-end" style="min-width: 170px;">Acciones</th>
+                    <th scope="col" class="text-end sis-col-actions">Acciones</th>
                 </tr>
             </thead>
             <tbody>
                 {% for tipo in tipos_rechazo %}
                 <tr>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="subir">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Subir {{ tipo.nombre }}"{% if forloop.first %} disabled{% endif %}>&uarr;</button>
+                            </form>
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="bajar">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Bajar {{ tipo.nombre }}"{% if forloop.last %} disabled{% endif %}>&darr;</button>
+                            </form>
+                        </div>
+                    </td>
                     <td class="fw-semibold">{{ tipo.nombre }}</td>
                     <td class="text-muted small">{{ tipo.descripcion|default:"—" }}</td>
                     <td>
@@ -129,16 +142,16 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <div class="btn-group btn-group-sm" role="group">
-                            <a class="btn btn-outline-secondary"
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
                                href="{% url 'parametrizacion:rechazo_editar' tipo.pk %}">
                                 Editar
                             </a>
                             <form method="post" action="{% url 'parametrizacion:rechazo_eliminar' tipo.pk %}"
-                                  style="display: inline;"
-                                  onsubmit="return confirm('¿Está seguro de eliminar el tipo de rechazo «{{ tipo.nombre }}»?');">
+                                  data-confirmar="¿Eliminar el tipo de rechazo {{ tipo.nombre }}?"
+                                  data-confirmar-titulo="Eliminar tipo de rechazo" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
                                     Eliminar
                                 </button>
                             </form>

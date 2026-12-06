@@ -870,3 +870,136 @@ class TestAislamientoReportes(TestCase):
                 detalle__contains='Error al generar el reporte',
             ).exists()
         )
+    # D13: columnas y filtros del reporte salen de Formularios › Propuesta.
+    def test_inactivar_entidad_la_quita_del_reporte_y_del_pdf(self):
+
+        from pypdf import PdfReader
+
+        from apps.parametrizacion.models import CampoFormulario
+        from apps.reportes.services.report_pdf_service import generar_pdf_trabajo_social
+
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin)
+        self.assertIn('Entidad', datos['columnas'])
+        CampoFormulario.objects.filter(formulario='propuesta', clave='entidad').update(estado='Inactivo')
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin)
+        self.assertNotIn('Entidad', datos['columnas'])
+        self.assertNotIn('Alcaldía A', datos['aprobados'][0]['valores'] + datos['aprobados'][1]['valores'])
+        # El resumen sigue contando entidades por sector: la columna existe.
+        self.assertEqual(datos['resumen']['entidades_publicas'], 1)
+        pdf = generar_pdf_trabajo_social(datos, 'Administrador', {'start': None, 'end': None})
+        texto = " ".join(p.extract_text() or "" for p in PdfReader(pdf).pages)
+        self.assertNotIn('Alcaldía A', texto)
+        self.assertIn('Zona', texto)
+
+    def test_un_campo_nuevo_de_lista_es_filtro_y_filtra(self):
+        from apps.parametrizacion.models import CampoFormulario, ListaOpciones, OpcionLista
+        from apps.reportes.forms.reportes import FormularioReporte
+
+        lista = ListaOpciones.objects.create(clave='tipo_entidad', nombre='Tipo de entidad')
+        for orden, valor in enumerate(('Colegio', 'Alcaldía'), start=1):
+            OpcionLista.objects.create(lista=lista, valor=valor, orden=orden)
+        CampoFormulario.objects.create(
+            formulario='propuesta', clave='tipo_de_entidad', etiqueta='Tipo de entidad',
+            tipo='lista', lista=lista, seccion='Información general', orden=50,
+        )
+        propuesta = Propuesta.objects.get(codigo='TEST-PROP-A')
+        propuesta.datos_extra = {'tipo_de_entidad': 'Alcaldía'}
+        propuesta.save(update_fields=['datos_extra'])
+
+        formulario = FormularioReporte()
+        self.assertIn('campo_tipo_de_entidad', formulario.fields)
+        self.assertEqual(
+            list(formulario.fields['campo_tipo_de_entidad'].choices),
+            [('', 'Todas'), ('Colegio', 'Colegio'), ('Alcaldía', 'Alcaldía')],
+        )
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'tipo_de_entidad': 'Alcaldía'})
+        self.assertEqual([r['titulo'] for r in datos['aprobados']], ['Propuesta de prueba TEST-PROP-A'])
+        self.assertIn('Tipo de entidad', datos['columnas'])
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'zona': 'Urbana'})
+        self.assertEqual(len(datos['aprobados']), 2)
+        datos = obtener_datos_reporte_trabajo_social(self.usuario_admin, filtros={'zona': 'Rural'})
+        self.assertEqual(datos['aprobados'], [])
+
+
+    # --- Pedido del PO (6/12/2026): «Descargar reporte + evidencias» pega al
+    # final del reporte los documentos extra de los informes aprobados ---
+
+    def media_temporal(self):
+        import tempfile
+
+        self.carpeta = tempfile.TemporaryDirectory()
+        self.addCleanup(self.carpeta.cleanup)
+        ajustes = override_settings(MEDIA_ROOT=self.carpeta.name)
+        ajustes.enable()
+        self.addCleanup(ajustes.disable)
+
+    def pdf_de(self, paginas):
+        import io as _io
+
+        from pypdf import PdfWriter
+
+        escritor = PdfWriter()
+        for _ in range(paginas):
+            escritor.add_blank_page(width=200, height=200)
+        salida = _io.BytesIO()
+        escritor.write(salida)
+        return salida.getvalue()
+
+    def cargar_evidencia(self, informe, paginas, nombre='evidencias.pdf'):
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+
+        from apps.cargue_up.models import DocumentoExtra
+
+        contenido = self.pdf_de(paginas)
+        ruta = default_storage.save(f'documentos_extra/{nombre}', ContentFile(contenido))
+        return DocumentoExtra.objects.create(
+            informe=informe, usuario=informe.propuesta.proceso.estudiante_carrera.estudiante.usuario,
+            nombre_archivo=nombre, ruta_archivo=ruta, tamano_bytes=len(contenido),
+        )
+
+    def descargar(self, con_evidencias):
+        from pypdf import PdfReader
+        import io as _io
+
+        hoy = timezone.localdate()
+        datos = {
+            'filterDateStart': hoy.replace(day=1).isoformat(),
+            'filterDateEnd': hoy.isoformat(),
+        }
+        if con_evidencias:
+            datos['evidencias'] = '1'
+        respuesta = self.client.post(reverse('reportes:reportes'), datos)
+        self.assertEqual(respuesta.status_code, 200)
+        contenido = b''.join(respuesta.streaming_content)
+        return respuesta, len(PdfReader(_io.BytesIO(contenido)).pages)
+
+    def test_con_evidencias_el_reporte_trae_sus_paginas_al_final(self):
+        self.media_temporal()
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        self.cargar_evidencia(informe, 3)
+        _, sin = self.descargar(False)
+        respuesta, con = self.descargar(True)
+        self.assertEqual(con, sin + 3)
+        self.assertIn('con_evidencias', respuesta['Content-Disposition'])
+        registro = Auditoria.objects.filter(accion='reporte_descarga').latest('pk')
+        self.assertIn('Con evidencias: 1 de 1 documentos.', registro.detalle)
+
+    def test_un_archivo_que_ya_no_esta_no_tumba_el_reporte(self):
+        self.media_temporal()
+        from django.core.files.storage import default_storage
+
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        documento = self.cargar_evidencia(informe, 2)
+        default_storage.delete(documento.ruta_archivo)
+        _, sin = self.descargar(False)
+        _, con = self.descargar(True)
+        self.assertEqual(con, sin)
+
+    def test_la_pagina_ofrece_las_dos_descargas(self):
+        self.client.force_login(self.usuario_admin)
+        respuesta = self.client.get(reverse('reportes:reportes'))
+        self.assertContains(respuesta, 'Descargar reporte + evidencias')
+        self.assertContains(respuesta, 'name="evidencias" value="1"')

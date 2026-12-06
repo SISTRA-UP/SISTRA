@@ -202,7 +202,7 @@ class PantallaTests(AvisoInformeBase):
     def test_la_direccion_vieja_redirige_a_la_pantalla(self):
         self.entrar(self.user_est)
         r = self.client.get(reverse(URL_INICIO))
-        self.assertRedirects(r, reverse(URL_PANTALLA), fetch_redirect_response=False)
+        self.assertRedirects(r, reverse(URL_PANTALLA) + '#panel-informe', fetch_redirect_response=False)
 
 
 class ConfirmarTests(AvisoInformeBase):

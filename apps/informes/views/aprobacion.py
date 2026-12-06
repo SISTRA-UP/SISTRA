@@ -26,10 +26,19 @@ from apps.informes.views.aprobacion_auditoria import auditar_intentos
 from apps.personas.models import DirectorCarrera
 from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, obtener_limites_semaforo
 from apps.propuestas.models import EstadoTramite
+from apps.parametrizacion.models import FormularioAdministrable
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import Auditoria
 
 
 logger = logging.getLogger(__name__)
+
+# Opciones del deslizable de la fila (mismas clases que la bandeja de propuestas).
+OPCIONES_DECISION = (
+    (EstadoTramite.RECHAZADO, 'Rechazado', 'op-rechazado'),
+    (EstadoTramite.REQUIERE_MODIFICACION, 'Modificar', 'op-modificar'),
+    (EstadoTramite.APROBADO, 'Aprobado', 'op-aprobado'),
+)
 
 
 def _informes_del_director(usuario):
@@ -199,6 +208,10 @@ def bandeja(request):
             "limite_amarillo": amarillo,
             "inicio_rojo": amarillo + 1,
             "form_decision": DecisionInformeForm(),
+            # Deslizable de la fila (igual que en propuestas): estado, etiqueta y clase.
+            "opciones_decision": OPCIONES_DECISION,
+            "campos_para_marcar": obs_campos.campos_para_marcar(FormularioAdministrable.INFORME),
+            "max_obs": obs_campos.limite(),
         },
     )
 

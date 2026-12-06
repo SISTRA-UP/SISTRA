@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 {% load static %}
 
 {% block titulo %}{{ titulo_panel }} · SISTRA-UP{% endblock %}
@@ -10,9 +11,9 @@
 {% block contenido %}
 <div class="sistra14-page">
   <div class="sistra14-layout">
-    <main class="sistra14-content">
+    <div class="sistra14-content">
 
-      <header class="sistra14-page-header">
+      <div class="sistra14-page-header">
         <div class="sistra14-page-heading">
           {% if tipo_panel == 'director' %}
             <p class="sistra14-context">Mis pendientes</p>
@@ -29,35 +30,34 @@
         </div>
         <div class="sistra14-header-actions">
           {% if tipo_panel == 'estudiante' and proceso %}
-            <span class="sistra14-pastilla" data-estado="{{ proceso.estado }}">Proceso: {{ proceso.estado }}</span>
+            <span class="sistra14-pastilla" data-estado="{{ proceso.estado }}">Proceso: {% if proceso.estado == 'Finalizada' %}Finalizado{% else %}{{ proceso.estado }}{% endif %}</span>
           {% endif %}
-          {% if tipo_panel == 'estudiante' and request.session.sistra_tiene_varias_carreras %}
-            <a href="{% url 'usuarios:seleccionar_carrera' %}" class="sistra14-enlace">Cambiar de carrera</a>
-          {% endif %}
-          <button type="button" class="sistra14-button-secondary" data-bs-toggle="modal" data-bs-target="#sistra14-notificaciones">
-            Notificaciones
-            {% if total_notificaciones > 0 %}
-              <span class="sistra14-notification-count">{{ total_notificaciones }}</span>
-            {% endif %}
-          </button>
+          {# «Cambiar carrera» está ahora en la barra superior. #}
         </div>
-      </header>
+      </div>
 
       {% if tarjetas %}
         <div class="sistra14-summary-grid">
           {% for t in tarjetas %}
+            {# Pedido del PO (5/12/2026): todas las cifras se pueden pulsar y abren su lista. #}
+            {% if tablero and t.ver %}
+            <a class="sistra14-summary-card sistra14-summary-card--enlace" href="{{ tablero.url_base }}?ver={{ t.ver|urlencode }}" aria-label="{{ t.titulo }}: {{ t.valor }}. Ver la lista">
+            {% else %}
             <div class="sistra14-summary-card">
+            {% endif %}
               <span class="sistra14-summary-dot" data-color="{{ t.borde }}"></span>
               <strong>{{ t.valor }}</strong>
               <span>{{ t.titulo }}</span>
-            </div>
+            {% if tablero and t.ver %}</a>{% else %}</div>{% endif %}
           {% endfor %}
         </div>
       {% endif %}
 
+      {% if tablero %}{% include 'dashboard/dashboard/_tablero.html' %}{% endif %}
+
       {% if form_filtro %}
         <div class="sistra14-card sistra14-filter-card">
-          <form method="get" class="sistra14-filter-form{% if tipo_panel == 'administrador' %} sistra14-filter-form-admin{% endif %}">
+          <form method="get" data-busqueda-en-vivo class="sistra14-filter-form{% if tipo_panel == 'administrador' %} sistra14-filter-form-admin{% endif %}">
             {% for field in form_filtro %}
               <div class="sistra14-filter-field">
                 <label for="{{ field.id_for_label }}">{{ field.label }}</label>
@@ -65,7 +65,7 @@
               </div>
             {% endfor %}
             <div class="sistra14-filter-actions">
-              <button type="submit" class="sistra14-button-primary">Filtrar</button>
+              <button type="submit" class="sistra14-button-primary">Buscar</button>
               <a href="{{ request.path }}" class="sistra14-button-secondary">Limpiar</a>
             </div>
           </form>
@@ -85,7 +85,7 @@
             </div>
             <div class="sistra14-roadmap">
               {% for etapa in etapas %}
-                <div class="sistra14-roadmap-stage">
+                <div class="sistra14-roadmap-stage{% if etapa.hecho or etapa.estado == 'Finalizada' %} hecho{% endif %}">
                   <span class="sistra14-roadmap-number">{{ forloop.counter }}</span>
                   <span class="sistra14-roadmap-label">{% if etapa.actividad %}{{ etapa.actividad.nombre }}{% else %}{{ etapa.nombre }}{% endif %}</span>
                 </div>
@@ -105,15 +105,59 @@
                 <p class="sistra14-muted">No has iniciado una propuesta en esta carrera.</p>
                 <span class="sistra14-pastilla" data-estado="Sin propuesta">Sin propuesta</span>
               {% endif %}
+              {# PR-12: un botón según el estado de la propuesta. #}
+              <div class="mt-3">
+                {% if not propuesta %}
+                  <a class="btn btn-primary" href="{% url 'propuestas:montaje' %}">Crear propuesta</a>
+                {% elif propuesta.estado == 'Borrador' %}
+                  <a class="btn btn-primary" href="{% url 'propuestas:montaje' %}">Continuar propuesta</a>
+                {% elif propuesta.estado == 'Requiere modificación' %}
+                  <a class="btn btn-primary" href="{% url 'propuestas:montaje' %}">Corregir propuesta</a>
+                {% elif propuesta.estado == 'Aprobado' %}
+                  <a class="btn btn-primary" href="{% url 'cargue_up:cargue_propuesta' %}">Subir a la Plataforma UP</a>
+                {% elif propuesta.estado == 'Subido en UP' %}
+                  <a class="btn btn-outline-secondary" href="{% url 'cargue_up:cargue_propuesta' %}">Ver el cargue</a>
+                {% elif propuesta.estado == 'Rechazado' %}
+                  <a class="btn btn-primary" href="{% url 'propuestas:montaje' %}">Crear nueva propuesta</a>
+                {% else %}
+                  <a class="btn btn-outline-secondary" href="{% url 'propuestas:montaje' %}">Ver propuesta</a>
+                {% endif %}
+              </div>
             </div>
             <div class="sistra14-card sistra14-record-card">
               <h2>Informe final</h2>
-              {% if informe %}
+              {% if not propuesta or propuesta.estado != 'Aprobado en UP' %}
+                <p class="sistra14-muted">Se abre cuando tu propuesta quede aprobada en la Plataforma UP.</p>
+              {% elif not informe %}
+                <p class="sistra14-muted">Tu propuesta ya está aprobada en la UP: ya puedes crear tu informe final.</p>
+                <span class="sistra14-pastilla" data-estado="Sin informe">Sin informe</span>
+                {# Punto 21: un solo clic crea el informe y abre Mi informe. #}
+                <form class="mt-3" method="post" action="{% url 'informes:montaje' %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="accion" value="crear_informe">
+                  <button type="submit" class="btn btn-primary">Crear informe</button>
+                </form>
+              {% else %}
                 <p class="sistra14-record-title">{{ informe.codigo }} · Versión {{ informe.version_entrega }}</p>
                 <span class="sistra14-pastilla" data-estado="{{ informe.estado }}">{{ informe.estado }}</span>
-              {% else %}
-                <p class="sistra14-muted">Aún no registras un informe final.</p>
-                <span class="sistra14-pastilla" data-estado="Sin informe">Sin informe</span>
+                {# PR-12: un botón según el estado del informe. #}
+                {% if informe.estado == 'Aprobado en UP' %}
+                  <p class="sistra14-muted mt-3 mb-0">Terminaste el proceso de Trabajo Social.</p>
+                {% else %}
+                <div class="mt-3">
+                  {% if informe.estado == 'Borrador' %}
+                    <a class="btn btn-primary" href="{% url 'informes:montaje' %}">Continuar informe</a>
+                  {% elif informe.estado == 'Requiere modificación' %}
+                    <a class="btn btn-primary" href="{% url 'informes:montaje' %}">Corregir informe</a>
+                  {% elif informe.estado == 'Aprobado' %}
+                    <a class="btn btn-primary" href="{% url 'cargue_up:cargue_propuesta' %}#panel-informe">Subir informe a la Plataforma UP</a>
+                  {% elif informe.estado == 'Subido en UP' %}
+                    <a class="btn btn-outline-secondary" href="{% url 'cargue_up:cargue_propuesta' %}#panel-informe">Ver el cargue</a>
+                  {% else %}
+                    <a class="btn btn-outline-secondary" href="{% url 'informes:montaje' %}">Ver informe</a>
+                  {% endif %}
+                </div>
+                {% endif %}
               {% endif %}
             </div>
           </div>
@@ -128,7 +172,10 @@
           {% if ultima_observacion %}
             <div class="sistra14-card sistra14-observation-card">
               <h2>Última observación del Director</h2>
-              <p>{{ ultima_observacion.observacion }}</p>
+              {% if ultima_observacion.observacion %}<p>{{ ultima_observacion.observacion }}</p>{% endif %}
+              {% with n=ultima_observacion.observaciones_campos|length %}
+              {% if n %}<p>Pidió corregir {{ n }} campo{{ n|pluralize }}: {% for o in ultima_observacion.observaciones_campos %}{{ o.etiqueta }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}
+              {% endwith %}
               <p class="sistra14-observation-meta">
                 {{ ultima_observacion.usuario.nombre|default:"Director" }}
                 · {{ ultima_observacion.fecha_hora|date:"d/m/Y H:i" }}
@@ -145,14 +192,14 @@
           </div>
         {% endif %}
 
-        <div class="sistra14-card sistra14-table-card">
+        <div class="sistra14-card sistra14-table-card" id="tabla-estudiantes">
           <div class="sistra14-table-title"><h2>Seguimiento de estudiantes y trámites</h2></div>
           <div class="sistra14-table-scroll">
             <table class="sistra14-table">
               <thead>
                 <tr>
                   <th>Estudiante</th>
-                  <th>Carrera</th>
+                  {% if asignaciones_director|length != 1 %}<th>Carrera</th>{% endif %}
                   <th>Etapa actual</th>
                   <th>Propuesta</th>
                   <th>Informe</th>
@@ -166,8 +213,9 @@
                     <td>
                       <strong>{{ fila.estudiante.nombre }}</strong>
                       <span class="sistra14-secondary-text">C.C. {{ fila.estudiante.cedula }}</span>
+                      {% if fila.proceso %}<a class="sistra14-secondary-text" href="{{ tablero.url_base }}?recorrido={{ fila.proceso.pk }}">Ver recorrido</a>{% endif %}
                     </td>
-                    <td>{{ fila.carrera.nombre }}</td>
+                    {% if asignaciones_director|length != 1 %}<td>{{ fila.carrera.nombre }}</td>{% endif %}
                     <td>{{ fila.etapa_actual|default:"—" }}</td>
                     <td>
                       {% if fila.propuesta %}
@@ -194,7 +242,7 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="7" class="sistra14-empty-row">No hay estudiantes que coincidan con los criterios seleccionados.</td>
+                    <td colspan="{% if asignaciones_director|length != 1 %}7{% else %}6{% endif %}" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay estudiantes que coincidan con los criterios seleccionados.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -218,6 +266,7 @@
                   <th>Facultad</th>
                   <th>Carrera</th>
                   <th>Director activo</th>
+                  <th>Periodo vigente</th>
                   <th>Estudiantes activos</th>
                   <th>Propuestas activas</th>
                   <th>Informes activos</th>
@@ -228,14 +277,15 @@
                   <tr>
                     <td>{{ item.carrera.facultad.nombre }}</td>
                     <td>{{ item.carrera.nombre }}</td>
-                    <td>{{ item.director.nombre|default:"Sin director asignado" }}</td>
+                    <td>{% if item.director %}{{ item.directores }}{% else %}<span class="sistra14-pastilla" data-estado="Rechazado">Sin director activo</span>{% endif %}</td>
+                    <td>{{ item.periodo_vigente.nombre|default:"—" }}</td>
                     <td>{{ item.estudiantes_activos }}</td>
                     <td>{{ item.propuestas_activas }}</td>
                     <td>{{ item.informes_activos }}</td>
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="6" class="sistra14-empty-row">No hay carreras activas para los filtros seleccionados.</td>
+                    <td colspan="7" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay carreras activas para los filtros seleccionados.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
@@ -272,43 +322,18 @@
                   </tr>
                 {% empty %}
                   <tr>
-                    <td colspan="6" class="sistra14-empty-row">No hay usuarios que coincidan con el filtro aplicado.</td>
+                    <td colspan="6" class="sistra14-empty-row">{% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No hay usuarios que coincidan con el filtro aplicado.{% endif %}</td>
                   </tr>
                 {% endfor %}
               </tbody>
             </table>
           </div>
+          <p class="mt-3 mb-0"><a class="sistra14-enlace" href="{% url 'usuarios:usuarios' %}">Ver los {{ total_usuarios_filtrados }} usuarios</a></p>
         </div>
       {% endif %}
 
-    </main>
-  </div>
-
-  <div class="modal fade" id="sistra14-notificaciones" tabindex="-1" aria-labelledby="sistra14-notificaciones-label" aria-hidden="true">
-    <div class="modal-dialog">
-      <div class="modal-content sistra14-page">
-        <div class="modal-header">
-          <h2 class="modal-title" id="sistra14-notificaciones-label">Notificaciones recientes</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
-        </div>
-        <div class="modal-body">
-          {% if notificaciones %}
-            {% for n in notificaciones %}
-              <div class="sistra14-message">
-                <p class="sistra14-secondary-text">{{ n.tipo }} · {{ n.fecha_creacion|date:"d/m/Y H:i" }}</p>
-                <p>{{ n.mensaje }}</p>
-                <form method="post" action="{% url 'dashboard:abrir_notificacion' n.pk %}">
-                  {% csrf_token %}
-                  <button type="submit" class="sistra14-modal-open-btn">Abrir</button>
-                </form>
-              </div>
-            {% endfor %}
-          {% else %}
-            <p class="sistra14-muted">No tienes acciones pendientes.</p>
-          {% endif %}
-        </div>
-      </div>
     </div>
   </div>
+
 </div>
 {% endblock %}

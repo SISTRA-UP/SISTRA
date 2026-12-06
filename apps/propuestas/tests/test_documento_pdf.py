@@ -2,13 +2,12 @@
 
 Verifica:
 1. Generación de PDF con una Propuesta real en base de pruebas (código, estudiante,
-   carrera, periodo, fechas, los 16 campos del formulario y cronograma de actividades),
+   carrera, periodo, fechas y los 16 campos del formulario),
    extrayendo los textos con pypdf para comprobar su presencia.
 2. Manejo seguro de caracteres especiales XML/HTML (<b>, &, <, >, ", '):
    el PDF se genera sin errores y muestra el texto tal cual (literal).
 3. Propuesta sin fechas definidas: se genera correctamente sin lanzar excepciones.
-4. Propuesta sin cronograma: se genera correctamente omitiendo la sección de cronograma.
-5. Funciones modulares y reutilizables (estilos, encabezado, tabla de campos con
+4. Funciones modulares y reutilizables (estilos, encabezado, tabla de campos con
    KeepTogether, construcción del documento con texto de pie configurable) para su
    aprovechamiento en el informe de Trabajo Social (RG-10).
 """
@@ -34,14 +33,13 @@ from apps.personas.models import (
     EstudianteCarrera,
 )
 from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
-from apps.propuestas.models import ActividadCronograma, Propuesta, SectorEntidad
+from apps.propuestas.models import Propuesta, SectorEntidad
 from apps.propuestas.services.documento_pdf import (
     _formatear_fecha,
     _texto_seguro,
     construir_documento_pdf,
     construir_encabezado_pdf,
     construir_tabla_campos,
-    construir_tabla_cronograma,
     generar_pdf_propuesta,
     obtener_estilos_pdf,
 )
@@ -122,27 +120,9 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
             unidad="Barrio San Martín",
         )
 
-    def test_generar_pdf_propuesta_completa_con_cronograma(self):
+    def test_generar_pdf_propuesta_completa(self):
         """Verifica que se genera el PDF de una Propuesta real completa y pypdf extrae sus textos."""
         propuesta = self._crear_propuesta_completa()
-        ActividadCronograma.objects.create(
-            propuesta=propuesta,
-            orden=1,
-            nombre="Diagnóstico y convocatoria",
-            descripcion="Inscripción de beneficiarios y prueba diagnóstica",
-            fecha_inicio=date(2026, 2, 1),
-            fecha_fin=date(2026, 2, 28),
-            responsable="Laura Pérez",
-        )
-        ActividadCronograma.objects.create(
-            propuesta=propuesta,
-            orden=2,
-            nombre="Ejecución de talleres",
-            descripcion="Módulos de herramientas ofimáticas",
-            fecha_inicio=date(2026, 3, 1),
-            fecha_fin=date(2026, 5, 31),
-            responsable="Equipo facilitador",
-        )
 
         pdf_bytes = generar_pdf_propuesta(propuesta)
 
@@ -160,8 +140,9 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
         self.assertIn("Laura Marcela Pérez Gómez", texto_completo)
         self.assertIn("Ingeniería de Sistemas", texto_completo)
         self.assertIn("2026-1", texto_completo)
-        self.assertIn("Fecha estimada de inicio:", texto_normalizado)
-        self.assertIn("Fecha estimada de finalización:", texto_normalizado)
+        # D4: las fechas salen como campos del formulario, en su orden.
+        self.assertIn("Fecha estimada de inicio 15/01/2026", texto_normalizado)
+        self.assertIn("Fecha estimada de finalización 30/06/2026", texto_normalizado)
         self.assertIn("15/01/2026", texto_completo)
         self.assertIn("30/06/2026", texto_completo)
         self.assertIn("Propuesta de Trabajo Social", texto_completo)
@@ -184,11 +165,8 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
         self.assertIn("Tecnología Educativa", texto_completo)
         self.assertIn("Barrio San Martín", texto_completo)
 
-        # Cronograma de actividades
-        self.assertIn("CRONOGRAMA DE ACTIVIDADES", texto_completo)
-        self.assertIn("Diagnóstico y convocatoria", texto_completo)
-        self.assertIn("Ejecución de talleres", texto_completo)
-        self.assertIn("Laura Pérez", texto_completo)
+        # Decisión D2 del PO: el PDF ya no lleva la tabla de actividades.
+        self.assertNotIn("RONOGRAMA", texto_completo.upper())
 
     def test_generar_pdf_propuesta_caracteres_especiales_html_y_ampersand(self):
         """Verifica que un campo con <b> o & no rompe ReportLab y muestra el texto tal cual."""
@@ -223,20 +201,8 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
 
         reader = PdfReader(io.BytesIO(pdf_bytes))
         texto_completo = "".join(pagina.extract_text() or "" for pagina in reader.pages)
-        self.assertIn("No definida", texto_completo)
+        self.assertIn("Fecha estimada de inicio\n—", texto_completo)
 
-    def test_generar_pdf_propuesta_sin_cronograma(self):
-        """Una propuesta sin cronograma se genera correctamente omitiendo la sección."""
-        propuesta = self._crear_propuesta_completa(codigo="PROP-2026-004")
-
-        pdf_bytes = generar_pdf_propuesta(propuesta)
-
-        self.assertIsInstance(pdf_bytes, bytes)
-        self.assertTrue(pdf_bytes.startswith(b"%PDF"))
-
-        reader = PdfReader(io.BytesIO(pdf_bytes))
-        texto_completo = "".join(pagina.extract_text() or "" for pagina in reader.pages)
-        self.assertNotIn("CRONOGRAMA DE ACTIVIDADES", texto_completo)
 
     def test_generar_pdf_propuesta_con_campo_muy_largo(self):
         """Un campo de varias páginas no rompe el PDF y sale completo."""
@@ -279,9 +245,6 @@ class ComponentesComunesPdfTests(SimpleTestCase):
         self.assertEqual(len(tabla_campos), 3)
         self.assertTrue(all(isinstance(item, KeepTogether) for item in tabla_campos))
         historia.extend(tabla_campos)
-
-        crono_vacio = construir_tabla_cronograma([], estilos=estilos)
-        self.assertEqual(crono_vacio, [])
 
         pie_informe = "SISTRA · Universidad de Pamplona — Informe de Trabajo Social"
         pdf_bytes = construir_documento_pdf(historia, pie_texto=pie_informe)

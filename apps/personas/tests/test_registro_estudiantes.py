@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.parametrizacion.models import Carrera, Facultad, Parametro
 from apps.personas.forms.registro_estudiantes import (
+    COLUMNAS_DEL_CSV,
     enviar_credenciales,
     maximo_de_filas_csv,
     reenviar_credenciales,
@@ -137,6 +138,41 @@ class SiembraDeLosPermisos(BaseRegistro):
             )
         )
         self.assertTrue(set(PERMISOS_DEL_REGISTRO).issubset(asignados))
+
+
+class CedulaDeCincoAQuinceDigitos(BaseRegistro):
+    """D10 · uno a uno y CSV aceptan solo números, de 5 a 15 dígitos."""
+
+    MENSAJE = 'La cédula debe tener solo números, de 5 a 15 dígitos.'
+    MALAS = ('1234', '1234567890123456', '12a45', '\u00b9\u00b2\u00b3\u2074\u2075')
+    BUENAS = ('12345', '123456789012345')
+
+    def test_uno_a_uno_rechaza_las_malas_con_el_mensaje(self):
+        for cedula in self.MALAS:
+            respuesta = self.registrar(cedula=cedula)
+            self.assertEqual(respuesta.status_code, 200, f'pasó la cédula {cedula}')
+            self.assertContains(respuesta, self.MENSAJE)
+        self.assertFalse(Usuario.objects.filter(nombre='Laura Peña').exists())
+
+    def test_uno_a_uno_acepta_de_5_y_de_15(self):
+        for numero, cedula in enumerate(self.BUENAS):
+            self.registrar(cedula=cedula, correo=f'laura.{numero}@unipamplona.edu.co')
+            self.assertTrue(Usuario.objects.filter(cedula=cedula).exists(), cedula)
+
+    def test_el_csv_rechaza_las_malas_y_acepta_las_buenas(self):
+        filas = [
+            ['Mala', cedula, f'mala.{numero}@unipamplona.edu.co', 'Ingeniería de Sistemas']
+            for numero, cedula in enumerate(self.MALAS)
+        ] + [
+            ['Buena', cedula, f'buena.{numero}@unipamplona.edu.co', 'Ingeniería de Sistemas']
+            for numero, cedula in enumerate(self.BUENAS)
+        ]
+        respuesta = self.subir(self.csv_de(filas))
+        resumen = respuesta.context['resumen']
+        self.assertEqual(resumen['registrados'], 2)
+        self.assertEqual(len(resumen['errores']), 4)
+        for error in resumen['errores']:
+            self.assertEqual(error['motivo'], self.MENSAJE)
 
 
 class RegistroUnoAUno(BaseRegistro):
@@ -478,7 +514,8 @@ class UnaSolaConexionPorLote(BaseRegistro):
     def filas_de(self, cuantas):
         return [
             [
-                f'Alumno {numero}',
+                # Sin números: el nombre solo admite letras (2/12/2026).
+                'Alumno ' + ''.join('abcdefghij'[int(d)] for d in str(numero)),
                 f'20000{numero:05d}',
                 f'alumno.{numero}@unipamplona.edu.co',
                 '',
@@ -841,7 +878,7 @@ class ReenvioDeCredencialesDelDirector(BaseRegistro):
             )
 
         self.assertEqual(len(mail.outbox), 0)
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
         self.assertContains(respuesta, 'No se pudo enviar el correo')
         registro = self.auditorias().latest('id_auditoria')
         self.assertEqual(registro.resultado, 'Fallo')
@@ -1079,8 +1116,8 @@ class CargueCsv(BaseRegistro):
         respuesta = self.subir(contenido)
         error = respuesta.context['resumen']['errores'][0]
         self.assertEqual(error['fila'], 3)
-        self.assertIn('solo dígitos', error['motivo'])
-        self.assertContains(respuesta, 'solo dígitos')
+        self.assertIn('solo números', error['motivo'])
+        self.assertContains(respuesta, 'solo números')
 
     def test_el_resumen_cuenta_registrados_omitidos_y_errores(self):
         self.subir(self.csv_de([self.fila('Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co')]))
@@ -1118,15 +1155,24 @@ class CargueCsv(BaseRegistro):
         self.assertEqual(resumen['omitidos'], 1)
         self.assertEqual(Usuario.objects.filter(cedula='2000000001').count(), 1)
 
-    def test_una_fila_con_otra_carrera_es_un_error(self):
+    def test_la_columna_carrera_de_un_archivo_viejo_se_ignora(self):
+        # Pedido del PO (5/12/2026): el CSV ya no pide la carrera; el Director
+        # carga solo la suya. Un archivo viejo con esa columna sigue sirviendo.
         contenido = self.csv_de(
             [self.fila('Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co', 'Ingeniería Civil')]
         )
         respuesta = self.subir(contenido)
-        errores = respuesta.context['resumen']['errores']
-        self.assertEqual(len(errores), 1)
-        self.assertIn('no es la que diriges', errores[0]['motivo'])
-        self.assertFalse(Usuario.objects.filter(cedula='2000000001').exists())
+        self.assertEqual(respuesta.context['resumen']['errores'], [])
+        inscripcion = EstudianteCarrera.objects.get(estudiante__usuario__cedula='2000000001')
+        self.assertEqual(inscripcion.carrera, self.carrera)
+
+    def test_el_archivo_sin_columna_carrera_se_acepta(self):
+        contenido = self.csv_de(
+            [['Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co']],
+            columnas=['nombre', 'cedula', 'correo'],
+        )
+        respuesta = self.subir(contenido)
+        self.assertEqual(respuesta.context['resumen']['registrados'], 1)
 
     def test_la_carrera_tambien_se_reconoce_por_su_codigo(self):
         contenido = self.csv_de(
@@ -1468,17 +1514,29 @@ class CuandoElCorreoNoSale(BaseRegistro):
 class EstudiantesQueQuedabanAMedias(BaseRegistro):
     """Tres caminos que dejaban al estudiante registrado y sin poder hacer nada."""
 
-    def test_una_cuenta_inactiva_no_se_inscribe_en_silencio(self):
+    def test_una_cuenta_inactiva_se_reactiva_con_contrasena_temporal(self):
+        # Pedido del PO (5/12/2026): el estudiante inactivo que se vuelve a
+        # cargar queda activo y recibe una contraseña temporal nueva.
         inactivo = self.crear_usuario(
             'laura.pena@unipamplona.edu.co', 'Laura Peña', '1020304050', self.rol_estudiante
         )
         inactivo.estado = 'Inactivo'
         inactivo.save(update_fields=['estado'])
+        clave_vieja = inactivo.password
 
-        respuesta = self.registrar()
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'está inactiva')
-        self.assertEqual(self.inscripciones_de('laura.pena@unipamplona.edu.co').count(), 0)
+        with patch('apps.personas.forms.registro_estudiantes.send_mail', return_value=1) as correo:
+            respuesta = self.registrar()
+        self.assertEqual(respuesta.status_code, 302)
+        inactivo.refresh_from_db()
+        self.assertEqual(inactivo.estado, 'Activo')
+        self.assertTrue(inactivo.requiere_cambio_contrasena)
+        self.assertNotEqual(inactivo.password, clave_vieja)
+        self.assertEqual(correo.call_count, 1)
+        self.assertEqual(
+            self.inscripciones_de('laura.pena@unipamplona.edu.co')
+            .filter(estado=EstadoInscripcion.ACTIVO).count(),
+            1,
+        )
 
     def test_una_inscripcion_sin_proceso_se_completa_al_volver_a_cargarla(self):
         # Hoy solo este módulo crea inscripciones, siempre con su proceso; pero
@@ -1512,8 +1570,7 @@ class EstudiantesQueQuedabanAMedias(BaseRegistro):
         )
         respuesta = self.registrar()
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Finalizado')
-        self.assertContains(respuesta, 'no se puede desde aquí')
+        self.assertContains(respuesta, 'Ya terminó su Trabajo Social en')
 
 
 class ArreglosDeLaAuditoriaYLosPermisos(BaseRegistro):
@@ -1590,7 +1647,8 @@ class LimitesDelCsvDesdeParametrizacion(BaseRegistro):
     def filas_de(self, cuantas):
         return [
             [
-                f'Alumno {numero}',
+                # Sin números: el nombre solo admite letras (2/12/2026).
+                'Alumno ' + ''.join('abcdefghij'[int(d)] for d in str(numero)),
                 f'20000{numero:05d}',
                 f'alumno.{numero}@unipamplona.edu.co',
                 '',
@@ -1817,3 +1875,144 @@ class DominioInstitucionalDelCorreo(BaseRegistro):
         respuesta = self.subir(contenido)
         self.assertEqual(respuesta.context['resumen']['registrados'], 1)
         self.assertTrue(self.inscripciones_de('ana.gil@unipamplona.edu.co').exists())
+
+
+class PlantillaDelCargueMasivo(BaseRegistro):
+    """El botón que descarga la plantilla del CSV.
+
+    La descarga la sirve **Parametrización**
+    (`parametrizacion:plantilla_csv_estudiantes`), no esta app: aquí se
+    comprueba que mi pantalla la ofrezca a quien puede usarla, y que lo que
+    entrega siga sirviendo para cargar.
+
+    **Alcance real de las dos pruebas de contrato:** cubren el CSV que esa
+    vista **genera** cuando no hay plantilla cargada, que es el único camino
+    que se puede ejercitar desde aquí. El día que el ADMO suba la plantilla
+    oficial, lo que entregue el botón es un archivo de datos, y que sus
+    columnas cuadren con `COLUMNAS_DEL_CSV` tiene que validarlo quien lo
+    recibe, en Parametrización. Queda como duda abierta para SISTRA-11.
+    """
+
+    URL_PLANTILLA = 'parametrizacion:plantilla_csv_estudiantes'
+
+    def descargar_plantilla(self):
+        respuesta = self.client.get(reverse(self.URL_PLANTILLA))
+        self.assertEqual(respuesta.status_code, 200)
+        if getattr(respuesta, 'streaming', False):
+            crudo = b''.join(respuesta.streaming_content)
+        else:
+            crudo = respuesta.content
+        return crudo.decode('utf-8-sig')
+
+    def test_la_pestana_de_csv_ofrece_descargar_la_plantilla(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, reverse(self.URL_PLANTILLA))
+        self.assertContains(respuesta, 'Descargar plantilla')
+
+    def test_sin_el_permiso_del_csv_no_se_ofrece_la_plantilla(self):
+        # El botón vive dentro de la pestaña «Archivo CSV» y se esconde con
+        # ella: quien no puede cargar el archivo tampoco ve de dónde bajarlo.
+        solo_registrar = Rol.objects.create(nombre='Solo registrar')
+        RolPermiso.objects.create(
+            rol=solo_registrar,
+            permiso=Permiso.objects.get(nombre='estudiante.registrar'),
+        )
+        usuario = self.crear_usuario(
+            'solo.registrar@unipamplona.edu.co', 'Solo Registrar', '1044444444', solo_registrar
+        )
+        self.asignar_carrera(usuario, self.otra_carrera)
+        self.client.force_login(usuario)
+
+        respuesta = self.client.get(self.url)
+        # La pantalla tiene que haber llegado a dibujar las pestañas: si el
+        # Director se quedara sin carrera, la vista devuelve 200 con la rama
+        # «No tienes una carrera asignada» y el `assertNotContains` pasaría
+        # sin haber probado nada del permiso.
+        self.assertContains(respuesta, 'Uno a uno')
+        self.assertNotContains(respuesta, reverse(self.URL_PLANTILLA))
+
+    def test_la_plantilla_trae_las_columnas_que_exige_el_parser(self):
+        cabecera = next(csv.reader(self.descargar_plantilla().splitlines()))
+        self.assertEqual(
+            tuple(columna.strip().lower() for columna in cabecera), COLUMNAS_DEL_CSV
+        )
+
+    def test_la_plantilla_descargada_sirve_para_cargar(self):
+        # Lo que de verdad promete el botón: que el archivo que entrega se
+        # pueda llenar y subir sin tocarle nada a la cabecera.
+        plantilla = self.descargar_plantilla().strip()
+        contenido = plantilla + '\nAna Gil,2000000001,ana.gil@unipamplona.edu.co,'
+
+        respuesta = self.subir(contenido)
+
+        self.assertEqual(respuesta.context['resumen']['registrados'], 1)
+        self.assertEqual(respuesta.context['resumen']['errores'], [])
+        self.assertTrue(self.inscripciones_de('ana.gil@unipamplona.edu.co').exists())
+
+
+class EliminarEstudianteDelDirector(BaseRegistro):
+    """Pedido del PO (6/12/2026): el Director elimina a un estudiante de su
+    carrera que no tenga nada registrado. Misma regla del ADMO."""
+
+    estudiante_de = ReenvioDeCredencialesDelDirector.estudiante_de
+
+    def eliminar(self, usuario, follow=False):
+        return self.client.post(
+            reverse('personas:estudiante_eliminar', args=[usuario.pk]), follow=follow
+        )
+
+    def test_la_lista_ofrece_eliminar(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, reverse('personas:estudiante_eliminar', args=[usuario.pk]))
+
+    def test_elimina_al_estudiante_sin_nada_registrado(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'Se eliminó a Estudiante de Prueba.')
+        self.assertFalse(Usuario.objects.filter(pk=usuario.pk).exists())
+        registro = Auditoria.objects.filter(accion='Eliminar estudiante').latest('pk')
+        self.assertEqual(registro.usuario, self.director)
+        self.assertEqual(registro.resultado, 'Éxito')
+
+    def test_no_toca_estudiantes_de_otra_carrera(self):
+        usuario = self.estudiante_de(self.otra_carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.eliminar(usuario)
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+
+    def test_no_toca_a_un_administrador_ni_a_otro_director(self):
+        respuesta = self.eliminar(self.director)
+        self.assertEqual(respuesta.status_code, 404)
+        self.assertTrue(Usuario.objects.filter(pk=self.director.pk).exists())
+
+    def test_con_dos_carreras_solo_lo_quita_de_la_suya(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        EstudianteCarrera.objects.create(
+            estudiante=usuario.estudiante, carrera=self.otra_carrera, estado=EstadoInscripcion.ACTIVO
+        )
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'ya no está inscrito en Ingeniería de Sistemas')
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+        self.assertEqual(
+            list(EstudianteCarrera.objects.filter(estudiante__usuario=usuario).values_list('carrera', flat=True)),
+            [self.otra_carrera.pk],
+        )
+
+    def test_con_actividad_no_se_elimina_y_se_explica(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        Auditoria.objects.create(
+            usuario=usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=usuario.pk, resultado='Éxito',
+        )
+        respuesta = self.eliminar(usuario, follow=True)
+        self.assertContains(respuesta, 'no se puede eliminar')
+        self.assertTrue(Usuario.objects.filter(pk=usuario.pk).exists())
+        self.assertTrue(EstudianteCarrera.objects.filter(estudiante__usuario=usuario).exists())
+        registro = Auditoria.objects.filter(accion='Eliminar estudiante').latest('pk')
+        self.assertEqual(registro.resultado, 'Fallo')
+
+    def test_solo_acepta_post(self):
+        usuario = self.estudiante_de(self.carrera, 'ana.gil@unipamplona.edu.co', '2000000001')
+        respuesta = self.client.get(reverse('personas:estudiante_eliminar', args=[usuario.pk]))
+        self.assertEqual(respuesta.status_code, 405)

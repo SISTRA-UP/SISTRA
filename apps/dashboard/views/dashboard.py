@@ -4,13 +4,17 @@ import logging
 from urllib.parse import urlencode
 
 from django.contrib.auth import logout as auth_logout
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from apps.dashboard.tablero import construir_tablero
+from apps.personas.models import DirectorCarrera
 from apps.cargue_up.forms.aviso_propuesta import TIPO_NOTIFICACION_AVISO
 from apps.cargue_up.forms.documentos_extra import TIPO_NOTIFICACION as TIPO_DOCUMENTOS_EXTRA
 from apps.dashboard.forms.dashboard import (
@@ -25,9 +29,11 @@ from apps.dashboard.services import (
 )
 from apps.personas.models import Director, Estudiante
 from apps.personas.services import guardar_inscripcion, inscripcion_activa, inscripciones_activas
+from apps.propuestas.models import EstadoTramite
 from apps.seguimiento.models import Notificacion
 from apps.usuarios.models import Estado, ROL_ADMINISTRADOR
-from apps.usuarios.permisos import requiere_permiso
+from apps.usuarios.permisos import opciones_visibles, requiere_permiso
+from apps.usuarios.views.logueo import eliminar_marcador_sesion
 
 logger = logging.getLogger(__name__)
 MSG_14_02 = 'Ocurrió un problema al cargar tu información. Intenta de nuevo.'
@@ -57,7 +63,7 @@ def _validar_estado_sesion(request):
     usuario = request.user
     if not usuario.is_active or usuario.rol.estado != Estado.ACTIVO:
         auth_logout(request)
-        return redirect('usuarios:login')
+        return eliminar_marcador_sesion(redirect('usuarios:login'))
     if usuario.requiere_cambio_contrasena:
         return redirect('usuarios:cambiar_contrasena')
     return None
@@ -75,13 +81,21 @@ def _pantalla(request, construir, *args, **extra):
 
 
 @never_cache
-@requiere_permiso('dashboard.ver')
+@login_required
 def inicio(request):
-    """Punto de entrada raíz `/`: redirige al dashboard del rol autenticado."""
+    """Punto de entrada raíz `/`: redirige al dashboard del rol autenticado.
+
+    H-01: un rol creado por el Administrador sin «dashboard.ver» entra a la
+    primera pantalla que sus permisos le dejan ver, en vez de chocar con un 403.
+    """
     redireccion = _validar_estado_sesion(request)
     if redireccion:
         return redireccion
-    return redirect(_resolver_ruta_usuario(request.user))
+    if request.user.has_perm('dashboard.ver'):
+        return redirect(_resolver_ruta_usuario(request.user))
+    for grupo in opciones_visibles(request.user):
+        return redirect(grupo['opciones'][0]['url'])
+    raise PermissionDenied
 
 
 @never_cache
@@ -121,12 +135,15 @@ def dashboard_director(request):
     filtros = form_filtro.cleaned_data if form_filtro.is_valid() else {}
 
     registrar_auditoria_dashboard(request.user, ROL_DIRECTOR)
+    carreras = list(DirectorCarrera.objects.filter(director__usuario=request.user, activo=True)
+                    .values_list('carrera_id', flat=True))
     return _pantalla(
         request,
         construir_contexto_director,
         request.user,
         filtros,
         form_filtro=form_filtro,
+        tablero=construir_tablero(carreras, request.GET, reverse('dashboard:director')),
     )
 
 
@@ -144,13 +161,42 @@ def dashboard_administrador(request):
     filtros = form_filtro.cleaned_data if form_filtro.is_valid() else {}
 
     registrar_auditoria_dashboard(request.user, ROL_ADMINISTRADOR)
+    carrera = filtros.get('carrera')
     return _pantalla(
         request,
         construir_contexto_administrador,
         request.user,
         filtros,
         form_filtro=form_filtro,
+        tablero=construir_tablero([carrera.pk] if carrera else None, request.GET,
+                                  reverse('dashboard:administrador')),
     )
+
+
+def _volver(request):
+    """La página desde la que se pulsó, si es de SISTRA; si no, el Inicio."""
+    destino = request.META.get('HTTP_REFERER', '')
+    if destino and url_has_allowed_host_and_scheme(
+        destino, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return redirect(destino)
+    return redirect('dashboard:inicio')
+
+
+@login_required
+@require_POST
+def borrar_notificacion(request, id_notificacion):
+    """Borra una notificación del usuario desde la campana (pedido del PO, 5/12/2026)."""
+    Notificacion.objects.filter(id_notificacion=id_notificacion, usuario=request.user).delete()
+    return _volver(request)
+
+
+@login_required
+@require_POST
+def borrar_notificaciones(request):
+    """Borra las notificaciones sin leer que la campana lista."""
+    Notificacion.objects.filter(usuario=request.user, fecha_lectura__isnull=True).delete()
+    return _volver(request)
 
 
 @never_cache
@@ -177,13 +223,29 @@ def abrir_notificacion(request, id_notificacion):
             relacionada = notificacion.propuesta.proceso.estudiante_carrera_id
         elif notificacion.informe_id:
             relacionada = notificacion.informe.propuesta.proceso.estudiante_carrera_id
-        if relacionada and (not seleccion or seleccion.pk != relacionada):
+        en_su_carrera = bool(relacionada and seleccion and seleccion.pk == relacionada)
+        if relacionada and not en_su_carrera:
             candidata = next(
                 (item for item in inscripciones_activas(usuario) if item.pk == relacionada),
                 None,
             )
             if candidata:
                 guardar_inscripcion(request, candidata)
+                en_su_carrera = True
+        # Propuesta aprobada: lo que sigue es subirla a UP, no volver a verla.
+        if (
+            en_su_carrera
+            and notificacion.propuesta_id
+            and notificacion.propuesta.estado == EstadoTramite.APROBADO
+        ):
+            return redirect('cargue_up:cargue_propuesta')
+        # Informe aprobado: igual, lo que sigue es subirlo a UP (abre en la tarjeta «Mi informe»).
+        if (
+            en_su_carrera
+            and notificacion.informe_id
+            and notificacion.informe.estado == EstadoTramite.APROBADO
+        ):
+            return redirect('cargue_up:aviso_informe')
         return redirect('dashboard:inicio')
 
     if notificacion.propuesta_id and usuario.has_perm('propuesta.aprobar'):

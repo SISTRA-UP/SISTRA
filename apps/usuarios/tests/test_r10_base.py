@@ -150,5 +150,7 @@ class PlantillaBaseR10Tests(TestCase):
         self.assertEqual(resp.status_code, 403)
         html = resp.content.decode("utf-8")
 
-        self.assertIn("css/sistra.css", html)
-        self.assertEqual(html.count(f'action="{self.logout_url}"'), 1)
+        # Pedido del PO (5/12/2026): el 403 no muestra cartel y lleva al Inicio,
+        # así que ya no trae la barra ni el cierre de sesión.
+        self.assertIn("window.location.replace('/')", html)
+        self.assertEqual(html.count(f'action="{self.logout_url}"'), 0)

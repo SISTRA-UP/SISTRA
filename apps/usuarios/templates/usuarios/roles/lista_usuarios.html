@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
+{% load busqueda_en_vivo %}
 
 {% block titulo %}Usuarios · SISTRA{% endblock %}
 
 {% block contenido %}
-<main class="container py-4">
+<div class="container py-4">
 
 
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
@@ -24,7 +25,7 @@
   </div>
 
 
-  <form method="get" class="card card-body shadow-sm mb-4">
+  <form method="get" data-busqueda-en-vivo class="card card-body shadow-sm mb-4">
     <div class="row g-2 align-items-end">
       <div class="col-md-7">
         <label class="form-label" for="{{ formulario.q.id_for_label }}">
@@ -83,37 +84,55 @@
                 {% endif %}
               </td>
               <td class="text-end">
-                <div class="d-inline-flex gap-2">
+                {% comment %}Pedido del PO (6/12/2026), opción A: siempre «Editar» y un menú
+                «Más» con lo demás, para que todas las filas queden iguales.{% endcomment %}
+                <div class="sistra-acciones">
                   {% if perms.usuario.editar %}
                     <a class="btn btn-sm btn-outline-primary"
                        href="{% url 'usuarios:usuario_editar' usuario.pk %}">Editar</a>
                   {% endif %}
-                  {% if perms.usuario.inactivar and usuario.pk != request.user.pk %}
-                    <form method="post" action="{% url 'usuarios:usuario_estado' usuario.pk %}">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-outline-secondary">
-                        {% if usuario.estado == 'Activo' %}Inactivar{% else %}Activar{% endif %}
-                      </button>
-                    </form>
-                  {% endif %}
-                  {% if perms.usuario.editar and usuario.requiere_cambio_contrasena %}
-                    <form method="post" action="{% url 'usuarios:usuario_reenviar' usuario.pk %}"
-                          onsubmit="return confirm('¿Enviarle una contraseña temporal nueva a {{ usuario.nombre|escapejs }}? La anterior deja de servir.');">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-outline-secondary">
-                        Reenviar credenciales
-                      </button>
-                    </form>
-                  {% endif %}
-                  {% if perms.usuario.eliminar and usuario.pk != request.user.pk and not usuario.tiene_perfil %}
-                    <form method="post" action="{% url 'usuarios:usuario_eliminar' usuario.pk %}"
-                          onsubmit="return confirm('¿Eliminar a {{ usuario.nombre|escapejs }}? Si tiene información registrada, el sistema lo impedirá y podrás inactivarlo.');">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
-                    </form>
-                  {% endif %}
                   {% if usuario.pk == request.user.pk %}
-                    <span class="badge text-bg-light border" title="Tu propia cuenta">tú</span>
+                    <span class="badge text-bg-light border sistra-acciones__tu" title="Tu propia cuenta">tú</span>
+                  {% elif perms.usuario.inactivar or perms.usuario.editar and usuario.requiere_cambio_contrasena or perms.usuario.eliminar and usuario.se_puede_eliminar %}
+                    <div class="dropdown">
+                      <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle"
+                              data-bs-toggle="dropdown" aria-expanded="false"
+                              data-bs-popper-config='{"strategy":"fixed"}'
+                              aria-label="Más acciones para {{ usuario.nombre }}">Más</button>
+                      <ul class="dropdown-menu dropdown-menu-end sistra-acciones__menu">
+                        {% if perms.usuario.inactivar %}
+                          <li>
+                            <form method="post" action="{% url 'usuarios:usuario_estado' usuario.pk %}">
+                              {% csrf_token %}
+                              <button type="submit" class="dropdown-item">
+                                {% if usuario.estado == 'Activo' %}Inactivar{% else %}Activar{% endif %}
+                              </button>
+                            </form>
+                          </li>
+                        {% endif %}
+                        {% if perms.usuario.editar and usuario.requiere_cambio_contrasena %}
+                          <li>
+                            <form method="post" action="{% url 'usuarios:usuario_reenviar' usuario.pk %}"
+                                  data-confirmar="¿Enviarle una contraseña temporal nueva a {{ usuario.nombre }}? La anterior deja de servir."
+                                  data-confirmar-titulo="Reenviar credenciales" data-confirmar-boton="Sí, reenviar">
+                              {% csrf_token %}
+                              <button type="submit" class="dropdown-item">Reenviar credenciales</button>
+                            </form>
+                          </li>
+                        {% endif %}
+                        {% if perms.usuario.eliminar and usuario.se_puede_eliminar %}
+                          <li><hr class="dropdown-divider"></li>
+                          <li>
+                            <form method="post" action="{% url 'usuarios:usuario_eliminar' usuario.pk %}"
+                                  data-confirmar="¿Eliminar a {{ usuario.nombre }}? Solo se puede si no tiene nada registrado; si tiene propuestas, informes o actividad, SISTRA no lo eliminará y podrás inactivarlo."
+                                  data-confirmar-titulo="Eliminar usuario" data-confirmar-boton="Sí, eliminar">
+                              {% csrf_token %}
+                              <button type="submit" class="dropdown-item text-danger">Eliminar</button>
+                            </form>
+                          </li>
+                        {% endif %}
+                      </ul>
+                    </div>
                   {% endif %}
                 </div>
               </td>
@@ -121,7 +140,7 @@
           {% empty %}
             <tr>
               <td colspan="7" class="text-center text-body-secondary py-4">
-                No se encontraron usuarios con ese criterio.
+                {% busqueda_activa as hay_busqueda %}{% if hay_busqueda %}{% mensaje_sin_resultados %}{% else %}No se encontraron usuarios con ese criterio.{% endif %}
               </td>
             </tr>
           {% endfor %}
@@ -134,6 +153,9 @@
     Un usuario con información registrada no se elimina: se inactiva. Un usuario inactivo no puede
     entrar al sistema y sus trámites se conservan. Ningún estudiante ni Director se elimina.
   </p>
+  <p class="text-body-secondary small mt-2 mb-0">
+    No se puede inactivar a un estudiante con un trámite vigente ni a un Director que sea el único activo de su carrera.
+  </p>
 
-</main>
+</div>
 {% endblock %}

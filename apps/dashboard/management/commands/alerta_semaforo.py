@@ -72,14 +72,17 @@ def _ya_notificado_en_ciclo(director_usuario, tipo_alerta, registro, es_propuest
 
 
 def _directores_activos_por_carrera():
-    """Devuelve un mapa `{id_carrera: usuario_director}` para directores activos."""
+    """Mapa `{id_carrera: [usuarios]}`: una carrera puede tener varios Directores (H-09)."""
     asignaciones = DirectorCarrera.objects.filter(
         activo=True,
         director__usuario__estado=Estado.ACTIVO,
         director__usuario__rol__estado=Estado.ACTIVO,
-    ).select_related('director__usuario')
+    ).select_related('director__usuario').order_by('pk')
 
-    return {asig.carrera_id: asig.director.usuario for asig in asignaciones}
+    mapa = {}
+    for asig in asignaciones:
+        mapa.setdefault(asig.carrera_id, []).append(asig.director.usuario)
+    return mapa
 
 
 class Command(BaseCommand):
@@ -118,8 +121,8 @@ class Command(BaseCommand):
 
             for propuesta in propuestas:
                 carrera_id = propuesta.proceso.estudiante_carrera.carrera_id
-                director_usuario = directores_por_carrera.get(carrera_id)
-                if not director_usuario:
+                directores = directores_por_carrera.get(carrera_id, [])
+                if not directores:
                     continue
 
                 semaforo = evaluar_semaforo(propuesta=propuesta, limites=limites)
@@ -127,20 +130,21 @@ class Command(BaseCommand):
                 if nivel not in TIPOS_ALERTA_SEMAFORO:
                     continue
 
-                conteo_por_director_y_nivel[(director_usuario.pk, nivel)] += 1
-                candidatos.append(
-                    {
-                        'es_propuesta': True,
-                        'registro': propuesta,
-                        'director': director_usuario,
-                        'nivel': nivel,
-                    }
-                )
+                for director_usuario in directores:
+                    conteo_por_director_y_nivel[(director_usuario.pk, nivel)] += 1
+                    candidatos.append(
+                        {
+                            'es_propuesta': True,
+                            'registro': propuesta,
+                            'director': director_usuario,
+                            'nivel': nivel,
+                        }
+                    )
 
             for informe in informes:
                 carrera_id = informe.propuesta.proceso.estudiante_carrera.carrera_id
-                director_usuario = directores_por_carrera.get(carrera_id)
-                if not director_usuario:
+                directores = directores_por_carrera.get(carrera_id, [])
+                if not directores:
                     continue
 
                 semaforo = evaluar_semaforo(informe=informe, limites=limites)
@@ -148,15 +152,16 @@ class Command(BaseCommand):
                 if nivel not in TIPOS_ALERTA_SEMAFORO:
                     continue
 
-                conteo_por_director_y_nivel[(director_usuario.pk, nivel)] += 1
-                candidatos.append(
-                    {
-                        'es_propuesta': False,
-                        'registro': informe,
-                        'director': director_usuario,
-                        'nivel': nivel,
-                    }
-                )
+                for director_usuario in directores:
+                    conteo_por_director_y_nivel[(director_usuario.pk, nivel)] += 1
+                    candidatos.append(
+                        {
+                            'es_propuesta': False,
+                            'registro': informe,
+                            'director': director_usuario,
+                            'nivel': nivel,
+                        }
+                    )
 
             creadas = 0
             for item in candidatos:

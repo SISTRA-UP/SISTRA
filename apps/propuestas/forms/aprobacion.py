@@ -16,6 +16,8 @@ from apps.informes.models import Informe
 from apps.parametrizacion import servicios as servicios_parametrizacion
 from apps.parametrizacion.models import TipoRechazo
 from apps.propuestas.models import EstadoTramite, Propuesta
+from apps.parametrizacion.models import FormularioAdministrable
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import Auditoria, HistorialEstado, Notificacion
 from apps.usuarios.models import Estado
 
@@ -259,6 +261,7 @@ def aplicar_transicion(
     observacion: str = '',
     motivo_reactivacion: str = '',
     mensaje_notif: str = '',
+    observaciones_campos: list | None = None,
 ) -> None:
     """Aplica el cambio de estado, registra historial, notifica y audita."""
     estado_anterior = propuesta.estado
@@ -282,6 +285,7 @@ def aplicar_transicion(
         estado_nuevo=estado_nuevo,
         observacion=observacion,
         motivo_reactivacion=motivo_reactivacion,
+        observaciones_campos=observaciones_campos or [],
         tipo_accion=tipo_accion,
         fecha_hora=timezone.now(),
     )
@@ -299,7 +303,7 @@ def aplicar_transicion(
         estado_anterior=estado_anterior,
         estado_nuevo=estado_nuevo,
         tipo_rechazo=tipo_rechazo.nombre if tipo_rechazo else '',
-        observacion=observacion,
+        observacion=observacion or obs_campos.resumen_para_aviso(observaciones_campos),
         motivo_reactivacion=motivo_reactivacion,
         resultado=RESULTADO_EXITO,
     )
@@ -336,7 +340,7 @@ class FiltroBandejaPropuestasForm(forms.Form):
         return sanitizar_texto(self.cleaned_data.get('buscar', ''))
 
 
-class AprobacionPropuestaForm(forms.Form):
+class AprobacionPropuestaForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Aprobación individual con observación opcional."""
 
     observacion = forms.CharField(
@@ -366,11 +370,15 @@ class AprobacionPropuestaForm(forms.Form):
             aplicar_transicion(lock, usuario, EstadoTramite.APROBADO, 'Aprobación', 'APROBAR_PROPUESTA', observacion=obs, mensaje_notif=notif)
 
 
-class ModificacionPropuestaForm(forms.Form):
-    """Solicitud de modificación con observación obligatoria (RN-02-02)."""
+class ModificacionPropuestaForm(obs_campos.LimiteObservacionMixin, forms.Form):
+    """Solicitud de modificación (RN-02-02): observaciones por campo, una general o ambas.
+
+    La observación general es opcional cuando el Director marcó al menos un campo
+    con su observación (pedido del cliente, 2/12/2026).
+    """
 
     observacion = forms.CharField(
-        required=True,
+        required=False,
         min_length=LONGITUD_MINIMA_OBSERVACION,
         max_length=LONGITUD_MAXIMA_TEXTO,
         widget=forms.Textarea(
@@ -381,6 +389,17 @@ class ModificacionPropuestaForm(forms.Form):
 
     def clean_observacion(self) -> str:
         return sanitizar_texto(self.cleaned_data['observacion'])
+
+    def clean(self):
+        datos = super().clean()
+        self.observaciones_campos, errores = obs_campos.leer_de_la_peticion(
+            self.data, FormularioAdministrable.PROPUESTA)
+        for error in errores:
+            self.add_error(None, error)
+        if not errores and not self.observaciones_campos and not datos.get('observacion') \
+                and 'observacion' not in self.errors:
+            self.add_error('observacion', self.fields['observacion'].error_messages['required'])
+        return datos
 
     def procesar(self, propuesta: Propuesta, usuario, version: str | None = None) -> None:
         """Aplica la solicitud de modificación de forma atómica."""
@@ -413,10 +432,16 @@ class ModificacionPropuestaForm(forms.Form):
                 if not puede:
                     raise PropuestaBloqueadaError(motivo)
             obs = self.cleaned_data['observacion']
-            aplicar_transicion(lock, usuario, EstadoTramite.REQUIERE_MODIFICACION, 'Solicitud de modificación', 'SOLICITAR_MODIFICACION_PROPUESTA', observacion=obs, mensaje_notif=f'Tu propuesta cambió a Requiere modificación. Observación del Director: {obs}')
+            campos = self.observaciones_campos
+            aviso = ' '.join(filter(None, [
+                'Tu propuesta cambió a Requiere modificación.',
+                obs_campos.resumen_para_aviso(campos),
+                f'Observación del Director: {obs}' if obs else '',
+            ]))
+            aplicar_transicion(lock, usuario, EstadoTramite.REQUIERE_MODIFICACION, 'Solicitud de modificación', 'SOLICITAR_MODIFICACION_PROPUESTA', observacion=obs, mensaje_notif=aviso, observaciones_campos=campos)
 
 
-class RechazoPropuestaForm(forms.Form):
+class RechazoPropuestaForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Rechazo individual con causal y observación obligatorias (RN-02-01)."""
 
     tipo_rechazo = forms.ModelChoiceField(
@@ -438,7 +463,7 @@ class RechazoPropuestaForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     def clean_observacion(self) -> str:
         return sanitizar_texto(self.cleaned_data['observacion'])
@@ -477,8 +502,10 @@ class RechazoPropuestaForm(forms.Form):
             aplicar_transicion(lock, usuario, EstadoTramite.RECHAZADO, 'Rechazo', 'RECHAZAR_PROPUESTA', tipo_rechazo=tipo_rec, observacion=obs, mensaje_notif=f'Tu propuesta cambió a Rechazado ({tipo_rec.nombre}). Observación del Director: {obs}')
 
 
-class ReactivacionPropuestaForm(forms.Form):
+class ReactivacionPropuestaForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Reactivación de propuesta rechazada por error (RG-04). Retorna a 'En revisión'."""
+
+    campos_con_limite = ('motivo_reactivacion',)
 
     motivo_reactivacion = forms.CharField(
         required=True,

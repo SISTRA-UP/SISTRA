@@ -11,7 +11,6 @@ el CSV y el formulario se fueran separando con el tiempo.
 
 import csv
 import io
-import re
 import unicodedata
 from contextlib import contextmanager, suppress
 
@@ -32,6 +31,9 @@ from apps.seguimiento.models import Auditoria
 # Un solo lugar para el dominio: lo define el login (SISTRA-13), que es quien lo exige.
 from apps.usuarios.forms.logueo import DOMINIO_INSTITUCIONAL
 from apps.usuarios.models import Estado, Rol
+# La regla de la cédula (D10) es la misma del CSV, el uno a uno y Usuarios.
+from apps.usuarios.enlaces import linea_de_ingreso
+from apps.usuarios.validadores import CEDULA, MSG_CEDULA, MSG_NOMBRE_PERSONA, NOMBRE_PERSONA
 
 Usuario = get_user_model()
 
@@ -42,14 +44,13 @@ ROL_ESTUDIANTE = 'Estudiante'
 CREADO = 'creado'
 INSCRITO = 'inscrito'
 OMITIDO = 'omitido'
+# Pedido del PO (5/12/2026): un estudiante inactivo que se vuelve a cargar se
+# activa solo y recibe una contraseña temporal nueva, como uno nuevo.
+REACTIVADO = 'reactivado'
 
-COLUMNAS_DEL_CSV = ('nombre', 'cedula', 'correo', 'carrera')
-
-# `str.isdigit()` no sirve para validar una cédula: acepta superíndices (`1²3`)
-# y dígitos árabe-índicos (`١٢٣`), que quedarían guardados en la columna y nunca
-# volverían a coincidir con la cédula real. La cédula es la clave de identidad
-# de todo el contrato, así que se exige dígitos ASCII y nada más.
-CEDULA = re.compile(r'[0-9]{1,15}\Z')
+# Sin «carrera» (pedido del PO, 5/12/2026): el estudiante queda en la carrera
+# del Director que lo carga. Si un archivo viejo trae esa columna, se ignora.
+COLUMNAS_DEL_CSV = ('nombre', 'cedula', 'correo')
 
 # Los dos límites del cargue los configura el ADMO en SISTRA-11 y aquí solo se
 # leen: el tamaño en MB y el máximo de filas (BRD §5.12, NUM-FILAS-CSV). Los
@@ -195,6 +196,7 @@ def enviar_credenciales(usuario, contrasena, conexion=None):
             message=(
                 f'Hola {usuario.nombre}.\n\n'
                 f'Ya tienes cuenta en SISTRA.\n\n'
+                f'{linea_de_ingreso()}'
                 f'Ingresa con tu correo institucional: {usuario.correo_institucional}\n'
                 f'Contraseña temporal: {contrasena}\n\n'
                 f'Por seguridad, el sistema te pedirá cambiarla la primera vez '
@@ -311,10 +313,13 @@ def _validar(nombre, cedula, correo):
     # tumbaría el cargue entero en vez de dejar una fila con motivo.
     if any(caracter < ' ' for caracter in nombre):
         raise FilaInvalida('El nombre trae caracteres no imprimibles.')
+    if not NOMBRE_PERSONA.match(nombre) or sum(c.isalpha() for c in nombre) < 2:
+        raise FilaInvalida(MSG_NOMBRE_PERSONA)
+    nombre = ' '.join(nombre.split())
     if not cedula:
         raise FilaInvalida('Falta la cédula.')
     if not CEDULA.match(cedula):
-        raise FilaInvalida('La cédula debe tener solo dígitos (máximo 15).')
+        raise FilaInvalida(MSG_CEDULA)
     if not correo:
         raise FilaInvalida('Falta el correo institucional.')
     if len(correo) > 254:
@@ -420,8 +425,7 @@ def _registrar_en_la_base(*, carrera, nombre, cedula, correo, autor):
     if usuario is None:
         return _crear_estudiante_nuevo(carrera, nombre, cedula, correo, autor)
 
-    resultado, usuario = _inscribir_estudiante_existente(carrera, usuario, autor)
-    return resultado, usuario, None
+    return _inscribir_estudiante_existente(carrera, usuario, autor)
 
 
 def _crear_estudiante_nuevo(carrera, nombre, cedula, correo, autor):
@@ -467,29 +471,19 @@ def _inscribir_estudiante_existente(carrera, usuario, autor):
         raise FilaInvalida(
             f'Esa cédula ya tiene cuenta con rol {usuario.rol.nombre}.'
         )
-    if usuario.estado != Estado.ACTIVO:
-        # Inscribirlo igual lo dejaría «registrado» para el Director y sin poder
-        # entrar nunca: `is_active` sería False y `has_perm` devolvería False.
-        raise FilaInvalida(
-            'Esa cuenta está inactiva: pídele al administrador que la reactive '
-            'antes de inscribirlo.'
-        )
-
     inscripcion = (
         EstudianteCarrera.objects.filter(estudiante__usuario=usuario, carrera=carrera)
         .select_related('estudiante')
         .first()
     )
+    cuenta_inactiva = usuario.estado != Estado.ACTIVO
+    if inscripcion is not None and inscripcion.estado == EstadoInscripcion.FINALIZADO:
+        raise FilaInvalida(f'Ya terminó su Trabajo Social en {carrera.nombre}.')
+    inscripcion_inactiva = inscripcion is not None and inscripcion.estado == EstadoInscripcion.INACTIVO
+    if cuenta_inactiva or inscripcion_inactiva:
+        return _reactivar(carrera, usuario, inscripcion, autor)
+
     if inscripcion is not None:
-        if inscripcion.estado != EstadoInscripcion.ACTIVO:
-            # La restricción única (estudiante, carrera) impide abrirle otra, y
-            # reactivar una inscripción es una decisión de negocio que nadie ha
-            # tomado todavía. Se dice, en vez de omitirlo en silencio y dejarlo
-            # sin salida por ninguna pantalla.
-            raise FilaInvalida(
-                f'Ya tuvo una inscripción en {carrera.nombre} y quedó en estado '
-                f'«{inscripcion.estado}»: reactivarla no se puede desde aquí.'
-            )
         # Una inscripción sin proceso no es alcanzable hoy —solo este módulo las
         # crea, y siempre con su proceso—, pero falta acordar quién más escribe
         # en `estudiante_carrera`. Si llega a pasar, el estudiante se quedaría
@@ -501,7 +495,7 @@ def _inscribir_estudiante_existente(carrera, usuario, autor):
                 'estado': EstadoAvance.PENDIENTE,
             },
         )
-        return OMITIDO, usuario
+        return OMITIDO, usuario, None
 
     inscripcion = _inscribir(carrera, usuario)
     _auditar(
@@ -511,7 +505,44 @@ def _inscribir_estudiante_existente(carrera, usuario, autor):
         inscripcion.pk,
         f'correo: {usuario.correo_institucional} · carrera: {carrera.nombre}',
     )
-    return INSCRITO, usuario
+    return INSCRITO, usuario, None
+
+
+def _reactivar(carrera, usuario, inscripcion, autor):
+    """Vuelve a activar al estudiante en esta carrera, como si fuera nuevo.
+
+    Solo se activa la cuenta y la inscripción de **esta** carrera: si estaba
+    inactivo en otra, ahí sigue sin poder entrar. Recibe una contraseña
+    temporal nueva por correo y debe cambiarla al ingresar.
+    """
+    contrasena = get_random_string(16)
+    usuario.estado = Estado.ACTIVO
+    usuario.set_password(contrasena)
+    usuario.requiere_cambio_contrasena = True
+    usuario.intentos_fallidos = 0
+    usuario.bloqueado_hasta = None
+    usuario.contrasena_temporal_hash = ''
+    usuario.save(update_fields=[
+        'estado', 'password', 'requiere_cambio_contrasena', 'intentos_fallidos', 'bloqueado_hasta',
+        'contrasena_temporal_hash',
+    ])
+    if inscripcion is None:
+        inscripcion = _inscribir(carrera, usuario)
+    else:
+        inscripcion.estado = EstadoInscripcion.ACTIVO
+        inscripcion.save(update_fields=['estado'])
+        ProcesoTrabajoSocial.objects.get_or_create(
+            estudiante_carrera=inscripcion,
+            defaults={'fecha_inicio': timezone.now(), 'estado': EstadoAvance.PENDIENTE},
+        )
+    _auditar(
+        autor,
+        'Reactivar estudiante al cargarlo',
+        'estudiante_carrera',
+        inscripcion.pk,
+        f'correo: {usuario.correo_institucional} · carrera: {carrera.nombre}',
+    )
+    return REACTIVADO, usuario, contrasena
 
 
 def _inscribir(carrera, usuario):
@@ -542,12 +573,14 @@ class RegistroEstudianteForm(forms.Form):
     nombre = forms.CharField(
         max_length=120,
         label='Nombre completo',
-        widget=forms.TextInput(attrs={'class': 'form-control', 'autofocus': True}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'autofocus': True, 'data-solo': 'nombre'}),
     )
     cedula = forms.CharField(
         max_length=15,
+        # Mismo mensaje que el resto de la regla (D10), también para la de 16.
+        error_messages={'max_length': MSG_CEDULA},
         label='Cédula',
-        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric'}),
+        widget=forms.TextInput(attrs={'class': 'form-control', 'inputmode': 'numeric', 'data-solo': 'digitos', 'pattern': '[0-9]{5,15}', 'maxlength': 15, 'autocomplete': 'off'}),
     )
     correo = forms.EmailField(
         max_length=254,

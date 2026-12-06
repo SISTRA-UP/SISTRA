@@ -3,7 +3,7 @@
 {% block titulo %}Registrar estudiantes · SISTRA{% endblock %}
 
 {% block contenido %}
-<main class="container py-4">
+<div class="container py-4">
 
 
   <div class="mb-4">
@@ -51,11 +51,7 @@
             <form method="post" action="{% url 'personas:estudiantes' %}" novalidate>
               {% csrf_token %}
 
-              {% if formulario.non_field_errors %}
-                <div class="alert alert-danger" role="alert">
-                  {{ formulario.non_field_errors }}
-                </div>
-              {% endif %}
+              {# Los errores generales salen como aviso flotante arriba (pedido del PO, 5/12/2026). #}
 
               <div class="row g-3">
                 {% for campo in formulario %}
@@ -87,9 +83,15 @@
                     enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
 
-                <label class="form-label" for="{{ cargue.archivo.id_for_label }}">
-                  {{ cargue.archivo.label }}
-                </label>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                  <label class="form-label mb-0" for="{{ cargue.archivo.id_for_label }}">
+                    {{ cargue.archivo.label }}
+                  </label>
+                  <a href="{% url 'parametrizacion:plantilla_csv_estudiantes' %}"
+                     class="btn btn-sm btn-outline-secondary">
+                    Descargar plantilla
+                  </a>
+                </div>
                 {{ cargue.archivo }}
                 <div class="form-text">
                   Columnas: {% for columna in columnas %}<code>{{ columna }}</code>{% if not forloop.last %}, {% endif %}{% endfor %}.
@@ -211,14 +213,25 @@
                     <th scope="row" class="fw-semibold">{{ pendiente.nombre }}</th>
                     <td>{{ pendiente.correo_institucional }}</td>
                     <td class="text-end">
+                      <div class="sistra-acciones">
                       <form method="post"
                             action="{% url 'personas:estudiante_reenviar' pendiente.pk %}"
-                            onsubmit="return confirm('¿Enviarle una contraseña temporal nueva a {{ pendiente.nombre|escapejs }}? La anterior deja de servir.');">
+                            data-confirmar="¿Enviarle una contraseña temporal nueva a {{ pendiente.nombre }}? La anterior deja de servir."
+                            data-confirmar-titulo="Reenviar credenciales" data-confirmar-boton="Sí, reenviar">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-outline-secondary">
                           Reenviar credenciales
                         </button>
                       </form>
+                      {% comment %}Pedido del PO (6/12/2026): el Director elimina a un estudiante de su carrera que no tenga nada registrado.{% endcomment %}
+                      <form method="post"
+                            action="{% url 'personas:estudiante_eliminar' pendiente.pk %}"
+                            data-confirmar="¿Eliminar a {{ pendiente.nombre }} de tu carrera? Solo se puede si no tiene nada registrado en SISTRA."
+                            data-confirmar-titulo="Eliminar estudiante" data-confirmar-boton="Sí, eliminar">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+                      </form>
+                      </div>
                     </td>
                   </tr>
                 {% endfor %}
@@ -231,5 +244,5 @@
 
   {% endif %}
 
-</main>
+</div>
 {% endblock %}

@@ -6,6 +6,7 @@ el PDF oficial del informe reutilizando las partes comunes de B1a (RG-10).
 
 from typing import Any
 
+from apps.parametrizacion.formularios import campos_para_mostrar
 from apps.propuestas.services.documento_pdf import (
     construir_documento_pdf,
     construir_encabezado_pdf,
@@ -76,12 +77,10 @@ def generar_pdf_informe(informe: Any) -> bytes:
         )
     )
 
-    # 3. Campos del informe: construir_tabla_campos escapa una sola vez y
-    # conserva los saltos de línea de Resultados, Conclusiones y Recomendaciones.
+    # 3. Campos activos de Formularios › Informe (D4): construir_tabla_campos
+    # escapa una sola vez y conserva los saltos de línea.
     campos_informe = [
-        ("Resultados", informe.resultados or "Sin resultados registrados."),
-        ("Conclusiones", informe.conclusiones or "Sin conclusiones registradas."),
-        ("Recomendaciones", informe.recomendaciones or "Sin recomendaciones registradas."),
+        (campo["etiqueta"], campo["valor"]) for campo in campos_para_mostrar(informe, "informe")
     ]
 
     historia.extend(construir_tabla_campos(campos_informe, estilos=estilos))

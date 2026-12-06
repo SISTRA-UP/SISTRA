@@ -1,0 +1,54 @@
+{# Ventana «Agregar campo» (sin campo) o «Editar campo» (con campo). D4. #}
+<div class="modal fade js-campo-modal" id="{% if campo %}modalCampo{{ campo.pk }}{% else %}modalCampoNuevo{% endif %}" tabindex="-1"
+     aria-labelledby="{% if campo %}tituloCampo{{ campo.pk }}{% else %}tituloCampoNuevo{% endif %}" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" class="modal-content"
+              action="{% if campo %}{% url 'parametrizacion:campo_editar' campo.pk %}{% else %}{% url 'parametrizacion:campo_nuevo' %}{% endif %}">
+            {% csrf_token %}
+            <input type="hidden" name="formulario" value="{{ formulario }}">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="{% if campo %}tituloCampo{{ campo.pk }}{% else %}tituloCampoNuevo{% endif %}">
+                    {% if campo %}Editar el campo {{ campo.etiqueta }}{% else %}Agregar campo a {{ nombre_formulario }}{% endif %}
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="{{ form.etiqueta.id_for_label }}">{{ form.etiqueta.label }} <span class="text-danger" aria-hidden="true">*</span></label>
+                    {{ form.etiqueta }}
+                    <div class="form-text">{{ form.etiqueta.help_text }}</div>
+                </div>
+                {% if form.una_seccion %}
+                {{ form.seccion }}
+                {% else %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="{{ form.seccion.id_for_label }}">{{ form.seccion.label }}</label>
+                    {{ form.seccion }}
+                </div>
+                {% endif %}
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="{{ form.tipo.id_for_label }}">{{ form.tipo.label }}</label>
+                    {{ form.tipo }}
+                    {% if form.tipo.help_text %}<div class="form-text">{{ form.tipo.help_text }}</div>{% endif %}
+                </div>
+                <div class="mb-3 ms-4 js-caja-lista">
+                    <label class="form-label fw-semibold" for="{{ form.lista.id_for_label }}">{{ form.lista.label }}</label>
+                    {{ form.lista }}
+                    <div class="form-text js-previa-lista"></div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-semibold" for="{{ form.ayuda.id_for_label }}">{{ form.ayuda.label }}</label>
+                    {{ form.ayuda }}
+                </div>
+                <div class="form-check">
+                    {{ form.obligatorio }}
+                    <label class="form-check-label" for="{{ form.obligatorio.id_for_label }}">{{ form.obligatorio.label }}</label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">{% if campo %}Guardar cambios{% else %}Agregar campo{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>

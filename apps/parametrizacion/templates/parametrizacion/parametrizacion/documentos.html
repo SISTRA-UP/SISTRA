@@ -24,7 +24,7 @@
     <section class="sis-card mb-3" aria-labelledby="titulo-limites-documentos">
         <h2 id="titulo-limites-documentos" class="h5">Límites de carga</h2>
         <p class="sis-sub">Define el tamaño de los archivos y el máximo de filas para la carga de estudiantes.</p>
-        <div class="row">
+        <div class="row sis-limits-grid">
             <div class="col-md-6 col-lg-3">
                 {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_docx %}
             </div>
@@ -48,7 +48,6 @@
     </section>
 </form>
 
-{% if plantillas %}
 <section class="sis-card">
     <div class="table-responsive">
         <table class="table table-hover align-middle mb-0">
@@ -62,6 +61,19 @@
                 </tr>
             </thead>
             <tbody>
+                {# D5: la plantilla de propuesta se arma sola desde Formularios. #}
+                <tr>
+                    <td class="fw-semibold">Plantilla de propuesta (Word)</td>
+                    <td>propuesta</td>
+                    <td>Se arma sola con Formularios › Propuesta · {{ guias_propuesta|length }} campos</td>
+                    <td><span class="badge bg-success">Activo</span></td>
+                    <td class="text-end text-nowrap">
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalVerCampos">Ver campos</button>
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'parametrizacion:plantilla_propuesta_estudiante' %}">Descargar</a>
+                        </div>
+                    </td>
+                </tr>
                 {% for plantilla in plantillas %}
                 {% with vigente=plantilla.versiones.filter.es_vigente %}
                 <tr>
@@ -85,14 +97,16 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <a class="btn btn-sm btn-outline-secondary"
-                           href="{% url 'parametrizacion:documentos_editar' plantilla.pk %}">
-                            Editar
-                        </a>
-                        <a class="btn btn-sm btn-outline-primary ms-1"
-                           href="{% url 'parametrizacion:documentos_version' plantilla.pk %}">
-                            Subir versión
-                        </a>
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
+                               href="{% url 'parametrizacion:documentos_editar' plantilla.pk %}">
+                                Editar
+                            </a>
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="{% url 'parametrizacion:documentos_version' plantilla.pk %}">
+                                Subir versión
+                            </a>
+                        </div>
                     </td>
                 </tr>
                 {% endwith %}
@@ -101,14 +115,32 @@
         </table>
     </div>
 </section>
-{% else %}
-<section class="sis-card text-center py-5 text-muted">
-    <p class="mb-3">Todavía no hay plantillas registradas.</p>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNueva">
-        Crear la primera plantilla
-    </button>
-</section>
-{% endif %}
+<div class="modal fade" id="modalVerCampos" tabindex="-1" aria-labelledby="tituloVerCampos" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="tituloVerCampos">Campos de la plantilla de propuesta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th scope="col">Campo</th><th scope="col">Guía en la plantilla</th></tr></thead>
+                        <tbody>
+                            {% for etiqueta, guia in guias_propuesta %}
+                            <tr><td class="fw-semibold">{{ etiqueta }}</td><td>{{ guia }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-outline-secondary" href="{% url 'parametrizacion:formularios' %}">Ir a Formularios</a>
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 {# Modal: nueva plantilla #}
 <div class="modal fade" id="modalNueva" tabindex="-1" aria-labelledby="modalNuevaLabel" aria-hidden="true">

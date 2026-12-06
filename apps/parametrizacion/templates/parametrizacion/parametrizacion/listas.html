@@ -1,0 +1,168 @@
+{% extends 'parametrizacion/parametrizacion/_pagina.html' %}
+
+{% block titulo %}Listas desplegables · Parametrización · SISTRA-UP{% endblock %}
+
+{% block principal %}
+<p class="sis-eyebrow">Parametrización · SISTRA-11</p>
+<div class="mb-4">
+    <h1 class="sis-titulo">Listas desplegables</h1>
+    <p class="sis-sub mb-0">Las opciones que ven los estudiantes en los formularios. Se cambian aquí, sin tocar la base de datos.</p>
+</div>
+
+<section class="sis-card mb-4" aria-label="Escoger lista">
+    <div class="d-flex flex-wrap align-items-end gap-3">
+        <form method="get" data-busqueda-en-vivo class="flex-grow-1" style="max-width: 360px;">
+            <label for="sel-lista" class="form-label fw-semibold">Lista</label>
+            <select id="sel-lista" name="lista" class="form-select">
+                {% for l in listas %}
+                <option value="{{ l.clave }}"{% if lista and l.pk == lista.pk %} selected{% endif %}>{{ l.nombre }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-outline-primary mt-2">Ver</button></noscript>
+        </form>
+        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevaLista">Nueva lista</button>
+    </div>
+</section>
+
+{% if lista %}
+<section class="sis-card mb-4" aria-labelledby="titulo-lista">
+    <h2 id="titulo-lista" class="h5 mb-3">{{ lista.nombre }}</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col" class="sis-col-order">Orden</th>
+                    <th scope="col">Opción</th>
+                    {% if lista.depende_de %}<th scope="col">Se muestra con {{ lista.depende_de.nombre }}</th>{% endif %}
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in opciones %}
+                <tr{% if o.estado != 'Activo' %} class="text-body-secondary"{% endif %}>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <form method="post" action="{% url 'parametrizacion:opcion_mover' o.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="subir">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Subir {{ o.valor }}"{% if forloop.first %} disabled{% endif %}>&uarr;</button>
+                            </form>
+                            <form method="post" action="{% url 'parametrizacion:opcion_mover' o.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="bajar">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Bajar {{ o.valor }}"{% if forloop.last %} disabled{% endif %}>&darr;</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td style="min-width: 200px;">
+                        <form method="post" action="{% url 'parametrizacion:opcion_renombrar' o.pk %}" class="js-renombrar">
+                            {% csrf_token %}
+                            <input type="text" name="valor" value="{{ o.valor }}" maxlength="150" class="form-control form-control-sm" aria-label="Nombre de la opción {{ o.valor }}">
+                        </form>
+                    </td>
+                    {% if lista.depende_de %}
+                    <td>
+                        <span>{% for p in o.padres.all %}{{ p.valor }}{% if not forloop.last %}, {% endif %}{% empty %}Todas{% endfor %}</span>
+                        <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline" data-bs-toggle="modal" data-bs-target="#modalPadres{{ o.pk }}">Cambiar</button>
+                    </td>
+                    {% endif %}
+                    <td>
+                        <form method="post" action="{% url 'parametrizacion:opcion_estado' o.pk %}">
+                            {% csrf_token %}
+                            {% if o.estado == 'Activo' %}
+                            <button type="submit" class="badge rounded-pill bg-success border-0" title="Inactivar">Activa</button>
+                            {% else %}
+                            <button type="submit" class="badge rounded-pill bg-secondary border-0" title="Activar">Inactiva</button>
+                            {% endif %}
+                        </form>
+                    </td>
+                    <td class="text-end">
+                        <form method="post" action="{% url 'parametrizacion:opcion_quitar' o.pk %}">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">Quitar</button>
+                        </form>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="{% if lista.depende_de %}5{% else %}4{% endif %}" class="text-center text-body-secondary py-4">Esta lista no tiene opciones. Agrega la primera abajo.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <form method="post" action="{% url 'parametrizacion:opcion_nueva' lista.pk %}" class="d-flex flex-wrap align-items-end gap-2 mt-3">
+        {% csrf_token %}
+        <div class="flex-grow-1" style="max-width: 360px;">
+            <label for="nueva-opcion" class="form-label fw-semibold">Nueva opción</label>
+            <input type="text" id="nueva-opcion" name="valor" maxlength="150" class="form-control" placeholder="Escribe la opción" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Agregar</button>
+    </form>
+    <p class="sis-sub mt-3 mb-0">Inactivar una opción la quita de los formularios nuevos y de los filtros. Los trámites que ya la tienen la conservan.</p>
+</section>
+
+{% if lista.depende_de %}
+{% for o in opciones %}
+<div class="modal fade" id="modalPadres{{ o.pk }}" tabindex="-1" aria-labelledby="tituloPadres{{ o.pk }}" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'parametrizacion:opcion_padres' o.pk %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="tituloPadres{{ o.pk }}">¿Con qué {{ lista.depende_de.nombre }} se muestra la opción {{ o.valor }}?</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                {% for p in opciones_padre %}
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="padres" value="{{ p.pk }}" id="padre-{{ o.pk }}-{{ p.pk }}"{% if p in o.padres.all %} checked{% endif %}>
+                    <label class="form-check-label" for="padre-{{ o.pk }}-{{ p.pk }}">{{ p.valor }}</label>
+                </div>
+                {% endfor %}
+                <p class="form-text mb-0">Sin ninguna marcada se muestra siempre.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Guardar</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endif %}
+
+<div class="modal fade" id="modalNuevaLista" tabindex="-1" aria-labelledby="tituloNuevaLista" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'parametrizacion:lista_nueva' %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="tituloNuevaLista">Nueva lista</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label for="{{ form_lista.nombre.id_for_label }}" class="form-label fw-semibold">{{ form_lista.nombre.label }} <span class="text-danger" aria-hidden="true">*</span></label>
+                    {{ form_lista.nombre }}
+                </div>
+                <div>
+                    <label for="{{ form_lista.depende_de.id_for_label }}" class="form-label fw-semibold">{{ form_lista.depende_de.label }}</label>
+                    {{ form_lista.depende_de }}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Crear lista</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    // El nombre de la opción se guarda al salir del campo o con Enter.
+    document.querySelectorAll('form.js-renombrar input[name="valor"]').forEach(function (campo) {
+        var original = campo.value;
+        campo.addEventListener('change', function () {
+            if (campo.value.trim() && campo.value.trim() !== original) campo.form.requestSubmit();
+        });
+    });
+</script>
+{% endblock %}

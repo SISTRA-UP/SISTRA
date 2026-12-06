@@ -1,25 +1,30 @@
-{% extends 'base.html' %}
-{% block estilos_base %}{% endblock %}
-{% block barra_superior %}{% endblock %}
-{% block menu_lateral %}{% endblock %}
-
-
-{% block titulo %}Error del sistema · SISTRA{% endblock %}
-
-{% block contenido %}
-<div class="container py-5">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-      <div class="card shadow-sm">
-        <div class="card-body text-center p-4 p-md-5">
-          <p class="text-uppercase small fw-semibold text-body-secondary mb-2">Error 500</p>
-          <h1 class="h3 mb-3">Error del sistema</h1>
-          <p class="mb-3">Algo falló de nuestro lado y no se pudo completar lo que pediste.</p>
-          <p class="text-body-secondary small mb-4">No se perdió nada de lo que ya estaba guardado. Vuelve a intentarlo en un momento; si sigue igual, avísale al administrador del sistema.</p>
-          <a class="btn btn-primary" href="/" onclick="if (history.length > 1) { history.back(); return false; }">Volver</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
-{% endblock %}
+{% comment %}
+Error del servidor (pedido del PO, 5/12/2026): sin cartel, lleva al Inicio.
+Si el Inicio también falla, no se queda recargando: después del primer intento
+muestra una línea corta. No consulta la base de datos.
+{% endcomment %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>SISTRA-UP</title>
+    <link rel="icon" type="image/png" href="/static/img/favicon-32.png">
+</head>
+<body style="font-family: system-ui, sans-serif; color: #1F2430; padding: 2rem;">
+    <p id="sistra-no-disponible" hidden>SISTRA no está disponible en este momento. Intenta de nuevo en unos minutos.</p>
+    <noscript><a href="/">Ir al inicio de SISTRA</a></noscript>
+    <script>
+        (function () {
+            var clave = 'sistra-error-servidor', ahora = Date.now(), antes = 0;
+            try { antes = Number(sessionStorage.getItem(clave)) || 0; } catch (e) {}
+            if (ahora - antes < 15000) {
+                document.getElementById('sistra-no-disponible').hidden = false;
+                return;
+            }
+            try { sessionStorage.setItem(clave, String(ahora)); } catch (e) {}
+            window.location.replace('/');
+        })();
+    </script>
+</body>
+</html>

@@ -5,14 +5,11 @@ from django.db.models import Count, Prefetch, Q
 from django.urls import NoReverseMatch, reverse
 
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
+from apps.dashboard.forms.dashboard import SIN_PROPUESTA
 from apps.informes.models import Informe
 from apps.informes.views.aprobacion_semaforo import calcular_semaforo_informe
-from apps.parametrizacion.models import (
-    Actividad,
-    Carrera,
-    EstadoPeriodo,
-    PeriodoAcademico,
-)
+from apps.parametrizacion.models import Actividad, Carrera
+from apps.parametrizacion.servicios import periodo_vigente_de, periodos_vigentes
 from apps.personas.models import (
     Director,
     DirectorCarrera,
@@ -89,6 +86,11 @@ def evaluar_semaforo(propuesta=None, informe=None, limites=None):
     return {'nivel': resultado['color'], 'etiqueta': f'{dias} d · {texto}', 'color': clase, 'dias': dias}
 
 
+def total_no_leidas(usuario):
+    """Cuántas notificaciones sin leer tiene el usuario (todas, no solo las que se listan)."""
+    return Notificacion.objects.filter(usuario=usuario, fecha_lectura__isnull=True).count()
+
+
 def _notificaciones_no_leidas(usuario, limite=10):
     return list(
         Notificacion.objects.filter(usuario=usuario, fecha_lectura__isnull=True)
@@ -97,14 +99,18 @@ def _notificaciones_no_leidas(usuario, limite=10):
     )
 
 
-def _periodo_vigente():
-    return PeriodoAcademico.objects.filter(estado=EstadoPeriodo.VIGENTE).first()
+NOMBRES_HITOS = (
+    'Propuesta enviada', 'Propuesta aprobada', 'Propuesta aprobada en UP',
+    'Informe enviado', 'Informe aprobado', 'Informe aprobado en UP',
+)
 
 
 def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
     """Calcula el porcentaje de avance y el listado de etapas del proceso."""
-    if not proceso or not propuesta_activa:
+    if not proceso:
         return 0, []
+    if not propuesta_activa:
+        return 0, [{'nombre': nombre, 'hecho': False} for nombre in NOMBRES_HITOS]
 
     etapas = list(
         ProcesoActividad.objects.filter(proceso=proceso)
@@ -144,6 +150,10 @@ def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
         and informe_activo.estado == EstadoTramite.APROBADO_EN_UP,
     ]
     porcentaje = round((sum(1 for h in hitos if h) / len(hitos)) * 100)
+    # Punto 3: sin etapas en Parametrización se muestran los mismos hitos con
+    # los que se calcula el porcentaje, para que «Tu camino» no se contradiga.
+    if not catalogo:
+        return porcentaje, [{'nombre': n, 'hecho': h} for n, h in zip(NOMBRES_HITOS, hitos)]
     return porcentaje, catalogo
 
 
@@ -223,16 +233,23 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
             .first()
         )
 
-        ultima_observacion = (
-            HistorialEstado.objects.filter(
-                Q(propuesta=propuesta_activa)
-                | (Q(informe=informe_activo) if informe_activo else Q(pk__isnull=True))
+        # Puntos 2 y 17: solo la decisión del Director que el estudiante debe
+        # atender ahora (modificación o rechazo vigente), nunca una acción suya.
+        tramite = informe_activo or propuesta_activa
+        if tramite.estado in (EstadoTramite.REQUIERE_MODIFICACION, EstadoTramite.RECHAZADO):
+            ultima_observacion = (
+                HistorialEstado.objects.filter(
+                    **{tramite._meta.model_name: tramite}, estado_nuevo=tramite.estado,
+                )
+                .exclude(usuario=usuario)
+                .select_related('usuario', 'tipo_rechazo')
+                .order_by('-fecha_hora')
+                .first()
             )
-            .exclude(observacion='')
-            .select_related('usuario', 'tipo_rechazo')
-            .order_by('-fecha_hora')
-            .first()
-        )
+            if ultima_observacion and not (
+                ultima_observacion.observacion or ultima_observacion.observaciones_campos
+            ):
+                ultima_observacion = None
 
     avance_porcentaje, etapas = _calcular_avance_estudiante(
         proceso, propuesta_activa, informe_activo
@@ -264,7 +281,9 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
         'titulo_panel': 'Mi Trabajo Social',
         'subtitulo_panel': 'Consulta el estado de tu propuesta, informe y avance del proceso',
         'tipo_panel': 'estudiante',
-        'periodo_vigente': _periodo_vigente(),
+        'periodo_vigente': periodo_vigente_de(
+            inscripcion_actual.carrera if inscripcion_actual else None
+        ),
         'inscripciones': inscripciones,
         'inscripcion_actual': inscripcion_actual,
         'proceso': proceso,
@@ -285,7 +304,7 @@ def construir_contexto_estudiante(usuario, id_carrera=None):
         'avance_porcentaje': avance_porcentaje,
         'etapas': etapas,
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }
 
@@ -329,38 +348,38 @@ def construir_contexto_director(usuario, filtros):
 
     tarjetas = [
         {
-            'titulo': 'Propuestas en revisión',
+            'titulo': 'Propuestas en revisión', 'ver': 'estado:En revisión',
             'valor': conteos_propuestas.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de concepto',
             'borde': 'primary',
         },
         {
-            'titulo': 'Requieren modificación',
+            'titulo': 'Requieren modificación', 'ver': 'estado:Requiere modificación',
             'valor': conteos_propuestas.get(EstadoTramite.REQUIERE_MODIFICACION, 0),
             'detalle': 'Devueltas a estudiantes',
             'borde': 'warning',
         },
         {
-            'titulo': 'Propuestas aprobadas',
+            'titulo': 'Propuestas aprobadas', 'ver': 'aprobadas',
             'valor': conteos_propuestas.get(EstadoTramite.APROBADO, 0)
             + conteos_propuestas.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Aprobadas en sistema o UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Propuestas rechazadas',
+            'titulo': 'Propuestas rechazadas', 'ver': 'estado:Rechazado',
             'valor': conteos_propuestas.get(EstadoTramite.RECHAZADO, 0),
             'detalle': 'No aprobadas en revisión',
             'borde': 'danger',
         },
         {
-            'titulo': 'Subido en UP por verificar',
+            'titulo': 'Subido en UP por verificar', 'ver': 'cargues',
             'valor': cargues_pendientes,
             'detalle': 'Declaraciones pendientes',
             'borde': 'info',
         },
         {
-            'titulo': 'Informes en revisión',
+            'titulo': 'Informes en revisión', 'ver': 'informes:En revisión',
             'valor': informes_en_revision,
             'detalle': 'Pendientes de revisión final',
             'borde': 'secondary',
@@ -433,7 +452,10 @@ def construir_contexto_director(usuario, filtros):
             if informe
             else (propuesta.estado if propuesta else 'Sin propuesta')
         )
-        if estado_filtro and (
+        if estado_filtro == SIN_PROPUESTA:
+            if propuesta:
+                continue
+        elif estado_filtro and (
             (not propuesta or propuesta.estado != estado_filtro)
             and (not informe or informe.estado != estado_filtro)
         ):
@@ -518,13 +540,13 @@ def construir_contexto_director(usuario, filtros):
         'titulo_panel': 'Mis estudiantes',
         'subtitulo_panel': 'Seguimiento por carrera, estados de revisión y tiempos de respuesta',
         'tipo_panel': 'director',
-        'periodo_vigente': _periodo_vigente(),
+        'periodo_vigente': periodo_vigente_de(asignaciones[0].carrera if asignaciones else None),
         'asignaciones_director': asignaciones,
         'umbrales': umbrales,
         'tarjetas': tarjetas,
         'filas_estudiantes': filas_estudiantes,
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }
 
@@ -575,38 +597,38 @@ def construir_contexto_administrador(usuario, filtros):
 
     tarjetas = [
         {
-            'titulo': 'Estudiantes activos',
+            'titulo': 'Estudiantes activos', 'ver': 'activos',
             'valor': inscripciones_qs.count(),
             'detalle': 'Inscripciones activas en curso',
             'borde': 'dark',
         },
         {
-            'titulo': 'Propuestas en revisión',
+            'titulo': 'Propuestas en revisión', 'ver': 'estado:En revisión',
             'valor': conteos_propuestas.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de concepto',
             'borde': 'primary',
         },
         {
-            'titulo': 'Propuestas aprobadas (total)',
+            'titulo': 'Propuestas aprobadas (total)', 'ver': 'aprobadas',
             'valor': conteos_propuestas.get(EstadoTramite.APROBADO, 0)
             + conteos_propuestas.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Aprobadas en sistema o UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Informes en revisión',
+            'titulo': 'Informes en revisión', 'ver': 'informes:En revisión',
             'valor': conteos_informes.get(EstadoTramite.EN_REVISION, 0),
             'detalle': 'Pendientes de evaluación',
             'borde': 'info',
         },
         {
-            'titulo': 'Informes aprobados en UP',
+            'titulo': 'Informes aprobados en UP', 'ver': 'informes:Aprobado en UP',
             'valor': conteos_informes.get(EstadoTramite.APROBADO_EN_UP, 0),
             'detalle': 'Procesos culminados en UP',
             'borde': 'success',
         },
         {
-            'titulo': 'Trámites rechazados',
+            'titulo': 'Trámites rechazados', 'ver': 'rechazados',
             'valor': conteos_propuestas.get(EstadoTramite.RECHAZADO, 0)
             + conteos_informes.get(EstadoTramite.RECHAZADO, 0),
             'detalle': 'Propuestas e informes rechazados',
@@ -616,17 +638,15 @@ def construir_contexto_administrador(usuario, filtros):
 
     resumen_carreras = []
     for item_carrera in carreras_qs.order_by('facultad__nombre', 'nombre'):
-        director_activo = (
-            DirectorCarrera.objects.filter(carrera=item_carrera, activo=True)
-            .select_related('director__usuario')
-            .first()
-        )
+        # H-09: una carrera puede tener varios Directores activos.
+        directores = DirectorCarrera.usuarios_activos_de(item_carrera)
         resumen_carreras.append(
             {
                 'carrera': item_carrera,
-                'director': director_activo.director.usuario
-                if director_activo
-                else None,
+                'director': directores[0] if directores else None,
+                'directores': ', '.join(d.nombre for d in directores),
+                # D6: cada carrera con su periodo vigente.
+                'periodo_vigente': periodo_vigente_de(item_carrera),
                 'estudiantes_activos': EstudianteCarrera.objects.filter(
                     carrera=item_carrera, estado=EstadoInscripcion.ACTIVO
                 ).count(),
@@ -720,12 +740,13 @@ def construir_contexto_administrador(usuario, filtros):
         'titulo_panel': 'Administración',
         'subtitulo_panel': 'Panorama institucional de facultades, carreras, procesos y usuarios',
         'tipo_panel': 'administrador',
-        'periodo_vigente': _periodo_vigente(),
+        # El ADMO no tiene carrera: ve todos los vigentes con sus carreras.
+        'periodos_vigentes': list(periodos_vigentes()),
         'tarjetas': tarjetas,
         'resumen_carreras': resumen_carreras,
         'usuarios_listado': usuarios_listado,
         'total_usuarios_filtrados': usuarios_qs.count(),
         'notificaciones': notificaciones,
-        'total_notificaciones': len(notificaciones),
+        'total_notificaciones': total_no_leidas(usuario),
         'accesos_rapidos': solo_disponibles(accesos_rapidos),
     }

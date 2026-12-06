@@ -13,9 +13,11 @@ from django.contrib.auth import (
 )
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.hashers import check_password, make_password
+from django.core import signing
 from django.core.cache import cache
 from django.core.mail import send_mail
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.crypto import get_random_string, salted_hmac
@@ -34,6 +36,7 @@ from apps.personas.services import (
     inscripciones_activas,
 )
 from apps.seguimiento.models import Auditoria
+from apps.usuarios.enlaces import linea_de_ingreso
 from apps.usuarios.forms.logueo import (
     CambiarContrasenaForm,
     LoginForm,
@@ -52,8 +55,20 @@ ROLES_INICIO = {
     ROL_ADMINISTRADOR: 'usuarios:inicio_administrador',
 }
 ERROR_CREDENCIALES = 'Correo o contraseña incorrectos.'
-MENSAJE_INACTIVO = 'Tu cuenta está inactiva. Comunícate con el administrador.'
-MENSAJE_BLOQUEO = 'Superaste el número de intentos. Intenta más tarde.'
+# Al estudiante lo atiende su director; a directores y administradores, el administrador.
+MENSAJE_INACTIVO_ESTUDIANTE = (
+    'Tu cuenta está inactiva y por ahora no puedes ingresar. '
+    'Comunícate con tu director para que la active de nuevo.'
+)
+MENSAJE_INACTIVO = (
+    'Tu cuenta está inactiva y por ahora no puedes ingresar. '
+    'Comunícate con el administrador de SISTRA para que la active de nuevo.'
+)
+MENSAJE_BLOQUEO = (
+    'Tu cuenta está bloqueada por 15 minutos porque se superaron los 5 intentos '
+    'de ingreso. Espera ese tiempo y vuelve a intentarlo, o recupera tu contraseña '
+    'con el enlace ¿Olvidaste tu contraseña? de la pantalla de ingreso.'
+)
 MENSAJE_CAMBIO_INVALIDO = (
     'La nueva contraseña no cumple la política o no coincide con la confirmación.'
 )
@@ -63,10 +78,12 @@ MENSAJE_RECUPERACION = (
 )
 MENSAJE_CAMBIO_OK = 'Tu contraseña se cambió correctamente.'
 MENSAJE_INGRESO_OK = 'Bienvenido a SISTRA.'
+MENSAJE_SESION_VENCIDA = 'Tu sesión terminó por inactividad. Ingresa de nuevo.'
 MAX_INTENTOS_FALLIDOS = 5
 DURACION_BLOQUEO = timedelta(minutes=15)
 DURACION_LIMITE_RECUPERACION = 5 * 60
 CLAVE_NEXT_SESION = 'sistra13_next_seguro'
+SAL_MARCADOR_SESION = 'sistra.session_activity'
 # Se verifica este hash PBKDF2 cuando el correo no corresponde a una cuenta
 # compatible, para no responder más rápido a correos inexistentes o de otros roles.
 _HASH_CONTRASENA_RELLENO = make_password(get_random_string(64))
@@ -104,6 +121,67 @@ def _auditar(usuario, accion, resultado, detalle=''):
     )
 
 
+def _marcar_sesion(response, usuario):
+    response.set_cookie(
+        settings.SESSION_ACTIVITY_COOKIE_NAME,
+        signing.dumps(
+            {
+                'usuario_id': usuario.pk,
+                'marcador': get_random_string(32),
+            },
+            salt=SAL_MARCADOR_SESION,
+        ),
+        max_age=settings.SESSION_ACTIVITY_COOKIE_AGE,
+        path=getattr(settings, 'SESSION_COOKIE_PATH', '/'),
+        domain=getattr(settings, 'SESSION_COOKIE_DOMAIN', None),
+        secure=getattr(settings, 'SESSION_COOKIE_SECURE', False),
+        httponly=True,
+        samesite=getattr(settings, 'SESSION_COOKIE_SAMESITE', 'Lax'),
+    )
+    return response
+
+
+def _consumir_marcador_sesion(request):
+    valor = request.COOKIES.get(settings.SESSION_ACTIVITY_COOKIE_NAME)
+    if not valor:
+        return False
+    try:
+        marcador = signing.loads(
+            valor,
+            salt=SAL_MARCADOR_SESION,
+            max_age=settings.SESSION_ACTIVITY_COOKIE_AGE,
+        )
+    except signing.BadSignature:
+        return False
+    if not isinstance(marcador, dict):
+        return False
+    identificador_marcador = marcador.get('marcador')
+    usuario_id = marcador.get('usuario_id')
+    if not identificador_marcador or not usuario_id:
+        return False
+    usuario = get_user_model().objects.filter(pk=usuario_id).first()
+
+    identificador_auditoria = salted_hmac(
+        'sistra13.sesion_vencida', identificador_marcador
+    ).hexdigest()
+    detalle = (
+        'La sesión terminó por inactividad. '
+        f'Referencia: {identificador_auditoria}'
+    )
+    _auditar(usuario, 'Sesión vencida', 'Éxito', detalle)
+    return True
+
+
+def eliminar_marcador_sesion(response):
+    response.delete_cookie(
+        settings.SESSION_ACTIVITY_COOKIE_NAME,
+        path=getattr(settings, 'SESSION_COOKIE_PATH', '/'),
+        domain=getattr(settings, 'SESSION_COOKIE_DOMAIN', None),
+        samesite=getattr(settings, 'SESSION_COOKIE_SAMESITE', 'Lax'),
+    )
+    return response
+
+
 def _next_seguro(request, destino):
     if destino and url_has_allowed_host_and_scheme(
         url=destino,
@@ -136,7 +214,7 @@ def _redirigir_al_inicio(request, usuario, destino=None):
     if nombre_ruta:
         return redirect(nombre_ruta)
     auth_logout(request)
-    return redirect('usuarios:login')
+    return eliminar_marcador_sesion(redirect('usuarios:login'))
 
 
 def _destino_despues_de_login(request, usuario, destino):
@@ -211,6 +289,15 @@ def login(request):
             return redirect('usuarios:cambiar_contrasena')
         return _redirigir_al_inicio(request, request.user, destino_solicitado)
 
+    marcador_presente = bool(request.COOKIES.get(settings.SESSION_ACTIVITY_COOKIE_NAME))
+    sesion_vencida = (
+        request.method == 'GET'
+        and marcador_presente
+        and _consumir_marcador_sesion(request)
+    )
+    if sesion_vencida:
+        messages.info(request, MENSAJE_SESION_VENCIDA)
+
     form = LoginForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
         Usuario = get_user_model()
@@ -231,8 +318,14 @@ def login(request):
                 .first()
             )
             cuenta_soportada = bool(usuario and _es_cuenta_soportada(usuario))
+            usa_temporal = False
             if cuenta_soportada:
                 contrasena_correcta = usuario.check_password(contrasena)
+                # H-14: la temporal de recuperación también abre, y al usarla
+                # reemplaza a la actual.
+                if not contrasena_correcta and usuario.contrasena_temporal_hash:
+                    usa_temporal = check_password(contrasena, usuario.contrasena_temporal_hash)
+                    contrasena_correcta = usa_temporal
             else:
                 check_password(contrasena, _HASH_CONTRASENA_RELLENO)
                 contrasena_correcta = False
@@ -268,7 +361,16 @@ def login(request):
             if credenciales_validas:
                 usuario.intentos_fallidos = 0
                 usuario.bloqueado_hasta = None
-                usuario.save(update_fields=['intentos_fallidos', 'bloqueado_hasta'])
+                campos = ['intentos_fallidos', 'bloqueado_hasta']
+                if usa_temporal:
+                    usuario.password = usuario.contrasena_temporal_hash
+                    usuario.requiere_cambio_contrasena = True
+                    campos += ['password', 'requiere_cambio_contrasena']
+                if usuario.contrasena_temporal_hash:
+                    # Con la actual o con la temporal, la temporal ya no se vuelve a usar.
+                    usuario.contrasena_temporal_hash = ''
+                    campos.append('contrasena_temporal_hash')
+                usuario.save(update_fields=campos)
             elif cuenta_activa and not esta_bloqueada:
                 usuario.intentos_fallidos += 1
                 if usuario.intentos_fallidos >= MAX_INTENTOS_FALLIDOS:
@@ -285,13 +387,18 @@ def login(request):
             )
             messages.success(request, MENSAJE_INGRESO_OK)
             _auditar(usuario, 'Iniciar sesión', 'Éxito', 'Autenticación correcta.')
-            return _destino_despues_de_login(request, usuario, destino_solicitado)
+            respuesta = _destino_despues_de_login(request, usuario, destino_solicitado)
+            return _marcar_sesion(respuesta, usuario)
 
         _auditar(usuario, 'Iniciar sesión', 'Fallo', 'Credenciales o estado no válidos.')
         if bloqueo_nuevo:
             _auditar(usuario, 'Bloquear cuenta', 'Éxito', 'Bloqueo temporal de 15 minutos.')
         if cuenta_inactiva_con_clave_correcta:
-            mensaje = MENSAJE_INACTIVO
+            mensaje = (
+                MENSAJE_INACTIVO_ESTUDIANTE
+                if usuario.rol.nombre == ROL_ESTUDIANTE
+                else MENSAJE_INACTIVO
+            )
         elif cuenta_bloqueada_con_clave_correcta:
             mensaje = MENSAJE_BLOQUEO
         else:
@@ -300,11 +407,14 @@ def login(request):
             mensaje = ERROR_CREDENCIALES
         form.add_error(None, mensaje)
 
-    return render(
+    respuesta = render(
         request,
         'usuarios/logueo/login.html',
         {'form': form, 'next': _next_seguro(request, destino_solicitado) or ''},
     )
+    if request.method == 'GET' and marcador_presente:
+        eliminar_marcador_sesion(respuesta)
+    return respuesta
 
 
 @never_cache
@@ -333,7 +443,7 @@ def _inicio_por_rol(request, rol_esperado):
         or not usuario.is_active
     ):
         auth_logout(request)
-        return redirect('usuarios:login')
+        return eliminar_marcador_sesion(redirect('usuarios:login'))
     if usuario.requiere_cambio_contrasena:
         return redirect('usuarios:cambiar_contrasena')
     if usuario.rol.nombre != rol_esperado:
@@ -355,12 +465,14 @@ def cambiar_contrasena(request):
             if form.is_valid():
                 usuario.set_password(form.cleaned_data['contrasena_nueva'])
                 usuario.requiere_cambio_contrasena = False
+                usuario.contrasena_temporal_hash = ''
                 usuario.intentos_fallidos = 0
                 usuario.bloqueado_hasta = None
                 usuario.save(
                     update_fields=[
                         'password',
                         'requiere_cambio_contrasena',
+                        'contrasena_temporal_hash',
                         'intentos_fallidos',
                         'bloqueado_hasta',
                     ]
@@ -434,13 +546,16 @@ def recuperar_contrasena(request):
             if cuenta_activa:
                 usuario_auditoria = usuario
                 contrasena_temporal = get_random_string(20)
-                usuario.set_password(contrasena_temporal)
+                # H-14: la actual no se toca; la temporal sirve hasta que se use.
+                usuario.contrasena_temporal_hash = make_password(contrasena_temporal)
                 asunto = 'Recuperación de acceso a SISTRA-UP'
                 cuerpo = (
                     f'Hola {usuario.nombre},\n\n'
                     'Solicitaste recuperar tu acceso a SISTRA-UP. '
-                    f'Tu contraseña temporal es: {contrasena_temporal}\n\n'
-                    'Al ingresar, el sistema te pedirá cambiarla por una nueva. '
+                    f'Tu contraseña temporal es: {contrasena_temporal}\n'
+                    f'{linea_de_ingreso(request)}\n'
+                    'Tu contraseña actual sigue sirviendo hasta que ingreses con la temporal. '
+                    'Al ingresar con la temporal, el sistema te pedirá cambiarla por una nueva. '
                     'Si no solicitaste este cambio, comunícate con el administrador.'
                 )
                 try:
@@ -458,13 +573,11 @@ def recuperar_contrasena(request):
                     )
                 else:
                     if enviados:
-                        usuario.requiere_cambio_contrasena = True
                         usuario.intentos_fallidos = 0
                         usuario.bloqueado_hasta = None
                         usuario.save(
                             update_fields=[
-                                'password',
-                                'requiere_cambio_contrasena',
+                                'contrasena_temporal_hash',
                                 'intentos_fallidos',
                                 'bloqueado_hasta',
                             ]
@@ -495,9 +608,21 @@ def recuperar_contrasena(request):
 
 @never_cache
 @require_POST
+def actividad_sesion(request):
+    """Renueva la sesión autenticada y responde solo con el acuse mínimo."""
+    if not request.user.is_authenticated:
+        return HttpResponse(status=401)
+
+    request.session.modified = True
+    respuesta = HttpResponse('ok', content_type='text/plain')
+    return _marcar_sesion(respuesta, request.user)
+
+
+@never_cache
+@require_POST
 @login_required
 def logout(request):
     usuario = request.user
     _auditar(usuario, 'Cerrar sesión', 'Éxito', 'Sesión cerrada por el usuario.')
     auth_logout(request)
-    return redirect('usuarios:login')
+    return eliminar_marcador_sesion(redirect('usuarios:login'))

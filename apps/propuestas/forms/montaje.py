@@ -2,12 +2,13 @@
 
 Solo el responsable de este requisito edita este archivo.
 """
-import re
-
 from django import forms
 from django.core.exceptions import ValidationError
 
-from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
+from apps.parametrizacion.formularios import MSG_SIN_HTML, FormularioAdministrableMixin  # noqa: F401
+from apps.parametrizacion.models import FormularioAdministrable
+from apps.parametrizacion.servicios import obtener_entero
+from apps.propuestas.models import EstadoTramite, Propuesta
 
 # ---------------------------------------------------------------------------
 # Mensajes oficiales del BRD SISTRA-01
@@ -20,33 +21,7 @@ MSG_01_05 = 'Completa este campo.'
 MSG_01_06 = 'La fecha de fin no puede ser anterior a la de inicio.'
 MSG_01_07 = 'No pudimos guardar tu propuesta. Inténtalo de nuevo.'
 MSG_01_08 = 'Ya tienes una propuesta activa. Solo puedes crear otra si la actual fue rechazada.'
-MSG_SIN_HTML = 'No uses HTML ni scripts en el texto.'
-
-_ETIQUETA_HTML = re.compile(r'<[^>]*>|[<>]')
-
-# ---------------------------------------------------------------------------
-# Campos y estados
-# ---------------------------------------------------------------------------
-CAMPOS_OBLIGATORIOS_ENVIO = (
-    'titulo',
-    'entidad',
-    'sector_entidad',
-    'sector',
-    'zona',
-    'area',
-    'unidad',
-    'poblacion_beneficiada',
-    'identificacion_poblacion',
-    'resena_historica',
-    'identificacion_necesidad',
-    'justificacion',
-    'objetivos',
-    'referente_teorico',
-    'propuesta_social',
-    'impacto_social',
-    'fecha_inicio',
-    'fecha_fin',
-)
+MSG_SIN_PERIODO_DE_LA_CARRERA = 'Tu carrera no tiene un periodo académico vigente. Habla con tu Director.'
 
 ESTADOS_EDITABLES = (
     EstadoTramite.BORRADOR,
@@ -56,77 +31,19 @@ ESTADOS_EDITABLES = (
 MAX_UPLOAD_MB = 10
 
 
-class PropuestaMontajeForm(forms.ModelForm):
-    """Formulario para registro y edición de la propuesta por el estudiante (SISTRA-01).
+class PropuestaMontajeForm(FormularioAdministrableMixin, forms.ModelForm):
+    """Formulario de la propuesta del estudiante (SISTRA-01).
 
-    - Ningún campo es obligatorio en HTML mientras es Borrador (permite guardado parcial).
-    - La obligatoriedad total (100 %) se exige al pulsar 'enviar'.
-    - Si la propuesta no está en estado editable, todos los campos se bloquean (disabled).
+    Los campos salen de Parametrización › Formularios (decisión D4 del PO):
+    - Guardar borrador acepta campos vacíos; enviar exige los obligatorios activos.
+    - Si la propuesta no está en estado editable, todos los campos se bloquean.
     """
+
+    nombre_formulario = FormularioAdministrable.PROPUESTA
 
     class Meta:
         model = Propuesta
-        fields = [
-            'titulo',
-            'entidad',
-            'sector_entidad',
-            'sector',
-            'zona',
-            'area',
-            'unidad',
-            'poblacion_beneficiada',
-            'identificacion_poblacion',
-            'resena_historica',
-            'identificacion_necesidad',
-            'justificacion',
-            'objetivos',
-            'referente_teorico',
-            'propuesta_social',
-            'impacto_social',
-            'fecha_inicio',
-            'fecha_fin',
-        ]
-        widgets = {
-            'titulo': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Título claro y descriptivo del proyecto'}),
-            'entidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Nombre de la entidad, institución u organización'}),
-            'sector_entidad': forms.Select(attrs={'class': 'form-select'}),
-            'sector': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Educativo, Comunitario, Salud, Ambiental'}),
-            'zona': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Ej. Urbana, Rural, Periférica'}),
-            'area': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Área temática de intervención'}),
-            'unidad': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Barrio, vereda o unidad ejecutora'}),
-            'poblacion_beneficiada': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Cantidad y perfil de los beneficiarios'}),
-            'identificacion_poblacion': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Características sociodemográficas de la población'}),
-            'resena_historica': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Antecedentes, origen y trayectoria institucional'}),
-            'identificacion_necesidad': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Planteamiento y descripción del problema o necesidad identificada'}),
-            'justificacion': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Por qué y para qué se realiza la intervención social'}),
-            'objetivos': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Objetivo general y objetivos específicos del Trabajo Social'}),
-            'referente_teorico': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Fundamentos teóricos, legales o conceptuales que sustentan la propuesta'}),
-            'propuesta_social': forms.Textarea(attrs={'class': 'form-control', 'rows': 4, 'placeholder': 'Metodología, fases, estrategias y actividades planificadas'}),
-            'impacto_social': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'Transformaciones, beneficios o cambios esperados en la comunidad'}),
-            'fecha_inicio': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
-            'fecha_fin': forms.DateInput(format='%Y-%m-%d', attrs={'class': 'form-control', 'type': 'date'}),
-        }
-        # Labels exactos de la tabla de campos del BRD SISTRA-01
-        labels = {
-            'titulo': 'Título de la propuesta',
-            'entidad': 'Entidad',
-            'sector_entidad': 'Sector de la entidad',
-            'sector': 'Sector',
-            'zona': 'Zona',
-            'area': 'Área',
-            'unidad': 'Unidad',
-            'poblacion_beneficiada': 'Población beneficiada',
-            'identificacion_poblacion': 'Identificación de la población',
-            'resena_historica': 'Reseña histórica',
-            'identificacion_necesidad': 'Identificación de la necesidad',
-            'justificacion': 'Justificación',
-            'objetivos': 'Objetivos',
-            'referente_teorico': 'Referente teórico',
-            'propuesta_social': 'Propuesta social',
-            'impacto_social': 'Impacto social',
-            'fecha_inicio': 'Fecha estimada de inicio',
-            'fecha_fin': 'Fecha estimada de finalización',
-        }
+        fields = []
 
     def __init__(self, *args, accion: str | None = None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -134,14 +51,7 @@ class PropuestaMontajeForm(forms.ModelForm):
         self.bloqueado = bool(self.instance and self.instance.pk) and (
             self.instance.estado not in ESTADOS_EDITABLES
         )
-
-        for nombre, campo in self.fields.items():
-            campo.required = False  # En borrador ningún campo es obligatorio
-            campo.es_obligatorio_envio = nombre in CAMPOS_OBLIGATORIOS_ENVIO
-            if campo.es_obligatorio_envio:
-                campo.widget.attrs['data-required'] = 'true'
-            if self.bloqueado:
-                campo.disabled = True
+        self.armar_campos(bloqueado=self.bloqueado)
 
     def clean(self):
         cleaned = super().clean()
@@ -153,44 +63,13 @@ class PropuestaMontajeForm(forms.ModelForm):
         if inicio and fin and fin < inicio:
             self.add_error('fecha_fin', MSG_01_06)
 
-        for nombre, val in list(cleaned.items()):
-            if isinstance(val, str) and _ETIQUETA_HTML.search(val):
-                self.add_error(nombre, MSG_SIN_HTML)
-
-        if self.accion == 'enviar':
-            faltantes = []
-            for campo in CAMPOS_OBLIGATORIOS_ENVIO:
-                if campo in self.errors:
-                    continue
-                val = cleaned.get(campo)
-                if val is None or (isinstance(val, str) and not val.strip()):
-                    self.add_error(campo, MSG_01_05)
-                    label = self.fields[campo].label or campo
-                    faltantes.append(label)
-            if faltantes:
-                raise ValidationError(
-                    'Para enviar la propuesta a revisión se deben completar todos los campos obligatorios (100 % de avance). '
-                    f'Faltan: {", ".join(faltantes)}.'
-                )
+        faltantes = self.validar_campos(cleaned, enviar=self.accion == 'enviar', mensaje_vacio=MSG_01_05)
+        if faltantes:
+            raise ValidationError(
+                'Para enviar la propuesta a revisión se deben completar todos los campos obligatorios (100 % de avance). '
+                f'Faltan: {", ".join(faltantes)}.'
+            )
         return cleaned
-
-    def calcular_avance(self) -> int:
-        """Calcula el porcentaje de campos obligatorios diligenciados (0-100 %)."""
-        datos = self.cleaned_data if hasattr(self, 'cleaned_data') and self.cleaned_data else (
-            self.initial or {}
-        )
-        if not datos and self.instance:
-            datos = {
-                c: getattr(self.instance, c, None)
-                for c in CAMPOS_OBLIGATORIOS_ENVIO
-            }
-
-        llenos = 0
-        for campo in CAMPOS_OBLIGATORIOS_ENVIO:
-            val = datos.get(campo)
-            if val is not None and str(val).strip():
-                llenos += 1
-        return round(100 * llenos / len(CAMPOS_OBLIGATORIOS_ENVIO)) if CAMPOS_OBLIGATORIOS_ENVIO else 0
 
 
 class CargaPlantillaWordForm(forms.Form):
@@ -203,6 +82,7 @@ class CargaPlantillaWordForm(forms.Form):
 
     def clean_archivo(self):
         archivo = self.cleaned_data['archivo']
-        if not archivo.name.lower().endswith('.docx') or archivo.size > MAX_UPLOAD_MB * 1024 * 1024:
-            raise ValidationError(MSG_01_04)
+        max_mb = obtener_entero('propuesta.max_mb_docx', MAX_UPLOAD_MB)
+        if not archivo.name.lower().endswith('.docx') or archivo.size > max_mb * 1024 * 1024:
+            raise ValidationError(f"{MSG_01_04.rstrip('.')} ({max_mb} MB).")
         return archivo

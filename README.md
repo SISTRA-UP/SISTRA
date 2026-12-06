@@ -206,10 +206,10 @@ Las apps están organizadas **por tema, no por requisito**, porque varios requis
 | App | Tablas (`models.py`) | Requisito → tu archivo en `views/`, `forms/` y `templates/` |
 | --- | --- | --- |
 | `usuarios` | `rol`, `permiso`, `rol_permiso`, `usuario` | SISTRA-10 → `roles` · SISTRA-13 → `logueo` |
-| `parametrizacion` | `facultad`, `carrera`, `periodo_academico`, `actividad`, `tipo_rechazo`, `parametro`, `plantilla`, `version_plantilla` | SISTRA-11 → `parametrizacion` |
+| `parametrizacion` | `facultad`, `carrera`, `periodo_academico`, `periodo_carrera`, `actividad`, `tipo_rechazo`, `lista_opciones`, `opcion_lista`, `opcion_lista_padre`, `campo_formulario`, `parametro`, `plantilla`, `version_plantilla` | SISTRA-11 → `parametrizacion` |
 | `personas` | `estudiante`, `director`, `estudiante_carrera`, `director_carrera` | SISTRA-10 → `registro_estudiantes` |
 | `procesos` | `proceso_trabajo_social`, `proceso_actividad` | Sin pantallas propias; la usan SISTRA-01, 06 y 14 |
-| `propuestas` | `propuesta`, `actividad_cronograma` | SISTRA-01 → `montaje` · SISTRA-02 → `aprobacion` |
+| `propuestas` | `propuesta` | SISTRA-01 → `montaje` · SISTRA-02 → `aprobacion` |
 | `informes` | `informe` | SISTRA-06 → `montaje` · SISTRA-07 → `aprobacion` |
 | `cargue_up` | `cargue_up`, `historial_cargue_up` | SISTRA-03 → `cargue_propuesta` · SISTRA-04 → `aviso_propuesta` · SISTRA-05 → `verificacion_propuesta` · SISTRA-08 → `aviso_informe` · SISTRA-09 → `verificacion_informe` |
 | `seguimiento` | `historial_estado`, `notificacion`, `auditoria` | Sin pantallas propias; todos los requisitos escriben aquí historial, avisos y auditoría |

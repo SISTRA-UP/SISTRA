@@ -18,8 +18,10 @@ from apps.personas.models import Director, DirectorCarrera, Estudiante
 from apps.usuarios.models import Estado, Permiso, Rol, RolPermiso
 from apps.usuarios.permisos import (
     GRUPO_ADMINISTRACION,
+    GRUPO_GESTION,
+    GRUPO_PLATAFORMA_UP,
+    GRUPO_REVISAR,
     GRUPO_SIN_ROTULO,
-    GRUPO_TRAMITES,
     OPCIONES_DEL_MENU,
     Opcion,
     opciones_visibles,
@@ -134,10 +136,10 @@ class MenuPorPermisos(BaseVistasPorRol):
         self.assertEqual(
             self.etiquetas_de(usuario),
             [
-                'Roles y permisos',
                 'Aprobación de informes',
                 'Verificar cargues de informes',
                 'Documentos extra recibidos',
+                'Roles y permisos',
             ],
         )
         self.assertNotIn('Usuarios', self.etiquetas_de(usuario))
@@ -146,7 +148,7 @@ class MenuPorPermisos(BaseVistasPorRol):
         usuario = self.crear_usuario(self.rol_administrador)
         self.assertEqual(
             self.etiquetas_de(usuario),
-            ['Inicio', 'Roles y permisos', 'Usuarios', 'Parametrización', 'Reportes'],
+            ['Inicio', 'Reportes', 'Roles y permisos', 'Usuarios', 'Parametrización'],
         )
 
     def test_el_director_ve_lo_suyo(self):
@@ -155,14 +157,19 @@ class MenuPorPermisos(BaseVistasPorRol):
             self.etiquetas_de(usuario),
             [
                 'Inicio',
-                'Reportes',
-                'Registrar estudiantes',
                 'Aprobación de propuestas',
-                'Verificar cargues de propuestas',
                 'Aprobación de informes',
+                'Verificar cargues de propuestas',
                 'Verificar cargues de informes',
                 'Documentos extra recibidos',
+                'Registrar estudiantes',
+                'Reportes',
             ],
+        )
+        # D14: los grupos del Director, en este orden.
+        self.assertEqual(
+            [grupo['titulo'] for grupo in opciones_visibles(usuario)],
+            ['', 'Revisar', 'Plataforma UP', 'Gestión'],
         )
         # Lo pide la tarjeta: el Director no administra el sistema.
         self.assertNotIn('Parametrización', self.etiquetas_de(usuario))
@@ -175,7 +182,7 @@ class MenuPorPermisos(BaseVistasPorRol):
             [
                 'Inicio',
                 'Mi propuesta',
-                'Montar informe',
+                'Mi informe',
                 'Cargue en la Plataforma UP',
             ],
         )
@@ -212,20 +219,26 @@ class MenuPorPermisos(BaseVistasPorRol):
         """
         esperado = {
             'Inicio': ('dashboard:inicio', GRUPO_SIN_ROTULO),
-            'Reportes': ('reportes:reportes', GRUPO_ADMINISTRACION),
+            'Reportes': ('reportes:reportes', GRUPO_GESTION),
+            'Registrar estudiantes': ('personas:estudiantes', GRUPO_GESTION),
+            'Aprobación de propuestas': ('propuestas:aprobacion', GRUPO_REVISAR),
+            'Aprobación de informes': ('informes:aprobacion', GRUPO_REVISAR),
             'Verificar cargues de propuestas': (
                 'cargue_up:verificacion_propuesta',
-                GRUPO_TRAMITES,
+                GRUPO_PLATAFORMA_UP,
             ),
             'Verificar cargues de informes': (
                 'cargue_up:verificacion_informe_lista',
-                GRUPO_TRAMITES,
+                GRUPO_PLATAFORMA_UP,
             ),
             'Documentos extra recibidos': (
                 'cargue_up:documentos_extra_recibidos',
-                GRUPO_TRAMITES,
+                GRUPO_PLATAFORMA_UP,
             ),
-            'Mi propuesta': ('propuestas:montaje', GRUPO_TRAMITES),
+            'Mi propuesta': ('propuestas:montaje', GRUPO_SIN_ROTULO),
+            'Mi informe': ('informes:montaje', GRUPO_SIN_ROTULO),
+            'Cargue en la Plataforma UP': ('cargue_up:cargue_propuesta', GRUPO_SIN_ROTULO),
+            'Parametrización': ('parametrizacion:parametrizacion', GRUPO_ADMINISTRACION),
         }
         catalogo = {opcion.etiqueta: opcion for opcion in OPCIONES_DEL_MENU}
 
@@ -269,16 +282,15 @@ class MenuPorPermisos(BaseVistasPorRol):
         )
         sin_permiso = self.crear_usuario(self.crear_rol_con('Sin informes', 'rol.ver'))
 
-        self.assertIn('Montar informe', self.etiquetas_de(con_permiso))
-        self.assertNotIn('Montar informe', self.etiquetas_de(sin_permiso))
+        self.assertIn('Mi informe', self.etiquetas_de(con_permiso))
+        self.assertNotIn('Mi informe', self.etiquetas_de(sin_permiso))
 
     def test_montar_informe_apunta_al_montaje_de_informes(self):
         """Que la ruta resuelva no basta: tiene que ser la de SISTRA-06.
 
-        Y tiene que salir bajo «Trámites»: el grupo no lo comprobaba ninguna
-        otra prueba, porque `etiquetas_de` aplana los grupos y pierde el
-        título. Con el grupo equivocado, la opción aparecería bajo
-        «Administración» en el menú del estudiante y la suite pasaría igual.
+        Y tiene que salir sin rótulo, junto a «Mi propuesta» (D14): el grupo
+        no lo comprobaba ninguna otra prueba, porque `etiquetas_de` aplana los
+        grupos y pierde el título.
         """
         usuario = self.crear_usuario(
             self.crear_rol_con('Monta informes', 'informe.montar')
@@ -286,7 +298,7 @@ class MenuPorPermisos(BaseVistasPorRol):
         grupos = opciones_visibles(usuario)
         opciones = [opcion for grupo in grupos for opcion in grupo['opciones']]
 
-        self.assertEqual([grupo['titulo'] for grupo in grupos], [GRUPO_TRAMITES])
+        self.assertEqual([grupo['titulo'] for grupo in grupos], [GRUPO_SIN_ROTULO])
         self.assertEqual(len(opciones), 1)
         self.assertEqual(opciones[0]['url'], reverse('informes:montaje'))
 
@@ -541,3 +553,73 @@ class AccesoALasUrlProtegidas(BaseVistasPorRol):
         respuesta = self.client.post(reverse('personas:estudiantes_csv'))
 
         self.assertEqual(respuesta.status_code, 403)
+
+
+class UnSoloEncabezadoYUnSoloMain(BaseVistasPorRol):
+    """D14 y PR-01: base.html pone el encabezado rojo y el <main>; nadie más."""
+
+    def contar(self, html):
+        return html.count('<main'), html.count('<header')
+
+    def director_con_carrera(self):
+        usuario = self.crear_usuario(self.rol_director)
+        facultad = Facultad.objects.create(nombre='Facultad de prueba PR-01')
+        carrera = Carrera.objects.create(
+            facultad=facultad, nombre='Carrera de prueba PR-01', codigo='PR01-A'
+        )
+        DirectorCarrera.objects.create(
+            director=Director.objects.create(usuario=usuario),
+            carrera=carrera,
+            fecha_inicio=timezone.localdate(),
+            activo=True,
+        )
+        return usuario
+
+    def estudiante(self):
+        usuario = self.crear_usuario(self.rol_estudiante)
+        Estudiante.objects.create(usuario=usuario)
+        return usuario
+
+    def test_cada_pantalla_del_menu_tiene_un_main_y_un_header(self):
+        for usuario in (
+            self.director_con_carrera(),
+            self.estudiante(),
+            self.crear_usuario(self.rol_administrador),
+        ):
+            self.client.force_login(usuario)
+            for grupo in opciones_visibles(usuario):
+                for opcion in grupo['opciones']:
+                    with self.subTest(rol=usuario.rol.nombre, pantalla=opcion['etiqueta']):
+                        respuesta = self.client.get(opcion['url'], follow=True)
+                        self.assertEqual(respuesta.status_code, 200)
+                        self.assertEqual(self.contar(respuesta.content.decode()), (1, 1))
+
+    def test_ninguna_plantilla_que_extiende_base_trae_su_main_o_su_header(self):
+        """Cubre también las pantallas de detalle, que piden un registro para abrir."""
+        from pathlib import Path
+
+        from django.conf import settings
+
+        raiz = Path(settings.BASE_DIR) / 'apps'
+        culpables = []
+        for plantilla in raiz.glob('*/templates/**/*.html'):
+            texto = plantilla.read_text(encoding='utf-8')
+            if 'base.html' not in texto.split('\n', 1)[0]:
+                continue
+            if '<main' in texto or '<header' in texto:
+                culpables.append(str(plantilla.relative_to(raiz)))
+        self.assertEqual(culpables, [])
+
+    def test_el_escudo_lleva_al_inicio(self):
+        self.client.force_login(self.crear_usuario(self.rol_administrador))
+        respuesta = self.client.get(reverse('usuarios:usuarios'))
+        self.assertContains(
+            respuesta,
+            f'href="{reverse("dashboard:inicio")}"\n                aria-label="Ir al Inicio"',
+        )
+
+    def test_el_menu_va_en_columna(self):
+        self.client.force_login(self.crear_usuario(self.rol_administrador))
+        respuesta = self.client.get(reverse('usuarios:usuarios'))
+        self.assertContains(respuesta, 'nav nav-pills flex-column')
+        self.assertNotContains(respuesta, 'flex-row flex-wrap')

@@ -5,6 +5,7 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.shortcuts import redirect
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.http import HttpResponse
 from django.utils.http import content_disposition_header
@@ -59,7 +60,8 @@ def _informe_aprobado_o_bloquear(request, accion):
 @login_required
 @permission_required(PERMISO, raise_exception=True)
 def inicio(request):
-    return redirect(PANTALLA)
+    # Punto 27: se abre directo en la tarjeta del informe, no en la propuesta ya terminada.
+    return redirect(reverse(PANTALLA) + '#panel-informe')
 
 
 @login_required

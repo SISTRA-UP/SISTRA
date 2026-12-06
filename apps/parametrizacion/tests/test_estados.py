@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.parametrizacion.models import Actividad, TipoRechazo
+from apps.propuestas.tests import test_montaje
 from apps.seguimiento.models import Auditoria
 from apps.usuarios.models import Estado, Permiso, Rol, RolPermiso, Usuario
 
@@ -143,7 +144,7 @@ class EstadosViewTests(TestCase):
             'estado': 'Activo',
         }, follow=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Ya existe un tipo de rechazo con el nombre')
+        self.assertContains(resp, 'Ya existe un tipo de rechazo llamado')
 
     def test_editar_tipo_rechazo(self):
         tipo = TipoRechazo.objects.create(
@@ -190,3 +191,58 @@ class EstadosViewTests(TestCase):
         self.assertFalse(TipoRechazo.objects.filter(pk=tipo.pk).exists())
         self.assertTrue(Auditoria.objects.filter(accion='Eliminar tipo de rechazo').exists())
 
+
+
+class OrdenTiposRechazoTests(test_montaje.BaseMontajeTestCase):
+    """D7: los tipos de rechazo tienen orden y el Director los ve en ese orden."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Usuario.objects.create_superuser(
+            'admin.rechazos@unipamplona.edu.co', 'Clave-Segura-123',
+            nombre='Admin', cedula='900000301', nombre_usuario='admin.rechazos',
+        )
+        self.client.force_login(self.admin)
+        TipoRechazo.objects.all().delete()
+        self.a = TipoRechazo.objects.create(nombre='A primero', estado='Activo', orden=1)
+        self.b = TipoRechazo.objects.create(nombre='B segundo', estado='Activo', orden=2)
+        self.c = TipoRechazo.objects.create(nombre='C inactivo', estado='Inactivo', orden=3)
+
+    def opciones(self):
+        from apps.informes.forms.aprobacion import DecisionInformeForm
+        from apps.propuestas.forms.aprobacion import RechazoPropuestaForm
+        from apps.propuestas.forms.aprobacion_masiva import AccionMasivaForm
+
+        return [
+            [t.nombre for t in formulario().fields['tipo_rechazo'].queryset]
+            for formulario in (RechazoPropuestaForm, DecisionInformeForm, AccionMasivaForm)
+        ]
+
+    def test_el_orden_nuevo_se_ve_al_rechazar_y_el_inactivo_no_sale(self):
+        self.assertEqual(self.opciones(), [['A primero', 'B segundo']] * 3)
+        self.client.post(reverse('parametrizacion:rechazo_mover', args=[self.b.pk]), {'direccion': 'subir'})
+        self.assertEqual(self.opciones(), [['B segundo', 'A primero']] * 3)
+        self.assertTrue(Auditoria.objects.filter(accion='Ordenar tipo de rechazo').exists())
+        pantalla = self.client.get(reverse('parametrizacion:estados'))
+        self.assertContains(pantalla, 'Tipos de rechazo: las causales que el Director escoge al rechazar una propuesta o un informe. Salen en los reportes.')
+
+    def test_uno_usado_no_se_borra(self):
+        from apps.propuestas.models import EstadoTramite, Propuesta
+        from apps.seguimiento.models import HistorialEstado
+
+        propuesta = Propuesta.objects.create(
+            proceso=self.proceso, periodo_academico=self.periodo, codigo='PROP-RECH-1',
+            titulo='Rechazada', estado=EstadoTramite.RECHAZADO,
+        )
+        HistorialEstado.objects.create(
+            propuesta=propuesta, usuario=self.user_director, estado_anterior=EstadoTramite.EN_REVISION,
+            estado_nuevo=EstadoTramite.RECHAZADO, tipo_accion='Rechazo', tipo_rechazo=self.a,
+            observacion='No cumple',
+        )
+        respuesta = self.client.post(reverse('parametrizacion:rechazo_eliminar', args=[self.a.pk]), follow=True)
+        self.assertContains(respuesta, '“A primero” ya se usó en 1 decisiones. No se puede quitar: inactívalo para que no salga al rechazar.')
+        self.assertTrue(TipoRechazo.objects.filter(pk=self.a.pk).exists())
+
+    def test_uno_nuevo_queda_al_final(self):
+        self.client.post(reverse('parametrizacion:rechazo_nuevo'), {'nombre': 'D nuevo', 'descripcion': '', 'estado': 'Activo'})
+        self.assertEqual(TipoRechazo.objects.get(nombre='D nuevo').orden, 4)

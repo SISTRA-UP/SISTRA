@@ -573,3 +573,67 @@ text-decoration: underline;
 .sistra14-page .sistra14-enlace:hover {
 color: var(--sistra-rojo-hover, #8F2828);
 }
+
+/* Tablero con gráficas (Director y ADMO) */
+.tablero-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; margin-bottom: 16px; }
+.tablero-card { background: #fff; border: 1px solid #E3E6EC; border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tablero-kpi-titulo { color: #4B5263; font-size: .875rem; }
+.tablero-kpi-valor { color: #4B5263; }
+.tablero-kpi-valor strong { font-size: 2rem; color: #1F2430; font-variant-numeric: tabular-nums; }
+.tablero-barra { height: 8px; border-radius: 99px; background: #E8EAF0; overflow: hidden; }
+.tablero-barra span { display: block; height: 100%; background: #AD3333; border-radius: 99px; }
+.tablero-nota { display: block; font-size: .8125rem; color: #4B5263; }
+.tablero-ayuda { font-size: .8125rem; color: #4B5263; margin: 0; }
+.tablero-graficas { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 16px; }
+.tablero-meses { flex: 999 1 520px; }
+.tablero-estados { flex: 1 1 300px; }
+.tablero-card h2 { font-size: 1.125rem; margin: 0; }
+.tablero-cabecera { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.tablero-leyenda { font-size: .8125rem; color: #4B5263; display: inline-flex; gap: 6px; align-items: center; }
+.tablero-leyenda i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.tablero-leyenda i.env, .tablero-par .env { background: #9FB3CC; }
+.tablero-leyenda i.apr, .tablero-par .apr { background: #003366; }
+.tablero-barras { display: flex; gap: 8px; align-items: stretch; height: 230px; border-bottom: 1px solid #E3E6EC; margin-top: 8px; }
+.tablero-mes { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-decoration: none; color: #4B5263; border-radius: 8px 8px 0 0; padding-top: 18px; min-width: 0; }
+.tablero-mes:hover, .tablero-mes.elegido { background: #FBE3E0; color: #8F2828; }
+.tablero-par { display: flex; align-items: flex-end; gap: 5px; height: 180px; }
+.tablero-par span { width: 20px; min-height: 2px; border-radius: 4px 4px 0 0; position: relative; }
+.tablero-par b { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: .75rem; color: #1F2430; }
+.tablero-mes-nombre { font-size: .8125rem; padding: 6px 0; }
+.tablero-dona-fila { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.tablero-dona { width: 150px; height: 150px; border-radius: 50%; position: relative; flex: none; }
+.tablero-dona > span { position: absolute; inset: 26px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tablero-dona strong { font-size: 1.75rem; }
+.tablero-dona small { color: #4B5263; }
+.tablero-lista-estados { list-style: none; margin: 0; padding: 0; flex: 1 1 160px; min-width: 0; }
+.tablero-lista-estados a, .tablero-lista-estados span { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #1F2430; text-decoration: none; }
+.tablero-lista-estados a:hover, .tablero-lista-estados a[aria-current] { background: #F5F6F9; font-weight: 600; }
+.tablero-lista-estados i { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+.tablero-lista-estados b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.tablero-fondo { position: fixed; inset: 0; background: rgba(31, 36, 48, .4); z-index: 1040; }
+/* Pedido del PO (5/12/2026): el detalle se abre centrado, de media pantalla, no pegado a la derecha. */
+.tablero-panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(760px, calc(100vw - 32px)); max-height: min(82vh, 760px); background: #fff; z-index: 1050; padding: 24px 28px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; border-radius: 12px; box-shadow: 0 24px 60px rgba(31, 36, 48, .28); }
+.tablero-card--enlace { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.tablero-card--enlace:hover, .tablero-card--enlace:focus-visible { border-color: #AD3333; box-shadow: 0 6px 18px rgba(31, 36, 48, .08); outline: none; }
+.tablero-panel h2 { color: #003366; font-size: 1.375rem; margin: 4px 0 0; }
+.tablero-cerrar { width: 44px; height: 44px; border-radius: 8px; background: #E8EAF0; color: #2A3040; display: inline-flex; align-items: center; justify-content: center; font-size: 1.5rem; text-decoration: none; flex: none; }
+.tablero-resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tablero-resumen div { background: #F5F6F9; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; }
+.tablero-resumen strong { font-size: 1.375rem; }
+.tablero-movs { list-style: none; margin: 0; padding: 0; }
+.tablero-movs li { padding: 10px 0; border-top: 1px solid #E3E6EC; }
+.tablero-pasos { list-style: none; margin: 0; padding: 0; }
+.tablero-pasos li { display: flex; gap: 14px; padding-bottom: 16px; position: relative; }
+.tablero-pasos li::before { content: ""; position: absolute; left: 7px; top: 18px; bottom: 0; width: 2px; background: #E3E6EC; }
+.tablero-pasos li:last-child::before { display: none; }
+.tablero-pasos i { width: 16px; height: 16px; border-radius: 50%; flex: none; margin-top: 3px; position: relative; z-index: 1; }
+/* Punto 3: los hitos cumplidos de «Tu camino» se ven marcados. */
+.sistra14-page .sistra14-roadmap-stage.hecho .sistra14-roadmap-number {
+border-color: #AD3333;
+color: #FFFFFF;
+background: #AD3333;
+}
+
+/* Cifras del Inicio que se pueden pulsar (pedido del PO, 5/12/2026). */
+.sistra14-summary-card--enlace { color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s; }
+.sistra14-summary-card--enlace:hover, .sistra14-summary-card--enlace:focus-visible { border-color: #AD3333; box-shadow: 0 6px 18px rgba(31, 36, 48, .08); outline: none; }

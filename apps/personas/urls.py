@@ -23,4 +23,9 @@ urlpatterns = [
         registro_estudiantes.reenviar_credenciales_estudiante,
         name='estudiante_reenviar',
     ),
+    path(
+        'estudiantes/<int:id_usuario>/eliminar/',
+        registro_estudiantes.eliminar_estudiante,
+        name='estudiante_eliminar',
+    ),
 ]

@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from apps.personas.forms.registro_estudiantes import (
     COLUMNAS_DEL_CSV,
     OMITIDO,
+    REACTIVADO,
     ROL_ESTUDIANTE,
     CargueCsvForm,
     FilaInvalida,
@@ -22,9 +23,11 @@ from apps.personas.forms.registro_estudiantes import (
     maximo_mb_csv,
     reenviar_credenciales,
     registrar_estudiante,
-    sin_tildes,
 )
 from apps.personas.models import DirectorCarrera, EstadoInscripcion
+from apps.propuestas.forms.aprobacion import RESULTADO_EXITO, RESULTADO_FALLO
+from apps.seguimiento.models import Auditoria
+from apps.usuarios import eliminacion
 from apps.usuarios.permisos import requiere_permiso
 
 PLANTILLA = 'personas/registro_estudiantes/registrar.html'
@@ -76,26 +79,12 @@ def _con_credenciales_pendientes(carrera):
     )
 
 
-def _verificar_carrera_de_la_fila(valor, carrera):
-    """La columna `carrera` del CSV tiene que ser la del Director (RN-10-04).
-
-    Si viene vacía se asume la suya. Si trae otra, la fila es un error con su
-    motivo y no una omisión silenciosa: registrar a alguien en una carrera que
-    no es la propia sería saltarse la regla.
-    """
-    valor = (valor or '').strip()
-    if not valor:
-        return
-    esperados = {sin_tildes(carrera.nombre).strip().lower()}
-    if carrera.codigo:
-        esperados.add(carrera.codigo.strip().lower())
-    if sin_tildes(valor).lower() not in esperados:
-        raise FilaInvalida(
-            f'La carrera «{valor}» no es la que diriges ({carrera.nombre}).'
-        )
-
-
 def _pantalla(request, carrera, formulario=None, cargue=None, resumen=None):
+    # El error general del registro uno a uno sale como aviso flotante, no como
+    # recuadro de color dentro del formulario (pedido del PO, 5/12/2026).
+    if formulario is not None and formulario.is_bound:
+        for error in formulario.non_field_errors():
+            messages.error(request, error)
     return render(
         request,
         PLANTILLA,
@@ -150,6 +139,12 @@ def registrar(request):
                     request,
                     f'{usuario.nombre} ya estaba registrado en {carrera.nombre}: '
                     f'no se volvió a cargar.',
+                )
+            elif resultado == REACTIVADO and enviado is not False:
+                messages.success(
+                    request,
+                    f'{usuario.nombre} estaba inactivo y quedó activo otra vez en {carrera.nombre}. '
+                    f'Le llegó una contraseña temporal nueva a {usuario.correo_institucional}.',
                 )
             elif enviado is False:
                 # MSG-10-08 del BRD. La contraseña temporal solo existe en ese
@@ -212,6 +207,40 @@ def reenviar_credenciales_estudiante(request, id_usuario):
     return redirect('personas:estudiantes')
 
 
+@requiere_permiso('estudiante.registrar')
+@require_POST
+def eliminar_estudiante(request, id_usuario):
+    """El Director elimina a un estudiante **de su carrera** (PO, 6/12/2026).
+
+    Misma regla que el ADMO (`apps.usuarios.eliminacion`): solo si no tiene nada
+    registrado; con un trámite en curso o con historial no se elimina. La
+    carrera sale de su asignación, como en reenviar, y solo se le quita esa
+    inscripción: si el estudiante está en otra carrera, la cuenta se queda.
+    """
+    carrera = _carrera_del_director(request.user)
+    if carrera is None:
+        return _pantalla(request, None)
+
+    usuario = get_object_or_404(
+        _con_credenciales_pendientes(carrera).select_related('rol'), pk=id_usuario
+    )
+    nombre, cedula = usuario.nombre, usuario.cedula
+    resultado, mensaje = eliminacion.eliminar(usuario, request.user, carrera=carrera)
+    Auditoria.objects.create(
+        usuario=request.user,
+        accion='Eliminar estudiante',
+        tabla_afectada='usuario',
+        id_registro_afectado=id_usuario,
+        detalle=f'{nombre} (C.C. {cedula}) en {carrera.nombre} | {mensaje}',
+        resultado=RESULTADO_FALLO if resultado == eliminacion.NO_SE_PUEDE else RESULTADO_EXITO,
+    )
+    if resultado == eliminacion.NO_SE_PUEDE:
+        messages.warning(request, mensaje)
+    else:
+        messages.success(request, mensaje)
+    return redirect('personas:estudiantes')
+
+
 @requiere_permiso(('estudiante.registrar', 'estudiante.cargar_csv'))
 @require_POST
 def cargar_csv(request):
@@ -248,7 +277,6 @@ def cargar_csv(request):
     with conexion_del_lote() as conexion:
         for fila in filas:
             try:
-                _verificar_carrera_de_la_fila(fila['carrera'], carrera)
                 resultado, usuario, enviado = registrar_estudiante(
                     carrera=carrera,
                     nombre=fila['nombre'],

@@ -9,9 +9,12 @@
 
 {% block contenido %}
 <div class="vi-page">
-    {% include 'cargue_up/verificacion_informe/_cabecera.html' with eyebrow='Verificación en UP · Propuesta' titulo='Propuesta' titulo_em=propuesta.codigo %}
+    <div class="container pt-4 mb-4">
+        <p class="text-body-secondary small mb-1">Verificación en UP</p>
+        <h1 class="h3 mb-1">Propuesta {{ propuesta.codigo }}</h1>
+    </div>
 
-    <main class="container vi-body">
+    <div class="container vi-body">
         <a class="btn btn-sm btn-vi-outline mb-3 bg-white" href="{% url 'cargue_up:verificacion_propuesta' %}">&larr; Volver a la lista</a>
 
         {% include 'cargue_up/verificacion_informe/_mensajes.html' %}
@@ -36,7 +39,16 @@
             </dl>
         </section>
 
-        {% if pendiente %}
+        {# El detalle es de consulta: Aprobado/Rechazado en UP se registran desde los botones de la lista. #}
+        {# Las tarjetas solo vuelven si una decisión enviada desde la lista no pasó la validación, para mostrar el error. #}
+        {% if pendiente and not formulario_decision %}
+        <div class="vi-card p-4 mb-4 vi-muted" role="status">
+            Registra el resultado con los botones <strong>Aprobado en UP</strong> o <strong>Rechazado en UP</strong>
+            de la lista <a href="{% url 'cargue_up:verificacion_propuesta' %}">Cargues por verificar</a>.
+        </div>
+        {% endif %}
+
+        {% if pendiente and formulario_decision %}
         <section class="row g-3 mb-4" aria-label="Registrar verificación">
             <div class="col-md-6">
                 <div class="vi-card h-100 p-4">
@@ -110,14 +122,15 @@
                 </table>
             </div>
             {% if historial %}
-            <h3 class="h6 mt-4">Correcciones</h3>
+            {# H-08: no todas son correcciones; el motivo solo sale cuando hay. #}
+            <h3 class="h6 mt-4">Historial de verificaciones</h3>
             <ul class="small mb-0">
                 {% for h in historial %}
-                <li>{{ h.fecha_hora|date:"d/m/Y H:i" }} · {{ h.director.usuario.nombre }}: {{ h.estado_anterior }} &rarr; {{ h.estado_nuevo }}. Motivo: {{ h.motivo_correccion }}</li>
+                <li>{{ h.fecha_hora|date:"d/m/Y H:i" }} · {{ h.director.usuario.nombre }}: {{ h.estado_anterior }} &rarr; {{ h.estado_nuevo }}.{% if h.motivo_correccion %} Motivo de la corrección: {{ h.motivo_correccion }}{% endif %}</li>
                 {% endfor %}
             </ul>
             {% endif %}
         </section>
-    </main>
+    </div>
 </div>
 {% endblock %}

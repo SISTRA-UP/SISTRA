@@ -7,7 +7,7 @@
 <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
     <div>
         <h1 class="sis-titulo">Periodo académico</h1>
-        <p class="sis-sub mb-0">Fechas de cada periodo. Solo uno puede estar vigente a la vez.</p>
+        <p class="sis-sub mb-0">Fechas de cada periodo y las carreras a las que aplica. Cada carrera tiene un solo periodo vigente a la vez.</p>
     </div>
     <a class="btn btn-primary" href="{% url 'parametrizacion:periodo_nuevo' %}">Nuevo periodo</a>
 </div>
@@ -19,6 +19,7 @@
             <thead>
                 <tr>
                     <th scope="col">Periodo</th>
+                    <th scope="col">Carreras</th>
                     <th scope="col">Inicio</th>
                     <th scope="col">Fin</th>
                     <th scope="col">Cierre de propuesta</th>
@@ -31,6 +32,7 @@
                 {% for p in periodos %}
                 <tr>
                     <td class="fw-semibold">{{ p.nombre }}</td>
+                    <td>{% if p.aplica_todas %}Todas{% else %}{% for c in p.carreras.all %}{{ c.nombre }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</td>
                     <td>{{ p.fecha_inicio|date:"d/m/Y" }}</td>
                     <td>{{ p.fecha_fin|date:"d/m/Y" }}</td>
                     <td>{{ p.fecha_cierre_propuesta|date:"d/m/Y" }}</td>
@@ -42,17 +44,35 @@
                         <span class="badge text-bg-secondary">Cerrado</span>
                         {% endif %}
                     </td>
-                    <td class="text-end">
+                    <td class="text-end text-nowrap">
                         <a class="btn btn-sm btn-outline-secondary"
                             href="{% url 'parametrizacion:periodo_editar' p.pk %}">Editar</a>
+                        {% if p.total_propuestas or p.total_informes %}
+                        <span class="sis-accion-bloqueada"
+                              title="Tiene propuestas o informes: no se puede quitar. Puedes cerrarlo desde Editar.">En uso</span>
+                        {% else %}
+                        <form method="post" action="{% url 'parametrizacion:periodo_eliminar' p.pk %}"
+                              data-confirmar="¿Quitar el periodo {{ p.nombre }}?{% if p.estado == 'Vigente' %} Está vigente: sus carreras quedarán sin periodo y no podrán recibir propuestas.{% endif %}"
+                              data-confirmar-titulo="Quitar periodo académico" data-confirmar-boton="Sí, quitar">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm sis-btn-quitar">Quitar</button>
+                        </form>
+                        {% endif %}
                     </td>
                 </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    <p class="sis-sub mt-3 mb-1">
+        Solo se puede quitar un periodo que no tenga propuestas ni informes; los demás se cierran con el botón Editar.
+    </p>
+    <p class="sis-sub mb-0">
+        Una carrera sin periodo vigente no puede recibir propuestas. Hoy:
+        {% for c in carreras_sin_periodo %}{{ c.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}todas las carreras tienen periodo{% endfor %}.
+    </p>
     {% else %}
-    <p class="sis-sub mb-0">Todavía no hay periodos. Cree el primero con «Nuevo periodo».</p>
+    <p class="sis-sub mb-0">Todavía no hay periodos. Cree el primero con el botón Nuevo periodo.</p>
     {% endif %}
 </section>
 {% endblock %}

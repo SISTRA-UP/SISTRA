@@ -61,6 +61,9 @@ class BaseRoles(TestCase):
     def setUp(self):
         self.rol_administrador = Rol.objects.get(nombre='Administrador')
         self.rol_estudiante = Rol.objects.get(nombre='Estudiante')
+        # El Administrador ya no crea Estudiantes (los carga el Director); las pruebas
+        # de crear y editar usuarios usan un rol propio.
+        self.rol_otro = Rol.objects.create(nombre='Secretaría Académica')
         self.administrador = self.crear_usuario(
             'admin@unipamplona.edu.co', nombre='Ana Admin', cedula='1000000001'
         )
@@ -209,7 +212,7 @@ class ReenvioDeCredencialesDelAdmo(BaseRoles):
         self.assertEqual(len(mail.outbox), 0)
         registro = self.auditorias().latest('id_auditoria')
         self.assertEqual(registro.resultado, 'Fallo')
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
 
         # La cuenta no se rompe: la contraseña nueva quedó puesta y el botón sigue.
         self.sin_entrar.refresh_from_db()
@@ -332,8 +335,10 @@ class PaginasDeError(BaseRoles):
     # MSG-11-04 del BRD (p. 69, Tabla 38), con el objeto de la frase
     # generalizado: el mensaje está redactado para Parametrización y esta
     # página sale en cualquier pantalla.
-    TITULO_403 = 'Sin permiso'
-    TEXTO_403 = 'No tienes permiso para acceder a esta página.'
+    # Pedido del PO (5/12/2026): las pantallas de error no muestran cartel y
+    # llevan al Inicio. Se conserva el código HTTP.
+    TITULO_403 = "window.location.replace('/')"
+    TEXTO_403 = 'http-equiv="refresh"'
 
     def setUp(self):
         super().setUp()
@@ -363,7 +368,7 @@ class PaginasDeError(BaseRoles):
         # «Volver» es la acción que el BRD asocia a MSG-11-04.
         self.client.force_login(self.colado)
         respuesta = self.client.get(reverse('usuarios:roles'))
-        self.assertContains(respuesta, 'Volver', status_code=403)
+        self.assertContains(respuesta, self.TITULO_403, status_code=403)
 
     # --- C3 · la 404 en español ---
 
@@ -372,7 +377,7 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/esta-ruta-no-existe-marcador-interno/')
 
         self.assertEqual(respuesta.status_code, 404)
-        self.assertContains(respuesta, 'no encontrada', status_code=404)
+        self.assertContains(respuesta, self.TITULO_403, status_code=404)
         self.assertNotContains(respuesta, 'Not Found', status_code=404)
         self.assertNotContains(respuesta, 'Page not found', status_code=404)
         # `page_not_found` pasa `request_path` y `exception` al contexto, así
@@ -391,7 +396,7 @@ class PaginasDeError(BaseRoles):
         respuesta = estricto.post(reverse('usuarios:login'), {})
 
         self.assertEqual(respuesta.status_code, 403)
-        self.assertContains(respuesta, 'formulario', status_code=403)
+        self.assertContains(respuesta, self.TITULO_403, status_code=403)
         self.assertNotContains(respuesta, 'CSRF verification failed', status_code=403)
         self.assertNotContains(respuesta, 'Forbidden', status_code=403)
 
@@ -405,7 +410,7 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/revienta/')
 
         self.assertEqual(respuesta.status_code, 500)
-        self.assertContains(respuesta, 'Error del sistema', status_code=500)
+        self.assertContains(respuesta, "window.location.replace('/')", status_code=500)
         self.assertNotContains(respuesta, 'Server Error', status_code=500)
 
     # --- C12 · el texto de la excepción no llega a la página ---
@@ -430,34 +435,31 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/revienta/')
 
         self.assertEqual(respuesta.status_code, 500)
-        self.assertContains(respuesta, 'Error del sistema', status_code=500)
+        self.assertContains(respuesta, "window.location.replace('/')", status_code=500)
         self.assertNotContains(
             respuesta, 'error de prueba para el 500', status_code=500
         )
         self.assertNotContains(respuesta, 'RuntimeError', status_code=500)
         self.assertNotContains(respuesta, 'Traceback', status_code=500)
 
-    # --- C13 · «Volver» no puede caer en otro 403 ---
+    # --- C13 · Pedido del PO (5/12/2026): sin cartel, llevan al Inicio ---
 
-    def test_el_boton_volver_regresa_a_la_pagina_anterior(self):
-        # `/` es `dashboard:inicio`, protegida con `dashboard.ver`, que solo
-        # se siembra para los tres roles base: un rol creado a mano sin ese
-        # permiso llegaba al 403, pulsaba «Volver» y recibía otro 403. La
-        # revisión de la PR #50 pidió este comportamiento exacto: volver atrás
-        # si hay historial y usar `/` solo si no lo hay.
+    def test_las_cuatro_llevan_al_inicio(self):
+        # Antes había un botón «Volver»; ahora la página no muestra nada y lleva
+        # al Inicio, que es donde termina también quien no tiene sesión (ingreso).
         for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
             with self.subTest(plantilla=plantilla):
                 html = render_to_string(plantilla)
-                # Una sola cadena, y no tres fragmentos sueltos: así la
-                # prueba amarra el atributo, el elemento que lo lleva y el
-                # respaldo `/` juntos. Con fragmentos por separado, un
-                # `data-algo` con ese texto en cualquier parte de la página
-                # la dejaba verde con el botón muerto.
-                self.assertIn(
-                    'href="/" onclick="if (history.length > 1) '
-                    '{ history.back(); return false; }"',
-                    html,
-                )
+                self.assertIn("window.location.replace('/')", html)
+                self.assertIn('<html lang="es">', html)
+                self.assertNotIn('history.back()', html)
+
+    def test_el_500_no_se_queda_recargando(self):
+        # Si el Inicio también falla, el segundo intento muestra una línea corta
+        # en vez de recargar sin fin.
+        html = render_to_string('500.html')
+        self.assertIn('sessionStorage', html)
+        self.assertIn('SISTRA no está disponible en este momento', html)
 
     # --- C6 · ninguna de las cuatro consulta la base ---
 
@@ -484,29 +486,15 @@ class PaginasDeError(BaseRoles):
                 with self.assertNumQueries(0):
                     render_to_string(plantilla, request=peticion)
 
-    # --- C7 y C8 · heredan de base.html y no traen estilos propios ---
+    # --- C7 y C8 · páginas mínimas: sin hojas de estilo ni menú ---
 
-    def test_las_cuatro_heredan_de_base_html(self):
-        # Es la condición con la que se desbloqueó la tarjeta: solo llenan
-        # `{% block contenido %}`, así que tomarán el diseño nuevo sin tocarlas.
-        for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
-            with self.subTest(plantilla=plantilla):
-                html = render_to_string(plantilla)
-                # El CSS de Bootstrap solo lo pone base.html.
-                self.assertIn('bootstrap@5.3.3', html)
-                self.assertIn('<html lang="es">', html)
-
-    def test_las_cuatro_no_traen_estilos_propios(self):
+    def test_las_cuatro_no_cargan_hojas_de_estilo(self):
+        # Solo redirigen, así que no necesitan Bootstrap ni el diseño de SISTRA.
         for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
             with self.subTest(plantilla=plantilla):
                 html = render_to_string(plantilla)
                 self.assertNotIn('<style', html)
-                self.assertNotIn('style=', html)
-                # Bootstrap se enlaza una sola vez, en base.html, y no se
-                # añade ninguna otra hoja de estilos.
-                self.assertEqual(html.count('bootstrap@5.3.3/dist/css'), 1)
-                esperado_links = 1 if plantilla == '500.html' else 2
-                self.assertEqual(html.count('<link'), esperado_links)
+                self.assertNotIn('stylesheet', html)
 
 
 class SiembraDeRolesYPermisos(BaseRoles):
@@ -760,6 +748,13 @@ class BuscarYFiltrarUsuarios(BaseRoles):
         self.assertEqual(respuesta.status_code, 200)
         return list(respuesta.context['usuarios'])
 
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        self.assertTrue(self.buscar())
+        self.assertEqual(self.buscar(q='', rol=''), self.buscar())
+        respuesta = self.client.get(reverse('usuarios:usuarios'), {'q': 'nadie-se-llama-asi'})
+        self.assertContains(respuesta, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+        self.assertContains(respuesta, 'data-busqueda-en-vivo')
+
     def test_busca_por_nombre(self):
         self.assertEqual(self.buscar(q='María'), [self.estudiante])
 
@@ -869,6 +864,62 @@ class InactivarUsuarios(BaseRoles):
         self.client.post(reverse('usuarios:usuario_estado', args=[self.estudiante.pk]))
         self.assertTrue(ProcesoTrabajoSocial.objects.filter(pk=proceso.pk).exists())
 
+    def crear_propuesta(self, estado, codigo='PROP-B1'):
+        from datetime import timedelta
+
+        from apps.parametrizacion.models import EstadoPeriodo, PeriodoAcademico
+        from apps.propuestas.models import Propuesta
+
+        hoy = timezone.localdate()
+        periodo = PeriodoAcademico.objects.create(
+            nombre=f'2026-{codigo[-1]}', fecha_inicio=hoy, fecha_fin=hoy + timedelta(days=100),
+            fecha_cierre_propuesta=hoy + timedelta(days=30), fecha_cierre_informe=hoy + timedelta(days=90),
+            estado=EstadoPeriodo.CERRADO,
+        )
+        return Propuesta.objects.create(
+            proceso=self.crear_tramite(), periodo_academico=periodo, codigo=codigo,
+            titulo='Trámite', estado=estado,
+        )
+
+    def intentar_inactivar(self, usuario):
+        return self.client.post(reverse('usuarios:usuario_estado', args=[usuario.pk]), follow=True)
+
+    def test_d12_estudiante_con_tramite_vigente_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.EN_REVISION)
+        respuesta = self.intentar_inactivar(self.estudiante)
+        self.assertContains(respuesta, 'No se puede inactivar a Juan Ruiz: tiene un trámite vigente (PROP-B1 en En revisión).')
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.ACTIVO)
+        self.assertTrue(Auditoria.objects.filter(accion='Cambiar estado de usuario', resultado='Fallo').exists())
+
+    def test_d12_estudiante_con_la_propuesta_rechazada_si_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.RECHAZADO)
+        self.intentar_inactivar(self.estudiante)
+        self.estudiante.refresh_from_db()
+        self.assertEqual(self.estudiante.estado, Estado.INACTIVO)
+
+    def test_d12_el_director_de_una_carrera_con_tramites_vigentes_no_se_inactiva(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.BORRADOR)
+        director = self.crear_usuario('carlos.rincon@unipamplona.edu.co', nombre='Carlos Rincón', cedula='1012345679', rol=Rol.objects.get(nombre='Director'))
+        DirectorCarrera.objects.create(
+            director=Director.objects.create(usuario=director), carrera=self.inscripcion.carrera,
+            fecha_inicio=timezone.localdate(), activo=True,
+        )
+        respuesta = self.intentar_inactivar(director)
+        self.assertContains(
+            respuesta,
+            'No se puede inactivar a Carlos Rincón: es el Director de Ingeniería de Sistemas y hay trámites vigentes. Asigna otro Director primero.',
+        )
+        self.assertContains(respuesta, 'No se puede inactivar a un estudiante con un trámite vigente ni a un Director que sea el único activo de su carrera.')
+        director.refresh_from_db()
+        self.assertEqual(director.estado, Estado.ACTIVO)
+
     def test_la_pantalla_ofrece_inactivar(self):
         respuesta = self.client.get(reverse('usuarios:usuarios'))
         self.assertEqual(respuesta.status_code, 200)
@@ -912,7 +963,7 @@ class CrearUsuarios(BaseRoles):
             'nombre': 'Laura Peña',
             'cedula': '1020304050',
             'correo_institucional': 'laura.pena@unipamplona.edu.co',
-            'rol': self.rol_estudiante.pk,
+            'rol': self.rol_otro.pk,
             'carrera': '',
         }
         datos.update(cambios)
@@ -927,7 +978,7 @@ class CrearUsuarios(BaseRoles):
         usuario = Usuario.objects.get(cedula='1020304050')
         self.assertEqual(usuario.nombre, 'Laura Peña')
         self.assertEqual(usuario.correo_institucional, 'laura.pena@unipamplona.edu.co')
-        self.assertEqual(usuario.rol, self.rol_estudiante)
+        self.assertEqual(usuario.rol, self.rol_otro)
         self.assertEqual(usuario.estado, Estado.ACTIVO)
 
     def test_el_nombre_de_usuario_sale_del_correo(self):
@@ -978,7 +1029,8 @@ class CrearUsuarios(BaseRoles):
         )
         self.assertFalse(Usuario.objects.filter(cedula='1020304050').exists())
 
-    def test_una_carrera_no_puede_tener_dos_directores_activos(self):
+    def test_una_carrera_puede_tener_dos_directores_activos(self):
+        """H-09: dos Directores en la misma carrera; cada uno sigue con una sola carrera."""
         self.crear(rol=self.rol_director.pk, carrera=self.carrera.pk)
         respuesta = self.crear(
             nombre='Otro Director',
@@ -987,14 +1039,16 @@ class CrearUsuarios(BaseRoles):
             rol=self.rol_director.pk,
             carrera=self.carrera.pk,
         )
-        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.status_code, 302)
         self.assertEqual(
-            DirectorCarrera.objects.filter(carrera=self.carrera, activo=True).count(), 1
+            DirectorCarrera.objects.filter(carrera=self.carrera, activo=True).count(), 2
         )
-        self.assertFalse(Usuario.objects.filter(cedula='2020202020').exists())
+        self.assertEqual(
+            DirectorCarrera.objects.filter(director__usuario__cedula='2020202020', activo=True).count(), 1
+        )
 
     def test_la_carrera_solo_se_le_asigna_a_un_director(self):
-        respuesta = self.crear(rol=self.rol_estudiante.pk, carrera=self.carrera.pk)
+        respuesta = self.crear(rol=self.rol_otro.pk, carrera=self.carrera.pk)
         self.assertEqual(respuesta.status_code, 200)
         self.assertFormError(
             respuesta.context['formulario'],
@@ -1013,6 +1067,32 @@ class CrearUsuarios(BaseRoles):
         self.assertEqual(
             campos, {'nombre', 'cedula', 'correo_institucional', 'rol', 'carrera'}
         )
+
+    def test_la_cedula_tiene_que_ser_de_5_a_15_numeros(self):
+        """D10: Usuarios da el mismo mensaje que el registro de estudiantes."""
+        for cedula in ('1234', '1234567890123456', '12a45', '\u00b9\u00b2\u00b3\u2074\u2075'):
+            respuesta = self.crear(cedula=cedula)
+            self.assertEqual(respuesta.status_code, 200, f'pasó la cédula {cedula}')
+            self.assertContains(respuesta, 'La cédula debe tener solo números, de 5 a 15 dígitos.')
+        self.assertFalse(Usuario.objects.filter(nombre='Laura Peña').exists())
+        for numero, cedula in enumerate(('12345', '123456789012345')):
+            self.crear(cedula=cedula, correo_institucional=f'laura.{numero}@unipamplona.edu.co')
+            self.assertTrue(Usuario.objects.filter(cedula=cedula).exists(), cedula)
+
+    def test_una_cedula_vieja_que_no_cambia_deja_editar(self):
+        """Un usuario creado antes de la regla de 5 dígitos se sigue pudiendo editar."""
+        viejo = self.crear_usuario('viejo@unipamplona.edu.co', nombre='Viejo', cedula='123')
+        formulario = UsuarioForm(
+            data={
+                'nombre': 'Viejo Corregido',
+                'cedula': '123',
+                'correo_institucional': 'viejo@unipamplona.edu.co',
+                'rol': viejo.rol_id,
+                'carrera': '',
+            },
+            instance=viejo,
+        )
+        self.assertTrue(formulario.is_valid(), formulario.errors)
 
     def test_sin_el_permiso_no_se_puede_crear(self):
         miron = self.crear_usuario(
@@ -1144,10 +1224,10 @@ class CorreoDeCredencialesDelAdmo(BaseRoles):
         # Aviso, no éxito: el ADMO tiene que enterarse de que hay que reenviarlo.
         self.assertEqual(avisos[0].level_tag, 'warning')
         self.assertIn('no se pudo enviar el correo', str(avisos[0]))
-        # Y se ve de verdad en la pantalla, no solo en el contexto: la lista
-        # incluye `_mensajes.html`, que lo pinta como `alert-warning`.
+        # Y se ve de verdad en la pantalla, no solo en el contexto: base.html
+        # lo pinta con `_avisos.html` como `sistra-toast--warning`.
         self.assertContains(respuesta, 'no se pudo enviar el correo')
-        self.assertContains(respuesta, 'alert-warning')
+        self.assertContains(respuesta, 'sistra-toast--warning')
 
     def test_si_el_correo_sale_se_ve_el_mensaje_de_exito(self):
         respuesta = self.crear(follow=True)
@@ -1155,7 +1235,7 @@ class CorreoDeCredencialesDelAdmo(BaseRoles):
         self.assertEqual(len(avisos), 1)
         self.assertEqual(avisos[0].level_tag, 'success')
         self.assertIn('Se creó a Diana Directora', str(avisos[0]))
-        self.assertContains(respuesta, 'alert-success')
+        self.assertContains(respuesta, 'sistra-toast--success')
 
     def test_editar_un_usuario_no_manda_ningun_correo(self):
         self.crear()
@@ -1333,7 +1413,7 @@ class EditarUsuarios(BaseRoles):
 
     def test_quitarle_el_rol_de_director_cierra_su_asignacion_sin_borrarla(self):
         self.hacer_director(self.usuario, self.sistemas)
-        self.editar(self.usuario, rol=self.rol_estudiante.pk, carrera='')
+        self.editar(self.usuario, rol=self.rol_otro.pk, carrera='')
 
         asignacion = DirectorCarrera.objects.get(director__usuario=self.usuario)
         self.assertFalse(asignacion.activo)
@@ -1385,9 +1465,14 @@ class EditarUsuarios(BaseRoles):
 class EliminarUsuarios(BaseRoles):
     """C8 · Se elimina un usuario que no tenga nada registrado; los demás se inactivan.
 
-    La profesora fijó que ningún estudiante se borra, solo se deshabilita. Eso
-    lo garantiza la base: todo lo que apunta a `usuario` es ON DELETE RESTRICT.
+    Pedido del PO (6/12/2026, opción B): el estudiante o el Director que no
+    tiene nada registrado (solo lo que SISTRA creó al registrarlo) ahora sí se
+    elimina. Con un trámite en curso o con historial no: la base lo protege con
+    ON DELETE RESTRICT y se ofrece inactivar. Los Administradores nunca.
     """
+
+    crear_tramite = InactivarUsuarios.crear_tramite
+    crear_propuesta = InactivarUsuarios.crear_propuesta
 
     def setUp(self):
         super().setUp()
@@ -1416,30 +1501,54 @@ class EliminarUsuarios(BaseRoles):
         self.assertRedirects(respuesta, reverse('usuarios:usuarios'))
         self.assertFalse(Usuario.objects.filter(cedula='1066666666').exists())
 
-    def test_un_estudiante_no_se_elimina_aunque_no_tenga_tramites(self):
-        # Lo protege su propia fila en `estudiante`: la regla de la profesora.
+    def con_actividad(self, usuario):
+        # Algo que el usuario hizo en SISTRA: lo deja en la auditoría como autor.
+        Auditoria.objects.create(
+            usuario=usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=usuario.pk, resultado='Éxito',
+        )
+
+    def test_un_estudiante_sin_nada_registrado_si_se_elimina(self):
+        self.crear_tramite()  # el proceso vacío que SISTRA crea al registrarlo
         respuesta = self.eliminar(self.estudiante)
         self.assertRedirects(respuesta, reverse('usuarios:usuarios'))
+        self.assertFalse(Usuario.objects.filter(pk=self.estudiante.pk).exists())
+        self.assertFalse(ProcesoTrabajoSocial.objects.exists())
+
+    def test_un_estudiante_con_un_tramite_en_curso_no_se_elimina(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.EN_REVISION)
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
+        )
+        self.assertContains(respuesta, 'No se puede eliminar a Sofía Lara: tiene un trámite vigente')
         self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
 
-    def test_un_estudiante_con_tramites_tampoco_se_elimina(self):
-        ProcesoTrabajoSocial.objects.create(
-            estudiante_carrera=self.inscripcion,
-            fecha_inicio=timezone.now(),
-            estado=EstadoAvance.PENDIENTE,
+    def test_un_estudiante_con_propuestas_rechazadas_no_se_elimina(self):
+        # Las rechazadas siguen saliendo en los reportes.
+        from apps.propuestas.models import EstadoTramite, Propuesta
+
+        self.crear_propuesta(EstadoTramite.RECHAZADO)
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
         )
-        self.eliminar(self.estudiante)
+        self.assertContains(respuesta, 'no se puede eliminar')
+        self.assertContains(respuesta, 'inactivarlo')
         self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
-        self.assertTrue(ProcesoTrabajoSocial.objects.exists())
+        self.assertTrue(Propuesta.objects.exists())
 
     def test_cuando_no_se_puede_eliminar_se_ofrece_inactivar(self):
+        self.con_actividad(self.estudiante)
         respuesta = self.client.post(
             reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
         )
         self.assertContains(respuesta, 'no se puede')
         self.assertContains(respuesta, 'inactivarlo')
+        self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
+        self.assertTrue(EstudianteCarrera.objects.filter(pk=self.inscripcion.pk).exists())
 
-    def test_un_director_no_se_elimina(self):
+    def test_un_director_sin_nada_registrado_si_se_elimina(self):
         director = Director.objects.create(usuario=self.suelto)
         DirectorCarrera.objects.create(
             director=director,
@@ -1447,7 +1556,40 @@ class EliminarUsuarios(BaseRoles):
             fecha_inicio=timezone.localdate(),
         )
         self.eliminar(self.suelto)
+        self.assertFalse(Usuario.objects.filter(pk=self.suelto.pk).exists())
+        self.assertFalse(DirectorCarrera.objects.exists())
+
+    def test_un_director_con_actividad_no_se_elimina(self):
+        director = Director.objects.create(usuario=self.suelto)
+        DirectorCarrera.objects.create(
+            director=director,
+            carrera=self.crear_carrera('Ingeniería Civil', 'IC-01'),
+            fecha_inicio=timezone.localdate(),
+        )
+        self.con_actividad(self.suelto)
+        self.eliminar(self.suelto)
         self.assertTrue(Usuario.objects.filter(pk=self.suelto.pk).exists())
+        self.assertTrue(DirectorCarrera.objects.exists())
+
+    def test_un_administrador_no_se_elimina(self):
+        otro = self.crear_usuario(
+            'otro.admin@unipamplona.edu.co', nombre='Otro Admin', cedula='1099999999',
+            rol=Rol.objects.get(nombre='Administrador'),
+        )
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[otro.pk]), follow=True
+        )
+        self.assertContains(respuesta, 'Los Administradores no se pueden eliminar.')
+        self.assertTrue(Usuario.objects.filter(pk=otro.pk).exists())
+
+    def test_la_lista_no_ofrece_eliminar_a_un_administrador(self):
+        otro = self.crear_usuario(
+            'otro.admin@unipamplona.edu.co', nombre='Otro Admin', cedula='1099999999',
+            rol=Rol.objects.get(nombre='Administrador'),
+        )
+        respuesta = self.client.get(reverse('usuarios:usuarios'))
+        self.assertNotContains(respuesta, reverse('usuarios:usuario_eliminar', args=[otro.pk]))
+        self.assertContains(respuesta, reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]))
 
     def test_no_puede_eliminar_su_propia_cuenta(self):
         respuesta = self.eliminar(self.administrador)
@@ -1496,7 +1638,7 @@ class AuditoriaDeLosCambios(BaseRoles):
                 'nombre': 'Hugo Mena',
                 'cedula': '1099999999',
                 'correo_institucional': 'hugo.mena@unipamplona.edu.co',
-                'rol': self.rol_estudiante.pk,
+                'rol': self.rol_otro.pk,
                 'carrera': '',
             },
         )
@@ -1544,7 +1686,10 @@ class AuditoriaDeLosCambios(BaseRoles):
         self.assertIn('ruth.vega@unipamplona.edu.co', registro.detalle)
 
     def test_un_borrado_que_falla_tambien_queda_registrado(self):
-        self.inscribir_en_carrera(self.usuario, 'Ingeniería de Sistemas', 'IS-01')
+        Auditoria.objects.create(
+            usuario=self.usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=self.usuario.pk, resultado='Éxito',
+        )
         self.client.post(reverse('usuarios:usuario_eliminar', args=[self.usuario.pk]))
         registro = self.ultima()
         self.assertEqual(registro.accion, 'Eliminar usuario')
@@ -1747,6 +1892,52 @@ class ElRolAdministradorNoSeQuedaSinSalida(BaseRoles):
         self.assertRedirects(respuesta, reverse('usuarios:roles'))
 
 
+class AjustesDeLasPruebasDel5DeDiciembre(BaseRoles):
+    """Pedidos del PO (5/12/2026): el ADMO no crea Estudiantes y los permisos
+    del Estudiante son fijos."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.administrador)
+
+    def permisos_de(self, rol):
+        return set(Permiso.objects.filter(asignaciones__rol=rol).values_list('nombre', flat=True))
+
+    def test_nuevo_usuario_no_ofrece_el_rol_estudiante(self):
+        respuesta = self.client.get(reverse('usuarios:usuario_nuevo'))
+        roles = respuesta.context['formulario'].fields['rol'].queryset
+        self.assertNotIn(self.rol_estudiante, roles)
+        self.assertIn(self.rol_otro, roles)
+
+    def test_no_se_puede_crear_un_estudiante_a_mano(self):
+        respuesta = self.client.post(reverse('usuarios:usuario_nuevo'), {
+            'nombre': 'Laura Peña',
+            'cedula': '1020304050',
+            'correo_institucional': 'laura.pena@unipamplona.edu.co',
+            'rol': self.rol_estudiante.pk,
+            'carrera': '',
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Usuario.objects.filter(cedula='1020304050').exists())
+
+    def test_los_permisos_del_estudiante_no_cambian(self):
+        antes = self.permisos_de(self.rol_estudiante)
+        self.client.post(
+            reverse('usuarios:rol_editar', args=[self.rol_estudiante.pk]),
+            {
+                'nombre': self.rol_estudiante.nombre,
+                'descripcion': self.rol_estudiante.descripcion,
+                'permisos': list(Permiso.objects.values_list('pk', flat=True)),
+            },
+        )
+        self.assertEqual(self.permisos_de(self.rol_estudiante), antes)
+
+    def test_el_formulario_del_estudiante_muestra_los_permisos_bloqueados(self):
+        respuesta = self.client.get(reverse('usuarios:rol_editar', args=[self.rol_estudiante.pk]))
+        self.assertTrue(respuesta.context['formulario'].fields['permisos'].disabled)
+        self.assertContains(respuesta, 'Los permisos del Estudiante son fijos.')
+
+
 class ArreglosDeLaRevision(BaseRoles):
     """Los cuatro CORREGIR del revisor, cada uno con su prueba."""
 
@@ -1811,9 +2002,9 @@ class ArreglosDeLaRevision(BaseRoles):
     def test_quitarle_el_rol_de_director_deja_el_cierre_en_la_auditoria(self):
         self.editar(self.usuario, rol=self.rol_director.pk, carrera=self.sistemas.pk)
         self.usuario.refresh_from_db()
-        self.editar(self.usuario, rol=self.rol_estudiante.pk, carrera='')
+        self.editar(self.usuario, rol=self.rol_otro.pk, carrera='')
         detalle = self.ultima().detalle
-        self.assertIn('rol: Director → Estudiante', detalle)
+        self.assertIn('rol: Director → Secretaría Académica', detalle)
         self.assertIn('carrera: Ingeniería de Sistemas → — (asignación cerrada)', detalle)
 
     def test_si_la_carrera_no_cambia_no_se_inventa_una_linea(self):
@@ -1870,12 +2061,13 @@ class ArreglosDeLaRevision(BaseRoles):
         self.usuario.refresh_from_db()
         self.assertEqual(self.usuario.nombre_usuario, 'pedro.gomez-2')
 
-    # --- O-6 · el botón de eliminar se ofrecía a quien nunca se puede borrar ---
+    # --- O-6 · Pedido del PO (6/12/2026): Eliminar se ofrece a todos menos a
+    # los Administradores; si tiene historial, SISTRA lo explica al intentarlo ---
 
-    def test_no_se_ofrece_eliminar_a_un_estudiante_con_perfil(self):
+    def test_se_ofrece_eliminar_a_un_estudiante_con_perfil(self):
         self.inscribir_en_carrera(self.usuario, 'Ingeniería Industrial', 'II-01')
         respuesta = self.client.get(reverse('usuarios:usuarios'))
-        self.assertNotContains(
+        self.assertContains(
             respuesta, reverse('usuarios:usuario_eliminar', args=[self.usuario.pk])
         )
 
@@ -1936,7 +2128,7 @@ class DominioInstitucionalDelCorreo(BaseRoles):
             'nombre': 'Laura Peña',
             'cedula': '1020304050',
             'correo_institucional': 'laura.pena@unipamplona.edu.co',
-            'rol': self.rol_estudiante.pk,
+            'rol': self.rol_otro.pk,
             'carrera': '',
         }
         datos.update(cambios)

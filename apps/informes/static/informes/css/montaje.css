@@ -1,0 +1,62 @@
+/* apps/informes/static/informes/css/montaje.css */
+
+.sistra06-page {
+  /* Variables de respaldo por si sistra.css no ha cargado aún */
+  --sistra-rojo: #AD3333;
+  --sistra-texto: #1F2430;
+  --sistra-texto-suave: #4B5263;
+  --sistra-borde: #E3E6EC;
+  --sistra-superficie: #FFFFFF;
+  --sistra-gris: #E8EAF0;
+  --sistra-gris-texto: #2A3040;
+}
+
+/* 2. Línea de contexto (Mi informe) */
+.sistra06-context-line {
+  font-size: 13px;
+  color: var(--sistra-texto-suave, #4B5263);
+  margin-bottom: 8px;
+  margin-top: 0;
+}
+
+/* 3. Títulos dentro de las tarjetas (sin franjas de color) */
+.sistra06-card-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--sistra-texto, #1F2430);
+  margin-bottom: 16px;
+  margin-top: 0;
+}
+
+/* 2. Aviso "Acceso no habilitado" (color de error directo) */
+.sistra06-alert-error-text {
+  color: #8E1C12 !important;
+}
+
+/* 2. Aviso "Informe bloqueado" (amarillo de advertencia de la guía) */
+.sistra06-alert-blocked {
+  background-color: #FFF1C2 !important;
+  color: #6B4A00 !important;
+  border: 1px solid #FFF1C2 !important;
+}
+
+/* 4. Barra de progreso lisa en rojo institucional */
+.sistra06-page .progress-bar {
+  background-color: var(--sistra-rojo, #AD3333) !important;
+}
+
+/* 4. Colores de la pastilla de porcentaje según la guía */
+.sistra06-badge-success {
+  background-color: #DDF3E4 !important;
+  color: #14612F !important;
+}
+
+.sistra06-badge-warning {
+  background-color: #FFF1C2 !important;
+  color: #6B4A00 !important;
+}
+
+.sistra06-badge-danger {
+  background-color: #FBE3E0 !important;
+  color: #8E1C12 !important;
+}

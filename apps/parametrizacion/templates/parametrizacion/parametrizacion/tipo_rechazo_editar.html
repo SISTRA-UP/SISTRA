@@ -4,15 +4,15 @@
 
 {% block principal %}
 <p class="sis-eyebrow">Parametrización · Estados del proceso</p>
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="sis-form-card d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
     <div>
         <h1 class="sis-titulo">Editar tipo de rechazo</h1>
-        <p class="sis-sub mb-0">Modifique los datos o estado de la causal «{{ tipo.nombre }}».</p>
+        <p class="sis-sub mb-0">Modifique los datos o estado del tipo de rechazo {{ tipo.nombre }}.</p>
     </div>
     <a href="{% url 'parametrizacion:estados' %}" class="btn btn-outline-secondary">← Volver</a>
 </div>
 
-<section class="sis-card" style="max-width: 650px;">
+<section class="sis-card sis-form-card">
     <form method="post" novalidate>
         {% csrf_token %}
         <div class="mb-3">

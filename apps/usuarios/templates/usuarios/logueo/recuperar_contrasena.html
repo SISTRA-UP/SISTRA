@@ -4,47 +4,43 @@
 {% block titulo %}Recuperar contraseña · SISTRA-UP{% endblock %}
 
 {% block css %}
-<link rel="stylesheet" href="{% static 'usuarios/css/logueo.css' %}">
+<link rel="stylesheet" href="{% static 'usuarios/css/acceso.css' %}">
 {% endblock %}
 
-{% block mensajes %}{% endblock %}
-
 {% block contenido %}
-<main class="container-fluid login-page min-vh-100 d-flex align-items-center justify-content-center py-4">
-    <section class="access-panel-inner auth-card p-4 p-md-5 border rounded-4 shadow-sm" aria-labelledby="titulo-recuperacion">
-        <a class="brand brand-compact d-inline-flex align-items-center gap-2 text-decoration-none mb-4" href="{% url 'usuarios:login' %}" aria-label="SISTRA-UP, volver al ingreso">
-            <span class="brand-mark" aria-hidden="true"><img src="{% static 'img/escudo-unipamplona.png' %}" alt=""></span>
-            <span class="brand-word"><span class="brand-name">SISTRA<span class="brand-period">.</span></span><small>Universidad de Pamplona</small></span>
-        </a>
-        <p class="eyebrow">ACCESO INSTITUCIONAL</p>
-        <h1 id="titulo-recuperacion" class="h2">Recupera tu acceso</h1>
-        <p class="muted">Escribe el correo institucional con el que te registraron. Si la cuenta está habilitada, enviaremos una contraseña temporal a ese correo.</p>
+<div class="acceso">
+    {% include 'usuarios/logueo/_portada.html' %}
 
-        {% if messages %}
-        <section aria-label="Mensajes del sistema" class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if 'error' in message.tags %}danger{% elif 'warning' in message.tags %}warning{% elif 'success' in message.tags %}success{% else %}info{% endif %} mb-2" role="alert">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </section>
-        {% endif %}
-
-        {% if form.non_field_errors %}
-            <div class="alert alert-danger" role="alert">{{ form.non_field_errors.0 }}</div>
-        {% endif %}
-
-        <form method="post" action="{% url 'usuarios:recuperar_contrasena' %}" novalidate>
+    <section class="formulario-acceso" aria-labelledby="titulo-recuperacion">
+        <form method="post" action="{% url 'usuarios:recuperar_contrasena' %}" class="caja" novalidate>
             {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label fw-semibold" for="{{ form.correo.id_for_label }}">{{ form.correo.label }}</label>
-                {{ form.correo }}
-                {% if form.correo.errors %}<div class="invalid-feedback d-block" role="alert">{{ form.correo.errors.0 }}</div>{% endif %}
-                {% if not form.correo.errors %}<div class="form-text">Debe terminar en @unipamplona.edu.co.</div>{% endif %}
+            <div>
+                <p class="eyebrow">Acceso institucional</p>
+                <h2 id="titulo-recuperacion">Recupera tu acceso</h2>
             </div>
-            <button class="btn btn-primary w-100 py-3 login-button" type="submit">Enviar</button>
+            <p class="intro">Escribe el correo institucional con el que te registraron. Si la cuenta está habilitada, enviaremos una contraseña temporal a ese correo.</p>
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors.0 }}</div>
+            {% endif %}
+
+            <div class="campo">
+                <label for="{{ form.correo.id_for_label }}">{{ form.correo.label }}</label>
+                {{ form.correo }}
+                {% if form.correo.errors %}
+                <span class="error-campo" role="alert">{{ form.correo.errors.0 }}</span>
+                {% else %}
+                <span class="ayuda">Debe terminar en @unipamplona.edu.co.</span>
+                {% endif %}
+            </div>
+            <button class="btn-principal login-button" type="submit">Enviar</button>
+            <a class="enlace" href="{% url 'usuarios:login' %}">Volver al ingreso</a>
         </form>
-        <p class="text-center mt-4 mb-0"><a href="{% url 'usuarios:login' %}">Volver al ingreso</a></p>
+        <div class="pie-acceso"><strong>Universidad de Pamplona</strong>Km 1 vía Bucaramanga, Ciudad Universitaria, Pamplona, Norte de Santander</div>
     </section>
-</main>
+</div>
+{% endblock %}
+
+{% block js %}
+<script src="{% static 'usuarios/js/acceso.js' %}"></script>
 {% endblock %}

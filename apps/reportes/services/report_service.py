@@ -11,6 +11,8 @@ from django.utils import timezone
 
 from apps.informes.models import Informe
 from apps.personas.models import DirectorCarrera
+from apps.parametrizacion.formularios import campos_activos, leer_valor
+from apps.parametrizacion.models import FormularioAdministrable, TipoCampo
 from apps.propuestas.models import EstadoTramite, Propuesta, SectorEntidad
 from apps.seguimiento.models import HistorialEstado
 
@@ -77,17 +79,38 @@ def _datos_persona(propuesta):
     }
 
 
-def _datos_propuesta(propuesta, fecha_envio=None):
-    """Obtiene los campos de la propuesta requeridos por el reporte."""
+def campos_del_reporte():
+    """Columnas del reporte: los campos activos de la propuesta que no son texto largo ni fecha (D13)."""
+    return [
+        c for c in campos_activos(FormularioAdministrable.PROPUESTA)
+        if c.tipo not in (TipoCampo.TEXTO_LARGO, TipoCampo.FECHA) and c.clave != 'titulo'
+    ]
+
+
+def campos_de_filtro():
+    """Un filtro por cada campo de lista activo de la propuesta (D13)."""
+    return [c for c in campos_activos(FormularioAdministrable.PROPUESTA) if c.tipo == TipoCampo.LISTA]
+
+
+def _filtrar(queryset, prefijo, filtros):
+    """Deja solo los trámites cuya propuesta tiene esos valores (columna o datos_extra)."""
+    por_clave = {c.clave: c for c in campos_de_filtro()}
+    for clave, valor in (filtros or {}).items():
+        campo = por_clave.get(clave)
+        if campo is None or not valor:
+            continue
+        ruta = campo.columna if campo.columna else f'datos_extra__{campo.clave}'
+        queryset = queryset.filter(**{f'{prefijo}{ruta}': valor})
+    return queryset
+
+
+def _datos_propuesta(propuesta, fecha_envio=None, campos=()):
+    """Título, entidad y sector (para el resumen) y el valor de cada columna del reporte."""
     return {
         'titulo': propuesta.titulo,
         'entidad': propuesta.entidad,
         'sector_entidad': propuesta.sector_entidad,
-        'poblacion_beneficiada': propuesta.poblacion_beneficiada,
-        'zona': propuesta.zona,
-        'area': propuesta.area,
-        'sector': propuesta.sector,
-        'unidad': propuesta.unidad,
+        'valores': [leer_valor(propuesta, campo) or '' for campo in campos],
         'fecha_envio': (
             fecha_envio
             if fecha_envio is not None
@@ -100,6 +123,7 @@ def obtener_datos_reporte_trabajo_social(
     user,
     date_start=None,
     date_end=None,
+    filtros=None,
 ):
     """
     Consulta los registros aprobados y rechazados para el reporte.
@@ -108,6 +132,7 @@ def obtener_datos_reporte_trabajo_social(
     Los demás usuarios consultan únicamente sus carreras asignadas.
     """
     puede_ver_todas = user.has_perm('reporte.descargar_todas')
+    columnas = campos_del_reporte()
 
     carreras_permitidas = None
 
@@ -139,6 +164,7 @@ def obtener_datos_reporte_trabajo_social(
         'propuesta__proceso__estudiante_carrera__carrera',
     )
 
+    aprobados_qs = _filtrar(aprobados_qs, 'propuesta__', filtros)
     aprobados_qs = _dentro_del_rango(
         aprobados_qs,
         'fecha_decision',
@@ -164,9 +190,11 @@ def obtener_datos_reporte_trabajo_social(
             _datos_propuesta(
                 propuesta,
                 fecha_envio=informe.fecha_envio,
+                campos=columnas,
             )
         )
         registro.update({
+            'id_informe': informe.pk,
             'estado_final': informe.estado,
             'fecha_decision': informe.fecha_decision,
             'tipo_rechazo': '',
@@ -190,6 +218,7 @@ def obtener_datos_reporte_trabajo_social(
         'proceso__estudiante_carrera__carrera',
     )
 
+    propuestas_rechazadas_qs = _filtrar(propuestas_rechazadas_qs, '', filtros)
     propuestas_rechazadas_qs = _dentro_del_rango(
         propuestas_rechazadas_qs,
         'fecha_decision',
@@ -216,7 +245,7 @@ def obtener_datos_reporte_trabajo_social(
 
         registro = {}
         registro.update(_datos_persona(propuesta))
-        registro.update(_datos_propuesta(propuesta))
+        registro.update(_datos_propuesta(propuesta, campos=columnas))
         registro.update({
             'estado_final': propuesta.estado,
             'fecha_decision': propuesta.fecha_decision,
@@ -249,6 +278,7 @@ def obtener_datos_reporte_trabajo_social(
         'propuesta__proceso__estudiante_carrera__carrera',
     )
 
+    informes_rechazados_qs = _filtrar(informes_rechazados_qs, 'propuesta__', filtros)
     informes_rechazados_qs = _dentro_del_rango(
         informes_rechazados_qs,
         'fecha_decision',
@@ -279,6 +309,7 @@ def obtener_datos_reporte_trabajo_social(
             _datos_propuesta(
                 propuesta,
                 fecha_envio=informe.fecha_envio,
+                campos=columnas,
             )
         )
         registro.update({
@@ -334,4 +365,5 @@ def obtener_datos_reporte_trabajo_social(
         'rechazados': rechazados,
         'detalle_finales': aprobados + rechazados,
         'incluir_carrera': puede_ver_todas,
+        'columnas': [campo.etiqueta for campo in columnas],
     }

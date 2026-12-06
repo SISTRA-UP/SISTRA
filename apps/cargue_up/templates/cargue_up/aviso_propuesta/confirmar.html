@@ -1,12 +1,11 @@
 {% extends 'base.html' %}
 
-{% block titulo %}SISTRA-04 · Subido en UP{% endblock %}
+{% block titulo %}Subido en UP · SISTRA-UP{% endblock %}
 
 {% block css %}
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
     :root {
-        --sistra-blue: #1B3A8A;
+        --sistra-blue: #003366;
         --sistra-dark: #1F2430;
         --sistra-muted: #4B5263;
         --sistra-border: #E3E6EC;
@@ -15,13 +14,6 @@
         --sistra-green: #1E7D3E;
         --sistra-yellow: #F2B01E;
         --sistra-red: #B42318;
-    }
-
-    body {
-        margin: 0;
-        font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-        color: var(--sistra-dark);
-        background-color: var(--sistra-bg);
     }
 
     .sistra-contenedor {
@@ -171,30 +163,30 @@
         line-height: 1.55;
     }
 
+    /* Botón principal: el mismo rojo institucional del botón de confirmar de la ventana. */
     .btn-accion {
         display: inline-flex;
         align-items: center;
         justify-content: center;
         min-height: 42px;
         padding: 9px 20px;
-        background: var(--sistra-blue);
-        border: 1px solid var(--sistra-blue);
+        background: var(--sistra-rojo, #AD3333);
+        border: 1px solid var(--sistra-rojo, #AD3333);
         border-radius: 8px;
         color: #fff;
         font-size: 14px;
         font-weight: 600;
         text-decoration: none;
-        transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
+        transition: background-color .15s ease, border-color .15s ease;
     }
 
     .btn-accion:hover:not(:disabled) {
-        background: #153073;
-        border-color: #153073;
-        box-shadow: 0 4px 12px rgba(27, 58, 138, .22);
+        background: var(--sistra-rojo-hover, #8F2828);
+        border-color: var(--sistra-rojo-hover, #8F2828);
     }
 
     .btn-accion:focus-visible {
-        outline: 3px solid rgba(27, 58, 138, .25);
+        outline: 3px solid var(--sistra-azul, #003366);
         outline-offset: 2px;
     }
 
@@ -250,51 +242,7 @@
         color: var(--sistra-red);
     }
 
-    .modal-content {
-        border: 0;
-        border-radius: 12px;
-        box-shadow: 0 10px 30px rgba(20, 24, 40, .25);
-    }
-
-    .modal-header,
-    .modal-body,
-    .modal-footer {
-        padding-right: 24px;
-        padding-left: 24px;
-    }
-
-    .modal-header {
-        padding-top: 22px;
-        padding-bottom: 10px;
-        border-bottom: 0;
-    }
-
-    .modal-title {
-        color: var(--sistra-dark);
-        font-size: 20px;
-        font-weight: 600;
-    }
-
-    .modal-body {
-        color: var(--sistra-muted);
-        font-size: 14px;
-        line-height: 1.65;
-    }
-
-    .modal-footer {
-        padding-top: 8px;
-        padding-bottom: 22px;
-        border-top: 0;
-    }
-
-    .modal-resumen {
-        padding: 12px 14px;
-        background: var(--sistra-bg);
-        border: 1px solid var(--sistra-border);
-        border-radius: 8px;
-        color: var(--sistra-dark);
-        font-weight: 600;
-    }
+    /* La ventana de confirmación usa el diseño común de sistra.css. */
 
     @media (max-width: 575.98px) {
         .sistra-contenedor {
@@ -318,19 +266,19 @@
 {% endblock %}
 
 {% block contenido %}
-<main class="sistra-contenedor">
+<div class="sistra-contenedor">
     <a class="volver" href="{% url 'usuarios:inicio_estudiante' %}">
         <span aria-hidden="true">&larr;</span> Volver al inicio
     </a>
 
-    <header>
-        <p class="subtitulo-modulo">SISTRA-04 · Notificación de cargue UP</p>
-        <h1 class="titulo-modulo">Confirmar «Subido en UP»</h1>
+    <div>
+        <p class="subtitulo-modulo">Plataforma UP</p>
+        <h1 class="titulo-modulo">Confirmar que subiste la propuesta a UP</h1>
         <p class="descripcion-modulo">
             Informa que la propuesta ya fue cargada en la Plataforma UP. El director
             de carrera recibirá el aviso correspondiente.
         </p>
-    </header>
+    </div>
 
     <section class="card-propuesta" aria-labelledby="titulo-propuesta">
         <div class="card-encabezado">
@@ -362,11 +310,11 @@
                 <p class="detalle-aviso">
                     {% if puede_avisar %}
                         La propuesta está aprobada y lista para avisar su cargue en UP.
-                        Al confirmar, el estado cambiará a «Subido en UP» y se notificará
-                        al director de carrera.
+                        Al confirmar, el estado cambiará a Subido en UP y se notificará
+                        a tu Director.
                     {% else %}
                         El aviso solo está disponible cuando la propuesta se encuentra en
-                        estado «Aprobado». Revisa el estado actual antes de continuar.
+                        estado Aprobado. Revisa el estado actual antes de continuar.
                     {% endif %}
                 </p>
             {% endif %}
@@ -400,7 +348,7 @@
     </section>
 
     <div id="aviso-mensajes" class="alerta-aviso" role="alert" aria-live="polite" hidden></div>
-</main>
+</div>
 
 <div class="modal fade" id="modal-confirmar-aviso" tabindex="-1" aria-labelledby="modal-aviso-titulo" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
@@ -413,18 +361,18 @@
                 <p class="mb-3">
                     ¿Confirmas que ya subiste esta propuesta a la Plataforma UP?
                 </p>
-                <p class="modal-resumen mb-3">
+                <p class="sistra-modal-resumen">
                     {{ propuesta.codigo }}{% if propuesta.titulo %} · {{ propuesta.titulo }}{% endif %}
                 </p>
                 <p class="mb-0">
-                    Esta acción registrará el aviso y notificará al director de carrera.
+                    Esta acción registrará el aviso y notificará a tu Director.
                 </p>
             </div>
             <div class="modal-footer">
                 <form id="form-aviso" method="post" action="{% url 'cargue_up:aviso_propuesta_registrar' propuesta.pk %}" class="d-flex flex-wrap gap-2 justify-content-end w-100">
                     {% csrf_token %}
-                    <button type="button" class="btn-secundario" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn-accion" id="btn-confirmar-aviso">Sí, subí la propuesta</button>
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-aviso">Sí, subí la propuesta</button>
                 </form>
             </div>
         </div>
@@ -455,6 +403,11 @@
         if (botonAbrirAviso) {
             botonAbrirAviso.disabled = true;
             botonAbrirAviso.setAttribute('aria-disabled', 'true');
+        }
+        // Punto 18: el texto de «lista para avisar» ya no aplica.
+        const detalle = document.querySelector('.detalle-aviso');
+        if (detalle) {
+            detalle.textContent = 'Avisaste el cargue en UP. Tu Director lo está verificando.';
         }
     }
 

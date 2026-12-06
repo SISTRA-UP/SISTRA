@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block contenido %}
-<main class="container py-5 private-home">
+<div class="container py-5 private-home">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-5">
         <a class="brand brand-compact d-inline-flex align-items-center gap-2 text-decoration-none" href="{% url 'usuarios:inicio_estudiante' %}" aria-label="SISTRA-UP, inicio">
             <span class="brand-mark" aria-hidden="true"><img src="{% static 'img/escudo-unipamplona.png' %}" alt=""></span>
@@ -21,5 +21,5 @@
         <h1 id="titulo-inicio">Hola, {{ nombre_usuario }}.</h1>
         <p class="muted mb-0">Tu cuenta está activa y has ingresado como {{ nombre_rol }}. El dashboard funcional de este rol pertenece a SISTRA-14; esta página confirma y conserva el destino independiente de tu rol mientras ese módulo se integra.</p>
     </section>
-</main>
+</div>
 {% endblock %}

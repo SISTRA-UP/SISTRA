@@ -32,7 +32,7 @@ class AlertasTests(TestCase):
         datos = {
             'verde_hasta_dias': '7', 'amarillo_hasta_dias': '14',
             'frecuencia_recordatorio_dias': '7', 'dias_archivado_propuesta': '30',
-            'dias_archivado_informe': '30', 'url_up': '',
+            'dias_archivado_informe': '30', 'url_up': '', 'max_caracteres_observacion': '1000',
         }
         datos.update(cambios)
         return datos
@@ -47,6 +47,15 @@ class AlertasTests(TestCase):
         self.assertContains(respuesta, 'value="14"')
         self.assertEqual(respuesta.content.decode().count('value="30"'), 2)
         self.assertContains(respuesta, '15 días o más')
+
+    def test_el_semaforo_muestra_los_tres_tramos_con_sus_rangos(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, 'data-semaforo')
+        self.assertContains(respuesta, 'data-tramo="verde"')
+        self.assertContains(respuesta, 'data-tramo="rojo"')
+        self.assertContains(respuesta, '0 a 7 días')
+        self.assertContains(respuesta, '8 a 14 días')
+        self.assertContains(respuesta, '<span class="input-group-text">días</span>', count=2)
 
     def test_guarda_valores_nuevos_y_audita(self):
         respuesta = self.client.post(self.url, self.datos(

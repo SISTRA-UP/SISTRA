@@ -1,0 +1,18 @@
+{% load static %}
+<section class="portada" aria-label="Universidad de Pamplona">
+    <div class="foto visible" style="background-image: url('{% static 'img/acceso/campus-1.jpg' %}')"></div>
+    <div class="foto" style="background-image: url('{% static 'img/acceso/campus-2.jpg' %}')"></div>
+    <div class="textura" style="background-image: url('{% static 'img/acceso/contornos.svg' %}')"></div>
+    <a class="capa marca" href="{% url 'usuarios:login' %}" aria-label="Universidad de Pamplona, ir al ingreso">
+        <img src="{% static 'img/acceso/escudo.png' %}" alt="Escudo Universidad de Pamplona">
+        <div><span>Universidad de</span><strong>Pamplona</strong></div>
+    </a>
+    <div class="capa lema">
+        <h1>Trabajo social estudiantil</h1>
+        <p>Formando nuevas generaciones con sello de excelencia, comprometidos con la transformación social de las regiones y un país en paz.</p>
+    </div>
+    <div class="capa sello">
+        <img src="{% static 'img/acceso/sello-acreditacion.png' %}" alt="Sello de acreditación institucional en alta calidad">
+        <div><strong>Acreditada institucionalmente en alta calidad</strong><span>25 programas acreditados</span></div>
+    </div>
+</section>

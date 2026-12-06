@@ -53,43 +53,47 @@
                         {% endfor %}
                     </div>
 
-                    <div class="col-md-2 d-flex align-items-end">
-                        <button
-                            type="submit"
-                            id="btnDescargarPdf"
-                            class="btn btn-primary w-100">
-                            <span id="textoBoton">
-                                Descargar reporte
-                            </span>
-                        </button>
-                    </div>
-
                 </div>
 
-                {% if formulario.non_field_errors %}
-                    <div class="alert alert-danger mt-3 mb-0">
-                        {% for error in formulario.non_field_errors %}
-                            <div>{{ error }}</div>
-                        {% endfor %}
+                {% if formulario.campos_filtro %}
+                <div class="row g-3 mt-1">
+                    {% for campo in formulario.campos_filtro %}
+                    <div class="col-sm-6 col-md-3">
+                        <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+                        {{ campo }}
                     </div>
+                    {% endfor %}
+                </div>
                 {% endif %}
+                <p class="form-text mt-2 mb-0">Estos filtros salen de los campos de lista del formulario de la propuesta y sus opciones de Listas desplegables. Lo que agregue el ADMO aparece aquí.</p>
+
+                <div class="d-flex justify-content-end flex-wrap gap-2 mt-3">
+                    {% comment %}Pedido del PO (6/12/2026): el reporte de siempre y otro con las evidencias al final.{% endcomment %}
+                    <button type="submit" name="evidencias" value="1" class="btn btn-outline-primary px-4" data-reporte-boton
+                            title="El mismo reporte con los documentos extra de los estudiantes al final.">
+                        <span data-reporte-texto>Descargar reporte + evidencias</span>
+                    </button>
+                    <button type="submit" id="btnDescargarPdf" class="btn btn-primary px-4" data-reporte-boton>
+                        <span id="textoBoton" data-reporte-texto>Descargar reporte</span>
+                    </button>
+                </div>
+
 
             </form>
 
         </div>
     </div>
 
-    {% if mensaje %}
-        <div class="alert alert-warning mt-4" role="alert">
-            {{ mensaje }}
-        </div>
+    {# Mensajes como avisos flotantes arriba, igual que en el resto de SISTRA (pedido del PO, 5/12/2026). #}
+    {% if mensaje or formulario.non_field_errors %}
+    <div class="sistra-avisos sistra-avisos--con-barra" aria-label="Mensajes del reporte">
+        {% for error in formulario.non_field_errors %}{% include '_aviso.html' with tipo='danger' texto=error %}{% endfor %}
+        {% if mensaje %}{% include '_aviso.html' with tipo='warning' texto=mensaje %}{% endif %}
+    </div>
     {% endif %}
 
-    <div
-        id="alertaProgreso"
-        class="alert alert-info mt-4 d-none"
-        role="alert">
-        {{ mensaje_generando }}
+    <div class="sistra-avisos sistra-avisos--con-barra d-none" id="alertaProgreso">
+        {% include '_aviso.html' with tipo='info' texto=mensaje_generando %}
     </div>
 
 </div>
@@ -101,28 +105,34 @@
 document.addEventListener('DOMContentLoaded', function () {
 
     const formulario = document.getElementById('reporteForm');
-    const boton = document.getElementById('btnDescargarPdf');
-    const textoBoton = document.getElementById('textoBoton');
+    const botones = document.querySelectorAll('[data-reporte-boton]');
     const alerta = document.getElementById('alertaProgreso');
 
-    if (!formulario || !boton) {
+    if (!formulario || !botones.length) {
         return;
     }
 
-    formulario.addEventListener('submit', function () {
+    formulario.addEventListener('submit', function (evento) {
 
         if (!formulario.checkValidity()) {
             return;
         }
 
-        boton.disabled = true;
-        textoBoton.textContent = 'Generando reporte… Por favor espera.';
-        alerta.classList.remove('d-none');
-
-        // Si el PDF se descarga, la página no se recarga: se reactiva el botón.
+        // Los botones se desactivan después del envío para que el valor de
+        // «evidencias» del botón pulsado alcance a salir.
+        const pulsado = evento.submitter;
+        const texto = pulsado ? pulsado.querySelector('[data-reporte-texto]') : null;
+        const original = texto ? texto.textContent : '';
         setTimeout(function () {
-            boton.disabled = false;
-            textoBoton.textContent = 'Descargar reporte';
+            botones.forEach(function (b) { b.disabled = true; });
+            if (texto) texto.textContent = 'Generando reporte… Por favor espera.';
+            alerta.classList.remove('d-none');
+        }, 0);
+
+        // Si el PDF se descarga, la página no se recarga: se reactivan los botones.
+        setTimeout(function () {
+            botones.forEach(function (b) { b.disabled = false; });
+            if (texto) texto.textContent = original;
             alerta.classList.add('d-none');
         }, 5000);
 

@@ -64,11 +64,32 @@ misma facultad mediante `UNIQUE (id_facultad, nombre)`.
   `fecha_cierre_informe`     DATE              NOT NULL
   `estado`                   VARCHAR(15)       NOT NULL; Vigente/Cerrado
   `fecha_creacion`           TIMESTAMP         NOT NULL, DEFAULT CURRENT_TIMESTAMP
+  `aplica_todas`             BOOLEAN           NOT NULL, DEFAULT TRUE
 
 Orden de las fechas: `fecha_fin` no anterior a `fecha_inicio`;
 `fecha_cierre_propuesta` dentro del periodo, y `fecha_cierre_informe`
-posterior a `fecha_cierre_propuesta` (BRD SISTRA-11). Solo puede haber un
-periodo Vigente a la vez (BRD RN-11-02), mediante un índice único parcial.
+posterior a `fecha_cierre_propuesta` (BRD SISTRA-11). El formulario exige
+además que los dos cierres queden entre el inicio y el fin.
+
+Periodo por carrera (decisión D6 del PO, 01/12/2026): con `aplica_todas`
+el periodo aplica a todas las carreras; si no, solo a las de
+`periodo_carrera`. Una carrera tiene un solo periodo Vigente a la vez.
+Reemplaza la regla RN-11-02 de un solo periodo Vigente en todo el
+sistema: el índice único parcial `periodo_un_solo_vigente` se quitó y la
+regla la valida Django al guardar el periodo, porque depende de
+`periodo_carrera`.
+
+### 1.3.1 `periodo_carrera`
+
+Carreras a las que aplica un periodo que no es para todas.
+
+  Campo                    Tipo PostgreSQL   Restricción / descripción
+  ------------------------ ----------------- --------------------------------------
+  `id_periodo_carrera`     BIGINT IDENTITY   PK
+  `id_periodo_academico`   BIGINT            FK a `periodo_academico`, NOT NULL, ON DELETE CASCADE
+  `id_carrera`             BIGINT            FK a `carrera`, NOT NULL
+
+UNIQUE (`id_periodo_academico`, `id_carrera`).
 
 ### 1.4 `actividad`
 
@@ -96,6 +117,83 @@ Los valores concretos están pendientes de confirmación.
   `nombre`            VARCHAR(100)      NOT NULL, UNIQUE
   `descripcion`       TEXT              NULL
   `estado`            VARCHAR(15)       NOT NULL; Activo/Inactivo
+  `orden`             SMALLINT          NOT NULL, DEFAULT 0
+
+`orden` es el orden en que el Director ve las causales al rechazar
+(decisión D7 del PO, 01/12/2026); los que ya existían quedaron numerados
+por nombre. Un tipo usado en alguna decisión no se borra: se inactiva.
+
+### 1.6 `lista_opciones`
+
+Listas desplegables que administra el ADMO desde Parametrización
+(decisión D3 del PO, 01/12/2026).
+
+  Campo                 Tipo PostgreSQL   Restricción / descripción
+  --------------------- ----------------- ---------------------------
+  `id_lista_opciones`   BIGINT IDENTITY   PK
+  `clave`               VARCHAR(60)       NOT NULL, UNIQUE
+  `nombre`              VARCHAR(100)      NOT NULL, UNIQUE
+  `id_lista_padre`      BIGINT            FK a `lista_opciones`, NULL
+
+Con `id_lista_padre`, las opciones dependen de lo que se escoja en la
+lista padre (Sector y Unidad dependen de Área).
+
+### 1.7 `opcion_lista`
+
+  Campo                 Tipo PostgreSQL   Restricción / descripción
+  --------------------- ----------------- ---------------------------
+  `id_opcion_lista`     BIGINT IDENTITY   PK
+  `id_lista_opciones`   BIGINT            FK a `lista_opciones`, NOT NULL
+  `valor`               VARCHAR(150)      NOT NULL
+  `orden`               INTEGER           NOT NULL, >= 0
+  `estado`              VARCHAR(10)       NOT NULL; Activo/Inactivo
+
+UNIQUE (`id_lista_opciones`, LOWER(`valor`)): una opción no se repite en
+su lista sin distinguir mayúsculas. Una opción Inactiva no sale en los
+formularios nuevos, pero los trámites que la tienen la conservan.
+
+### 1.8 `opcion_lista_padre`
+
+  Campo                    Tipo PostgreSQL   Restricción / descripción
+  ------------------------ ----------------- ---------------------------
+  `id`                     BIGINT IDENTITY   PK
+  `from_opcionlista_id`    BIGINT            FK a `opcion_lista` (la opción)
+  `to_opcionlista_id`      BIGINT            FK a `opcion_lista` (opción de la lista padre)
+
+Con qué opciones de la lista padre se muestra cada opción. Sin filas, se
+muestra siempre.
+
+### 1.9 `campo_formulario`
+
+Campos de los formularios de la propuesta y del informe, administrados
+por el ADMO (decisión D4 del PO, 01/12/2026).
+
+  Campo                   Tipo PostgreSQL   Restricción / descripción
+  ----------------------- ----------------- ---------------------------
+  `id_campo_formulario`   BIGINT IDENTITY   PK
+  `formulario`            VARCHAR(15)       NOT NULL; propuesta/informe
+  `clave`                 VARCHAR(60)       NOT NULL; no cambia nunca
+  `etiqueta`              VARCHAR(150)      NOT NULL
+  `ayuda`                 VARCHAR(300)      NOT NULL, DEFAULT ''
+  `tipo`                  VARCHAR(15)       NOT NULL; texto/texto_largo/lista/fecha/numero
+  `id_lista_opciones`     BIGINT            FK a `lista_opciones`; NOT NULL si el tipo es lista
+  `seccion`               VARCHAR(60)       NOT NULL
+  `orden`                 INTEGER           NOT NULL, >= 0
+  `obligatorio`           BOOLEAN           NOT NULL
+  `estado`                VARCHAR(10)       NOT NULL; Activo/Inactivo
+  `eliminado`             BOOLEAN           NOT NULL, DEFAULT FALSE
+  `fijo`                  BOOLEAN           NOT NULL; solo el título
+  `minimo_caracteres`     INTEGER           NULL
+  `columna`               VARCHAR(60)       NOT NULL, DEFAULT ''
+
+UNIQUE (`formulario`, `clave`). Los campos del BRD guardan su valor en la
+columna de siempre (`columna`) y por eso sus tipos están limitados: el
+título solo es texto corto, las fechas solo fecha, `entidad`,
+`sector_entidad` y `unidad_regional` texto corto o lista, y las demás
+columnas de texto texto corto, texto largo o lista. Los campos que agrega
+el ADMO no tienen columna y se guardan en `datos_extra[clave]` de la
+propuesta o del informe. Un campo quitado que ya tiene datos queda
+`eliminado` y deja de verse; si nadie lo había llenado, se borra la fila.
 
 ## 2. Usuarios, roles y permisos
 
@@ -279,7 +377,7 @@ UNIQUE (`id_proceso`, `id_actividad`). La primera etapa inicia En curso
 y las siguientes Pendiente, una vez que la profesora confirme el
 catálogo.
 
-## 5. Propuestas, informes y cronogramas
+## 5. Propuestas e informes
 
 ### 5.1 `propuesta`
 
@@ -320,12 +418,19 @@ catálogo.
 
   `entidad`                    VARCHAR(200)            NOT NULL
 
-  `sector_entidad`             VARCHAR(20)             NULL en Borrador;
-                                                       Público/Privado
+  `sector_entidad`             VARCHAR(150)            NULL en Borrador; opción
+                                                       de la lista «Sector de la
+                                                       entidad»
 
   `poblacion_beneficiada`      TEXT                    NOT NULL
 
   `zona`                       TEXT                    NOT NULL
+
+  `unidad_regional`            VARCHAR(150)            NOT NULL, DEFAULT ''
+
+  `datos_extra`                JSONB                   NOT NULL, DEFAULT '{}';
+                                                       respuestas de los campos
+                                                       que agrega el ADMO (D4)
 
   `area`                       TEXT                    NOT NULL
 
@@ -362,6 +467,12 @@ admiten NULL, y los campos de texto se guardan vacíos mientras no se
 diligencien. Django exige que todos estén completos antes de enviar
 (avance al 100 %).
 
+Listas desplegables (decisión D3 del PO, 01/12/2026): `zona`,
+`unidad_regional`, `area`, `sector`, `unidad` y `sector_entidad` guardan
+el texto de una opción de `opcion_lista`. Ya no hay restricción CHECK de
+`sector_entidad` (Público/Privado): los valores los administra el ADMO.
+Un valor guardado antes de las listas se conserva tal cual.
+
 Se permitirá una sola propuesta activa por proceso mediante índice único
 parcial. El periodo académico registra el periodo de creación y no
 cambia al reenviar. La plantilla usada se conserva cuando la propuesta
@@ -391,6 +502,9 @@ formulario.
 
   `recomendaciones`        TEXT                    NOT NULL
 
+  `datos_extra`            JSONB                   NOT NULL, DEFAULT '{}';
+                                                   campos que agrega el ADMO (D4)
+
   `estado`                 VARCHAR(30)             NOT NULL; mismos
                                                    estados de propuesta
 
@@ -415,23 +529,7 @@ parcial. Un nuevo informe comienza en versión 1; una corrección y
 reentrega del mismo informe incrementa `version_entrega`. El periodo de
 creación se conserva al reenviar.
 
-### 5.3 `actividad_cronograma`
-
-Registra las actividades planificadas dentro de una propuesta; no
-equivale a las etapas generales del proceso.
-
-  Campo                       Tipo PostgreSQL   Restricción / descripción
-  --------------------------- ----------------- ----------------------------
-  `id_actividad_cronograma`   BIGINT IDENTITY   PK
-  `id_propuesta`              BIGINT            FK a `propuesta`, NOT NULL
-  `nombre`                    VARCHAR(200)      NOT NULL
-  `descripcion`               TEXT              NULL
-  `fecha_inicio`              DATE              NOT NULL
-  `fecha_fin`                 DATE              NOT NULL
-  `orden`                     SMALLINT          NOT NULL
-  `responsable`               VARCHAR(200)      NULL
-
-UNIQUE (`id_propuesta`, `orden`); validar fecha_fin \>= fecha_inicio.
+La tabla `actividad_cronograma` se eliminó el 01/12/2026: el PO decidió quitar el cronograma de actividades de la propuesta.
 
 ## 6. Historiales y cargas en UP
 
@@ -487,7 +585,7 @@ verificar.
   `motivo_correccion`     TEXT              NULL
   `fecha_hora`            TIMESTAMP         NOT NULL
 
-Conserva correcciones de decisiones de UP. Se exige motivo; cuando el
+Conserva las verificaciones y las correcciones de decisiones de UP. Se exige motivo; cuando el
 resultado corregido sea Rechazado en UP, también observación para el
 estudiante. La corrección no crea un nuevo intento si el estudiante no
 volvió a cargar el documento.
@@ -611,32 +709,36 @@ permitir una sola versión vigente por plantilla.
 1.  `facultad`
 2.  `carrera`
 3.  `periodo_academico`
-4.  `actividad`
-5.  `tipo_rechazo`
-6.  `usuario`
-7.  `rol`
-8.  `permiso`
-9.  `rol_permiso`
-10. `estudiante`
-11. `director`
-12. `estudiante_carrera`
-13. `director_carrera`
-14. `proceso_trabajo_social`
-15. `proceso_actividad`
-16. `propuesta`
-17. `informe`
-18. `actividad_cronograma`
-19. `historial_estado`
-20. `cargue_up`
-21. `historial_cargue_up`
-22. `documento_extra`
-23. `notificacion`
-24. `auditoria`
-25. `parametro`
-26. `plantilla`
-27. `version_plantilla`
+4.  `periodo_carrera`
+5.  `actividad`
+6.  `tipo_rechazo`
+7.  `lista_opciones`
+8.  `opcion_lista`
+9.  `opcion_lista_padre`
+10. `campo_formulario`
+11. `usuario`
+12. `rol`
+13. `permiso`
+14. `rol_permiso`
+15. `estudiante`
+16. `director`
+17. `estudiante_carrera`
+18. `director_carrera`
+19. `proceso_trabajo_social`
+20. `proceso_actividad`
+21. `propuesta`
+22. `informe`
+23. `historial_estado`
+24. `cargue_up`
+25. `historial_cargue_up`
+26. `documento_extra`
+27. `notificacion`
+28. `auditoria`
+29. `parametro`
+30. `plantilla`
+31. `version_plantilla`
 
-**Total: 27 tablas.**
+**Total: 31 tablas.**
 
 ## 10. Observaciones para la implementación
 

@@ -19,10 +19,11 @@ from apps.propuestas.forms.aprobacion import (
     sanitizar_texto,
 )
 from apps.propuestas.models import EstadoTramite, Propuesta
+from apps.seguimiento import observaciones as obs_campos
 from apps.usuarios.models import Estado
 
 
-class AccionMasivaForm(forms.Form):
+class AccionMasivaForm(obs_campos.LimiteObservacionMixin, forms.Form):
     """Acciones en lote: Aprobar masivo, Rechazar masivo, Reactivar masivo (FA-03)."""
 
     ACCION_APROBAR = 'aprobar'
@@ -60,7 +61,7 @@ class AccionMasivaForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     def clean_propuestas_ids(self) -> list[int]:
         # Soporta tanto lista de inputs en HTML (getlist) como cadena separada por comas

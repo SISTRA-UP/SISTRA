@@ -405,6 +405,12 @@ class RechazarTests(BaseVerificacionTests):
         self.assertEqual(historial.estado_nuevo, EstadoTramite.APROBADO)
         self.assertEqual(historial.observacion, 'El archivo no es el aprobado')
 
+        # Regla 12.3: la verificación también queda en historial_cargue_up.
+        fila = HistorialCargueUp.objects.get(cargue_up=cargue)
+        self.assertEqual(fila.estado_anterior, EstadoVerificacion.PENDIENTE)
+        self.assertEqual(fila.estado_nuevo, RECHAZADO_UP)
+        self.assertEqual(fila.observacion, 'El archivo no es el aprobado')
+
     def test_tras_rechazar_el_estudiante_puede_cargar_de_nuevo(self):
         propuesta = self.crear_propuesta('recarga', nombre='Recarga Estudiante')
         self.entrar_como_director()
@@ -684,13 +690,38 @@ class CorreccionTests(BaseVerificacionTests):
 
 
 class PantallaTests(BaseVerificacionTests):
-    def test_detalle_ofrece_las_dos_decisiones_cuando_esta_pendiente(self):
+    def test_d9_campos_vacios_muestran_lo_mismo_que_sin_filtros(self):
+        self.crear_propuesta('d9a')
+        self.crear_propuesta('d9b')
+        self.entrar_como_director()
+        sin = self.client.get(self.url_lista)
+        vacios = self.client.get(self.url_lista, {'vista': 'pendientes', 'buscar': ''})
+        filas = lambda r: [str(f) for f in r.context['filas']]
+        self.assertEqual(len(filas(sin)), 2)
+        self.assertEqual(filas(vacios), filas(sin))
+        self.assertContains(sin, 'data-busqueda-en-vivo')
+        self.assertContains(sin, 'Buscar</button>')
+        nada = self.client.get(self.url_lista, {'buscar': 'nadie-se-llama-asi'})
+        self.assertContains(nada, 'No hay resultados que coincidan con la búsqueda. Borra los campos o pulsa Limpiar para ver todos.')
+
+    def test_detalle_pendiente_es_de_consulta_y_remite_a_la_lista(self):
+        # Las decisiones se registran desde los botones de la lista; el detalle no las repite.
         propuesta = self.crear_propuesta('pant')
         self.entrar_como_director()
         respuesta = self.client.get(self.url_detalle(propuesta))
         self.assertTemplateUsed(respuesta, 'cargue_up/verificacion_propuesta/detalle.html')
-        self.assertContains(respuesta, 'Confirmar Aprobado en UP')
-        self.assertContains(respuesta, 'Confirmar Rechazado en UP')
+        self.assertNotContains(respuesta, 'Confirmar Aprobado en UP')
+        self.assertNotContains(respuesta, 'Confirmar Rechazado en UP')
+        self.assertContains(respuesta, 'Registra el resultado con los botones')
+        self.assertContains(respuesta, 'Historial de cargues y verificaciones')
+
+    def test_detalle_muestra_el_formulario_si_la_decision_no_paso_la_validacion(self):
+        # Si el rechazo enviado desde la lista falla, el detalle vuelve a mostrar el formulario con el error.
+        propuesta = self.crear_propuesta('pant-error')
+        self.entrar_como_director()
+        respuesta = self.decidir(propuesta, RECHAZADO_UP, observacion='')
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertContains(respuesta, 'Confirmar Rechazado en UP', status_code=400)
 
     def test_detalle_de_una_propuesta_ya_verificado_no_ofrece_decidir(self):
         propuesta = self.crear_propuesta('pant2')
@@ -747,11 +778,15 @@ class IntegracionTests(BaseVerificacionTests):
         self.assertContains(respuesta, self.url_lista)
 
     def test_las_ventanas_de_confirmacion_quedan_fuera_del_bloque_principal(self):
-        # Dentro de <main class="vi-body"> (z-index 2) el fondo oscuro de Bootstrap tapa la ventana.
+        # Dentro de .vi-body (z-index 2) el fondo oscuro de Bootstrap tapa la ventana.
+        from apps.cargue_up.tests.html_util import clases_de_los_ancestros
+
         propuesta = self.crear_propuesta('modal')
         self.entrar_como_director()
         html = self.client.get(self.url_lista).content.decode()
-        self.assertLess(html.index('</main>'), html.index(f'id="modal-apr-{propuesta.pk}"'))
+        ancestros = clases_de_los_ancestros(html, f'modal-apr-{propuesta.pk}')
+        self.assertIsNotNone(ancestros)
+        self.assertNotIn('vi-body', ancestros)
 
 
 class CorreccionConInformeTests(BaseVerificacionTests):

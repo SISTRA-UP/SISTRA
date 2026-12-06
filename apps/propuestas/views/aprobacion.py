@@ -26,6 +26,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from apps.parametrizacion.formularios import campos_para_mostrar
+from apps.parametrizacion.models import FormularioAdministrable
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
 from apps.parametrizacion.models import TipoRechazo
@@ -60,6 +62,7 @@ from apps.propuestas.forms.aprobacion import (
 from apps.propuestas.forms.aprobacion_masiva import AccionMasivaForm
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.propuestas.services.documento_pdf import generar_pdf_propuesta
+from apps.seguimiento import observaciones as obs_campos
 from apps.seguimiento.models import HistorialEstado
 from apps.usuarios.models import Estado
 
@@ -70,6 +73,7 @@ ELEMENTOS_POR_PAGINA = 10
 PERMISO_APROBAR = 'propuesta.aprobar'
 # Estados posteriores al cargue en UP: el Director ya no puede cambiar la decisión (RN-02-04).
 ESTADOS_EN_UP = (EstadoTramite.SUBIDO_EN_UP, EstadoTramite.APROBADO_EN_UP)
+MSG_REACTIVAR_BLOQUEADO = 'Tiene otra propuesta activa.'
 MSG_BLOQUEO_REQUIERE_MODIFICACION = (
     'La propuesta espera las correcciones del estudiante; podrás decidir cuando la reenvíe.'
 )
@@ -243,6 +247,17 @@ def bandeja(request: HttpRequest) -> HttpResponse:
             )
         )
 
+    # Pedido del PO (5/12/2026): «Reactivar» sale bloqueado si el estudiante ya
+    # tiene otra propuesta activa en ese proceso (la misma regla del servidor, MSG-02-06).
+    procesos_rechazadas = {p.proceso_id for p in propuestas_pagina if p.estado == EstadoTramite.RECHAZADO}
+    procesos_con_activa = set()
+    if procesos_rechazadas:
+        procesos_con_activa = set(
+            Propuesta.objects.filter(proceso_id__in=procesos_rechazadas, archivada=False)
+            .exclude(estado=EstadoTramite.RECHAZADO)
+            .values_list('proceso_id', flat=True)
+        )
+
     limites_sem = (limite_verde, limite_amarillo)
     propuestas_con_meta = []
     for prop in propuestas_pagina:
@@ -262,10 +277,15 @@ def bandeja(request: HttpRequest) -> HttpResponse:
                 'semaforo': sem,
                 'bloqueada_reversion': bool(motivo_bloqueo),
                 'motivo_bloqueo': motivo_bloqueo,
+                'reactivar_bloqueado': (
+                    MSG_REACTIVAR_BLOQUEADO
+                    if prop.estado == EstadoTramite.RECHAZADO and prop.proceso_id in procesos_con_activa
+                    else ''
+                ),
             }
         )
 
-    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('nombre')
+    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
 
     contexto = {
         'asignacion': asignacion,
@@ -278,6 +298,8 @@ def bandeja(request: HttpRequest) -> HttpResponse:
         'propuestas_con_meta': propuestas_con_meta,
         'total_propuestas': total_filtradas,
         'tipos_rechazo': tipos_rechazo,
+        'campos_para_marcar': obs_campos.campos_para_marcar(FormularioAdministrable.PROPUESTA),
+        'max_obs': obs_campos.limite(),
         'limite_verde': limite_verde,
         'limite_amarillo': limite_amarillo,
         'limite_rojo': limite_amarillo + 1,
@@ -306,7 +328,7 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             'proceso__estudiante_carrera__carrera',
             'periodo_academico',
             'version_plantilla',
-        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo', 'cronograma'),
+        ).prefetch_related('historial__usuario', 'historial__tipo_rechazo'),
         pk=id_propuesta,
         proceso__estudiante_carrera__carrera=asignacion.carrera,
     )
@@ -331,6 +353,7 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
                 'estado_nuevo': h.estado_nuevo,
                 'tipo_rechazo': h.tipo_rechazo.nombre if h.tipo_rechazo else '',
                 'observacion': h.observacion or '',
+                'observaciones_campos': h.observaciones_campos or [],
                 'motivo_reactivacion': h.motivo_reactivacion or '',
             }
         )
@@ -365,43 +388,9 @@ def detalle_propuesta(request: HttpRequest, id_propuesta: int) -> JsonResponse:
             if propuesta.periodo_academico
             else 'No especificado'
         ),
-        'entidad': propuesta.entidad or 'No especificada',
-        'sector_entidad': propuesta.sector_entidad or 'No especificado',
-        'poblacion_beneficiada': propuesta.poblacion_beneficiada or '',
-        'justificacion': propuesta.justificacion or '',
-        'objetivos': propuesta.objetivos or '',
-        'resena_historica': propuesta.resena_historica or '',
-        'identificacion_necesidad': propuesta.identificacion_necesidad or '',
-        'referente_teorico': propuesta.referente_teorico or '',
-        'impacto_social': propuesta.impacto_social or '',
-        'identificacion_poblacion': propuesta.identificacion_poblacion or '',
-        'propuesta_social': propuesta.propuesta_social or '',
-        'zona': propuesta.zona or 'No registrada',
-        'area': propuesta.area or 'No registrada',
-        'sector': propuesta.sector or 'No registrado',
-        'unidad': propuesta.unidad or 'No registrada',
-        'fecha_inicio': (
-            propuesta.fecha_inicio.strftime('%d/%m/%Y')
-            if propuesta.fecha_inicio
-            else ''
-        ),
-        'fecha_fin': (
-            propuesta.fecha_fin.strftime('%d/%m/%Y')
-            if propuesta.fecha_fin
-            else ''
-        ),
+        # D4: los campos activos del formulario, en orden, en lugar de una clave por campo.
+        'campos': campos_para_mostrar(propuesta, FormularioAdministrable.PROPUESTA),
         'tiene_documento': True,
-        'cronograma': [
-            {
-                'orden': a.orden,
-                'nombre': a.nombre,
-                'descripcion': a.descripcion,
-                'fecha_inicio': a.fecha_inicio.strftime('%d/%m/%Y') if a.fecha_inicio else '',
-                'fecha_fin': a.fecha_fin.strftime('%d/%m/%Y') if a.fecha_fin else '',
-                'responsable': a.responsable,
-            }
-            for a in propuesta.cronograma.all()
-        ],
         'historial': historial_lista,
     }
     return JsonResponse(datos)
