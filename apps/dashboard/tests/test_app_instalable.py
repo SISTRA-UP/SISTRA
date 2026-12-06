@@ -50,3 +50,9 @@ class AppInstalable(TestCase):
         self.client.force_login(usuario)
         self.assertEqual(self.client.get(reverse('dashboard:manifiesto')).status_code, 200)
         self.assertEqual(self.client.get(reverse('dashboard:service_worker')).status_code, 200)
+
+    def test_el_login_trae_la_ayuda_para_iphone_escondida(self):
+        # Sale solo en iPhone, por JavaScript; en el HTML llega escondida.
+        respuesta = self.client.get(reverse('usuarios:login'))
+        self.assertContains(respuesta, 'id="ayudaIphone" role="note" hidden')
+        self.assertContains(respuesta, 'Agregar a inicio')

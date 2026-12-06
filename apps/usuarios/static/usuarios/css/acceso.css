@@ -70,3 +70,10 @@
   .acceso .lema h1 { font-size: 34px; }
   .acceso .sello img { width: 72px; }
 }
+
+/* Ayuda para instalar SISTRA-UP en el iPhone (pedido del PO, 6/12/2026). */
+.acceso .ayuda-iphone { margin: 20px auto 0; max-width: 400px; width: 100%; display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: #FFFFFF; border: 1px solid var(--acceso-borde, #E3E6EC); border-left: 4px solid var(--acceso-rojo, #AD3333); border-radius: 6px; font-size: 13px; line-height: 1.45; color: var(--acceso-texto, #1F2430); }
+.acceso .ayuda-iphone[hidden] { display: none; }
+.acceso .ayuda-iphone svg { flex: none; margin-top: 1px; color: var(--acceso-rojo, #AD3333); }
+.acceso .ayuda-iphone span { flex: 1; }
+.acceso .ayuda-iphone__cerrar { flex: none; border: 0; background: none; font-size: 20px; line-height: 1; padding: 0 2px; color: var(--acceso-texto-suave, #4B5263); cursor: pointer; }
