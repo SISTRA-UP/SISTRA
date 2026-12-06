@@ -505,7 +505,11 @@ class PaginasDeError(BaseRoles):
                 # Bootstrap se enlaza una sola vez, en base.html, y no se
                 # añade ninguna otra hoja de estilos.
                 self.assertEqual(html.count('bootstrap@5.3.3/dist/css'), 1)
-                esperado_links = 1 if plantilla == '500.html' else 2
+                # base.html trae 4 <link> fijos (los 2 preconnect y la hoja de
+                # IBM Plex Sans de Google Fonts, más Bootstrap) y sistra.css,
+                # que 500.html no carga.
+                self.assertEqual(html.count('fonts.googleapis.com/css2'), 1)
+                esperado_links = 4 if plantilla == '500.html' else 5
                 self.assertEqual(html.count('<link'), esperado_links)
 
 

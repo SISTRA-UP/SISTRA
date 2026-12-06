@@ -65,14 +65,14 @@
         </table>
     </div>
     <p class="sis-sub mt-3 mb-1">
-        Solo se puede quitar un periodo que no tenga propuestas ni informes; los demás se cierran desde «Editar».
+        Solo se puede quitar un periodo que no tenga propuestas ni informes; los demás se cierran con el botón Editar.
     </p>
     <p class="sis-sub mb-0">
         Una carrera sin periodo vigente no puede recibir propuestas. Hoy:
         {% for c in carreras_sin_periodo %}{{ c.nombre }}{% if not forloop.last %}, {% endif %}{% empty %}todas las carreras tienen periodo{% endfor %}.
     </p>
     {% else %}
-    <p class="sis-sub mb-0">Todavía no hay periodos. Cree el primero con «Nuevo periodo».</p>
+    <p class="sis-sub mb-0">Todavía no hay periodos. Cree el primero con el botón Nuevo periodo.</p>
     {% endif %}
 </section>
 {% endblock %}

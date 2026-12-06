@@ -45,7 +45,7 @@ class CrearActividadView(ParametrizarRequeridoMixin, View):
                 detalle=f'Nombre: {actividad.nombre}, Orden: {actividad.orden}, Obligatoria: {actividad.obligatoria}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Etapa «{actividad.nombre}» creada correctamente.')
+            messages.success(request, f'La etapa {actividad.nombre} se creó correctamente.')
         else:
             errores = ' '.join(e for errs in form.errors.values() for e in errs)
             messages.error(request, f'No se pudo crear la etapa: {errores}')
@@ -80,7 +80,7 @@ class EditarActividadView(ParametrizarRequeridoMixin, View):
                 detalle=f'Nombre: {actividad.nombre}, Orden: {actividad.orden}, Estado: {actividad.estado}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Etapa «{actividad.nombre}» actualizada correctamente.')
+            messages.success(request, f'La etapa {actividad.nombre} se actualizó correctamente.')
             return redirect('parametrizacion:estados')
         return render(request, self.template_name, {
             **contexto_menu(request.user),
@@ -106,11 +106,11 @@ class EliminarActividadView(ParametrizarRequeridoMixin, View):
                 detalle=f'Etapa eliminada: {nombre}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Etapa «{nombre}» eliminada correctamente.')
+            messages.success(request, f'La etapa {nombre} se eliminó correctamente.')
         except models.ProtectedError:
             messages.error(
                 request,
-                f'No se puede eliminar la etapa «{nombre}» porque tiene registros asociados. '
+                f'No se puede eliminar la etapa {nombre} porque tiene registros asociados. '
                 'Puede cambiar su estado a Inactivo desde Editar.'
             )
         return redirect('parametrizacion:estados')
@@ -134,7 +134,7 @@ class CrearTipoRechazoView(ParametrizarRequeridoMixin, View):
                 detalle=f'Nombre: {tipo.nombre}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Tipo de rechazo «{tipo.nombre}» creado correctamente.')
+            messages.success(request, f'El tipo de rechazo {tipo.nombre} se creó correctamente.')
         else:
             errores = ' '.join(e for errs in form.errors.values() for e in errs)
             messages.error(request, f'No se pudo crear el tipo de rechazo: {errores}')
@@ -169,7 +169,7 @@ class EditarTipoRechazoView(ParametrizarRequeridoMixin, View):
                 detalle=f'Nombre: {tipo.nombre}, Estado: {tipo.estado}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Tipo de rechazo «{tipo.nombre}» actualizado correctamente.')
+            messages.success(request, f'El tipo de rechazo {tipo.nombre} se actualizó correctamente.')
             return redirect('parametrizacion:estados')
         return render(request, self.template_name, {
             **contexto_menu(request.user),
@@ -195,7 +195,7 @@ class EliminarTipoRechazoView(ParametrizarRequeridoMixin, View):
                 detalle=f'Tipo de rechazo eliminado: {nombre}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Tipo de rechazo «{nombre}» eliminado correctamente.')
+            messages.success(request, f'El tipo de rechazo {nombre} se eliminó correctamente.')
         except models.ProtectedError:
             usos = HistorialEstado.objects.filter(tipo_rechazo=tipo).count()
             messages.error(

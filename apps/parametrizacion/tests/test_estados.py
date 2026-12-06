@@ -144,7 +144,7 @@ class EstadosViewTests(TestCase):
             'estado': 'Activo',
         }, follow=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Ya existe un tipo de rechazo con el nombre')
+        self.assertContains(resp, 'Ya existe un tipo de rechazo llamado')
 
     def test_editar_tipo_rechazo(self):
         tipo = TipoRechazo.objects.create(

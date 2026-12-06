@@ -21,9 +21,9 @@ NOMBRE_MARCADOS = 'campos_marcados'
 PREFIJO = 'obs_campo_'
 
 MSG_SIN_OBSERVACIONES = 'Marca al menos un campo y escribe su observación, o escribe una observación general.'
-MSG_CAMPO_CORTO = 'La observación de «{campo}» debe tener al menos {minimo} caracteres.'
-MSG_CAMPO_LARGO = 'La observación de «{campo}» supera el máximo de {maximo} caracteres.'
-MSG_CAMPO_HTML = 'La observación de «{campo}»: ' + MSG_SIN_HTML[0].lower() + MSG_SIN_HTML[1:]
+MSG_CAMPO_CORTO = 'La observación del campo {campo} debe tener al menos {minimo} caracteres.'
+MSG_CAMPO_LARGO = 'La observación del campo {campo} supera el máximo de {maximo} caracteres.'
+MSG_CAMPO_HTML = 'La observación del campo {campo}: ' + MSG_SIN_HTML[0].lower() + MSG_SIN_HTML[1:]
 
 
 def limite():

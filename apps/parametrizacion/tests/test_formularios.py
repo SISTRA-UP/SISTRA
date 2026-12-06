@@ -52,8 +52,8 @@ class FormularioPropuestaTests(BaseMontajeTestCase):
         if obligatorio:
             datos['nuevo-obligatorio'] = 'on'
         respuesta = self.client.post(reverse('parametrizacion:campo_nuevo'), datos, follow=True)
-        self.assertContains(respuesta, 'Se agregó «Tipo de entidad» al formulario de Propuesta.')
-        self.assertContains(respuesta, 'Se creó la lista «Tipo de entidad»: agrega sus opciones en Listas desplegables.')
+        self.assertContains(respuesta, 'Se agregó el campo Tipo de entidad al formulario de Propuesta.')
+        self.assertContains(respuesta, 'Se creó la lista Tipo de entidad: agrega sus opciones en Listas desplegables.')
         lista = ListaOpciones.objects.get(nombre='Tipo de entidad')
         for orden, valor in enumerate(('Fundación', 'Colegio', 'Alcaldía'), start=1):
             OpcionLista.objects.create(lista=lista, valor=valor, orden=orden)
@@ -154,7 +154,7 @@ class FormularioPropuestaTests(BaseMontajeTestCase):
         respuesta = self.client.post(url, {**base, 'nuevo-etiqueta': 'Zona', 'nuevo-tipo': 'lista', 'nuevo-lista': '__nueva'}, follow=True)
         self.assertContains(respuesta, 'Ya hay un campo con ese nombre en este formulario.')
         respuesta = self.client.post(url, {**base, 'nuevo-etiqueta': 'Unidad regional 2', 'nuevo-tipo': 'lista', 'nuevo-lista': '__nueva'}, follow=True)
-        self.assertContains(respuesta, 'Se creó la lista «Unidad regional 2»')
+        self.assertContains(respuesta, 'Se creó la lista Unidad regional 2')
         ListaOpciones.objects.create(clave='zz', nombre='Otra lista')
         respuesta = self.client.post(url, {**base, 'nuevo-etiqueta': 'Otra lista', 'nuevo-tipo': 'lista', 'nuevo-lista': '__nueva'}, follow=True)
         self.assertContains(respuesta, 'Ya existe una lista llamada “Otra lista”. Escógela en la lista de arriba.')

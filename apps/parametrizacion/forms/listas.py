@@ -35,7 +35,7 @@ class NuevaListaForm(forms.Form):
         if _ETIQUETA_HTML.search(nombre):
             raise forms.ValidationError(MSG_SIN_HTML)
         if ListaOpciones.objects.filter(nombre__iexact=nombre).exists():
-            raise forms.ValidationError(f'Ya existe la lista «{nombre}».')
+            raise forms.ValidationError(f'Ya existe una lista llamada {nombre}.')
         clave = slugify(nombre).replace('-', '_')[:60]
         if not clave:
             raise forms.ValidationError('Escribe un nombre con letras o números.')

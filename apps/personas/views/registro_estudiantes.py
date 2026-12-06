@@ -91,7 +91,7 @@ def _verificar_carrera_de_la_fila(valor, carrera):
         esperados.add(carrera.codigo.strip().lower())
     if sin_tildes(valor).lower() not in esperados:
         raise FilaInvalida(
-            f'La carrera «{valor}» no es la que diriges ({carrera.nombre}).'
+            f'La carrera {valor} no es la que diriges ({carrera.nombre}).'
         )
 
 
