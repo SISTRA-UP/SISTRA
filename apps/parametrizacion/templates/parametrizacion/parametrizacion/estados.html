@@ -65,8 +65,8 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <div class="btn-group btn-group-sm" role="group">
-                            <a class="btn btn-outline-secondary"
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
                                href="{% url 'parametrizacion:actividad_editar' actividad.pk %}">
                                 Editar
                             </a>
@@ -74,7 +74,7 @@
                                   data-confirmar="¿Eliminar la etapa «{{ actividad.nombre }}»?"
                                   data-confirmar-titulo="Eliminar etapa" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
                                     Eliminar
                                 </button>
                             </form>
@@ -142,8 +142,8 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <div class="btn-group btn-group-sm" role="group">
-                            <a class="btn btn-outline-secondary"
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
                                href="{% url 'parametrizacion:rechazo_editar' tipo.pk %}">
                                 Editar
                             </a>
@@ -151,7 +151,7 @@
                                   data-confirmar="¿Eliminar el tipo de rechazo «{{ tipo.nombre }}»?"
                                   data-confirmar-titulo="Eliminar tipo de rechazo" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
-                                <button type="submit" class="btn btn-outline-danger">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
                                     Eliminar
                                 </button>
                             </form>

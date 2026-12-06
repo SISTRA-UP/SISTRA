@@ -68,8 +68,10 @@
                     <td>Se arma sola con Formularios › Propuesta · {{ guias_propuesta|length }} campos</td>
                     <td><span class="badge bg-success">Activo</span></td>
                     <td class="text-end text-nowrap">
-                        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalVerCampos">Ver campos</button>
-                        <a class="btn btn-sm btn-outline-primary ms-1" href="{% url 'parametrizacion:plantilla_propuesta_estudiante' %}">Descargar</a>
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalVerCampos">Ver campos</button>
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'parametrizacion:plantilla_propuesta_estudiante' %}">Descargar</a>
+                        </div>
                     </td>
                 </tr>
                 {% for plantilla in plantillas %}
@@ -95,14 +97,16 @@
                         {% endif %}
                     </td>
                     <td class="text-end">
-                        <a class="btn btn-sm btn-outline-secondary"
-                           href="{% url 'parametrizacion:documentos_editar' plantilla.pk %}">
-                            Editar
-                        </a>
-                        <a class="btn btn-sm btn-outline-primary ms-1"
-                           href="{% url 'parametrizacion:documentos_version' plantilla.pk %}">
-                            Subir versión
-                        </a>
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
+                               href="{% url 'parametrizacion:documentos_editar' plantilla.pk %}">
+                                Editar
+                            </a>
+                            <a class="btn btn-sm btn-outline-primary"
+                               href="{% url 'parametrizacion:documentos_version' plantilla.pk %}">
+                                Subir versión
+                            </a>
+                        </div>
                     </td>
                 </tr>
                 {% endwith %}
