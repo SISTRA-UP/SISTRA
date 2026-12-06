@@ -39,7 +39,16 @@
             </dl>
         </section>
 
-        {% if pendiente %}
+        {# El detalle es de consulta: Aprobado/Rechazado en UP se registran desde los botones de la lista. #}
+        {# Las tarjetas solo vuelven si una decisión enviada desde la lista no pasó la validación, para mostrar el error. #}
+        {% if pendiente and not formulario_decision %}
+        <div class="vi-card p-4 mb-4 vi-muted" role="status">
+            Registra el resultado con los botones <strong>Aprobado en UP</strong> o <strong>Rechazado en UP</strong>
+            de la lista <a href="{% url 'cargue_up:verificacion_propuesta' %}">Cargues por verificar</a>.
+        </div>
+        {% endif %}
+
+        {% if pendiente and formulario_decision %}
         <section class="row g-3 mb-4" aria-label="Registrar verificación">
             <div class="col-md-6">
                 <div class="vi-card h-100 p-4">

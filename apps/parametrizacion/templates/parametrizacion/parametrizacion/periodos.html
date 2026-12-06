@@ -52,7 +52,8 @@
                               title="Tiene propuestas o informes: no se puede quitar. Puedes cerrarlo desde Editar.">En uso</span>
                         {% else %}
                         <form method="post" action="{% url 'parametrizacion:periodo_eliminar' p.pk %}"
-                              onsubmit="return confirm('¿Quitar el periodo {{ p.nombre|escapejs }}?{% if p.estado == 'Vigente' %} Está vigente: sus carreras quedarán sin periodo y no podrán recibir propuestas.{% endif %}');">
+                              data-confirmar="¿Quitar el periodo {{ p.nombre }}?{% if p.estado == 'Vigente' %} Está vigente: sus carreras quedarán sin periodo y no podrán recibir propuestas.{% endif %}"
+                              data-confirmar-titulo="Quitar periodo académico" data-confirmar-boton="Sí, quitar">
                             {% csrf_token %}
                             <button type="submit" class="btn btn-sm sis-btn-quitar">Quitar</button>
                         </form>

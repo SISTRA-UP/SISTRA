@@ -134,17 +134,23 @@
 
 {# 2. Modal: Confirmación de Decisión Individual (Aprobar, Modificar, Rechazar) #}
 <div class="modal fade" id="modal-decision" tabindex="-1" aria-labelledby="dec-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" id="dec-dialogo" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" id="form-decision" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" id="dec-dialogo" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" id="form-decision">
                 {% csrf_token %}
                 <input type="hidden" name="nuevo_estado" id="dec-nuevo-estado" value="">
                 {# Versión vista al abrir la bandeja: detecta pestañas desactualizadas (SIS-54) #}
                 <input type="hidden" name="fecha_actualizacion" id="dec-version" value="">
 
-                <h2 id="dec-titulo">Confirmar Aprobación de Propuesta(s)</h2>
-                <div class="s" id="dec-subtitulo">Cargando propuesta...</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="dec-titulo">Aprobar propuesta</h2>
+                        <span class="sistra-modal-subtitulo" id="dec-subtitulo">Cargando propuesta...</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
 
+                <div class="modal-body w">
                 {# Banner contextual informativo #}
                 <div class="i iv" id="dec-banner">
                     La propuesta pasará al proceso de cargue al sistema UP y se notificará al estudiante.
@@ -176,15 +182,15 @@
                 {# Contador de caracteres (máximo de Parametrización) #}
                 <div class="n" id="dec-contador">0 / {{ max_obs }}</div>
 
-                {# Botones Cancelar y Confirmar #}
                 {# Aviso mientras se procesa (anti doble clic, EX-01) #}
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal" id="btn-cancelar-decision">Cancelar</button>
-                    <button type="submit" class="b v" id="btn-confirmar-decision">Confirmar Aprobación</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal" id="btn-cancelar-decision">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-decision">Confirmar aprobación</button>
                 </div>
             </form>
         </div>
@@ -193,14 +199,20 @@
 
 {# 3. Modal: Reactivación Individual (RG-04 / EX-02) #}
 <div class="modal fade" id="modal-reactivar" tabindex="-1" aria-labelledby="rea-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" id="form-reactivar" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" id="form-reactivar">
                 {% csrf_token %}
-                <h2 id="rea-titulo">Confirmar Reactivación de Propuesta</h2>
-                <div class="s" id="rea-subtitulo">Cargando propuesta...</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="rea-titulo">Reactivar propuesta</h2>
+                        <span class="sistra-modal-subtitulo" id="rea-subtitulo">Cargando propuesta...</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
 
-                <div class="i ib" style="background: #E4EAF8; color: #1B3A8A; border: 1px solid #1B3A8A;">
+                <div class="modal-body w">
+                <div class="i ib">
                     Se verificó que el estudiante no tiene otra propuesta ni informe activo. La propuesta retornará a En revisión conservando su conteo previo en el semáforo (<span id="rea-dias">--</span> días) y quedará registrada en auditoría.
                 </div>
 
@@ -220,10 +232,11 @@
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="b p" id="btn-confirmar-reactivar">Confirmar Reactivación</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-reactivar">Confirmar reactivación</button>
                 </div>
             </form>
         </div>
@@ -232,15 +245,22 @@
 
 {# 4. Modal: Acciones Masivas (Aprobar Masivo, Rechazar Masivo, Reactivar Masivo) #}
 <div class="modal fade" id="modal-masivo" tabindex="-1" aria-labelledby="mas-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <form method="post" action="{% url 'propuestas:accion_masiva' %}" id="form-masivo" class="w" style="width: 100%;">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <form method="post" action="{% url 'propuestas:accion_masiva' %}" id="form-masivo">
                 {% csrf_token %}
                 <input type="hidden" name="accion" id="mas-accion" value="">
                 <div id="mas-contenedor-ids"></div>
 
-                <h2 id="mas-titulo">Confirmar Acción Masiva</h2>
-                <div class="s" id="mas-subtitulo">0 propuestas seleccionadas</div>
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title" id="mas-titulo">Acción masiva</h2>
+                        <span class="sistra-modal-subtitulo" id="mas-subtitulo">0 propuestas seleccionadas</span>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body w">
 
                 <div class="i iv" id="mas-banner">
                     Se procesarán las propuestas seleccionadas.
@@ -271,10 +291,11 @@
                 <div class="i ib" data-procesando style="display: none;">
                     Procesando solicitud... Por favor espere, la transacción ya se encuentra en ejecución.
                 </div>
+                </div>
 
-                <div class="f">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="b v" id="btn-confirmar-masivo">Confirmar</button>
+                <div class="modal-footer">
+                    <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="submit" class="sistra-btn-confirmar" id="btn-confirmar-masivo">Confirmar</button>
                 </div>
             </form>
         </div>
@@ -283,16 +304,19 @@
 
 {# 5. Modal: Bloqueo de Reversión (EX-05 / MSG-14) #}
 <div class="modal fade" id="modal-bloqueo" tabindex="-1" aria-labelledby="bloq-titulo" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered" style="max-width: 440px;">
-        <div class="modal-content" style="border: none; border-radius: 12px; box-shadow: 0 10px 30px rgba(20,24,40,.25);">
-            <div class="w" style="width: 100%; background: #FBE3E0; border: 1px solid #B42318; color: #8E1C12;">
-                <div class="cd" style="font-weight: 600; font-size: 14px; margin-bottom: 4px;" id="bloq-titulo">MSG-14 · Error de regla de negocio</div>
-                <div style="font-size: 13px; line-height: 1.5;" id="bloq-mensaje">
+    <div class="modal-dialog modal-dialog-centered" style="max-width: 480px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="bloq-titulo">No se puede cambiar esta propuesta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="i ir" id="bloq-mensaje">
                     No es posible modificar ni rechazar esta propuesta porque el estudiante ya notificó su cargue oficial en el sistema de la UP (estado 'Cargado en UP') o ya inició el montaje de su informe final de trabajo social.
                 </div>
-                <div style="margin-top: 12px; text-align: right;">
-                    <button type="button" class="b g" data-bs-dismiss="modal">Cerrar</button>
-                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cerrar</button>
             </div>
         </div>
     </div>

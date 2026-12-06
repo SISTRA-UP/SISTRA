@@ -11,9 +11,9 @@
         {% for error in errores_observacion %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
     </div>
     {% endif %}
-    <div class="d-flex gap-2 justify-content-end">
-        {% if cancelar_modal %}<button type="button" class="btn btn-vi-ghost" data-bs-dismiss="modal">Cancelar</button>{% endif %}
-        <button type="submit" class="btn {% if resultado == rechazo %}btn-vi-red{% else %}btn-vi-navy{% endif %}">
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+        {% if cancelar_modal %}<button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Cancelar</button>{% endif %}
+        <button type="submit" class="sistra-btn-confirmar">
             {% if resultado == rechazo %}Confirmar Rechazado en UP{% else %}Confirmar Aprobado en UP{% endif %}
         </button>
     </div>

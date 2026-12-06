@@ -840,6 +840,55 @@ class AvisosDashboardTests(DashboardVistasTests):
         aviso.refresh_from_db()
         self.assertIsNotNone(aviso.fecha_lectura)
 
+    def _crear_informe(self, estado):
+        propuesta = self._crear_propuesta()
+        propuesta.estado = EstadoTramite.APROBADO_EN_UP
+        propuesta.save(update_fields=['estado'])
+        return Informe.objects.create(
+            propuesta=propuesta,
+            periodo_academico=propuesta.periodo_academico,
+            codigo='INF-AVISO-1',
+            estado=estado,
+        )
+
+    def test_el_aviso_de_informe_aprobado_lleva_al_estudiante_al_cargue_del_informe(self):
+        informe = self._crear_informe(EstadoTramite.APROBADO)
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante_user,
+            informe=informe,
+            tipo='Cambio de estado',
+            mensaje='Tu informe fue aprobado.',
+        )
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.post(
+            reverse('dashboard:abrir_notificacion', args=[aviso.pk])
+        )
+
+        self.assertRedirects(
+            respuesta, reverse('cargue_up:aviso_informe'), fetch_redirect_response=False
+        )
+        aviso.refresh_from_db()
+        self.assertIsNotNone(aviso.fecha_lectura)
+
+    def test_el_aviso_de_informe_en_revision_sigue_llevando_al_inicio(self):
+        informe = self._crear_informe(EstadoTramite.EN_REVISION)
+        aviso = Notificacion.objects.create(
+            usuario=self.estudiante_user,
+            informe=informe,
+            tipo='Cambio de estado',
+            mensaje='Tu informe está en revisión.',
+        )
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.post(
+            reverse('dashboard:abrir_notificacion', args=[aviso.pk])
+        )
+
+        self.assertRedirects(
+            respuesta, reverse('dashboard:inicio'), fetch_redirect_response=False
+        )
+
     def test_el_aviso_de_propuesta_en_revision_sigue_llevando_al_inicio(self):
         propuesta = self._crear_propuesta()
         aviso = Notificacion.objects.create(

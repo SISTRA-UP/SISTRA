@@ -99,7 +99,8 @@
                   {% endif %}
                   {% if perms.usuario.editar and usuario.requiere_cambio_contrasena %}
                     <form method="post" action="{% url 'usuarios:usuario_reenviar' usuario.pk %}"
-                          onsubmit="return confirm('¿Enviarle una contraseña temporal nueva a {{ usuario.nombre|escapejs }}? La anterior deja de servir.');">
+                          data-confirmar="¿Enviarle una contraseña temporal nueva a {{ usuario.nombre }}? La anterior deja de servir."
+                          data-confirmar-titulo="Reenviar credenciales" data-confirmar-boton="Sí, reenviar">
                       {% csrf_token %}
                       <button type="submit" class="btn btn-sm btn-outline-secondary">
                         Reenviar credenciales
@@ -108,7 +109,8 @@
                   {% endif %}
                   {% if perms.usuario.eliminar and usuario.pk != request.user.pk and not usuario.tiene_perfil %}
                     <form method="post" action="{% url 'usuarios:usuario_eliminar' usuario.pk %}"
-                          onsubmit="return confirm('¿Eliminar a {{ usuario.nombre|escapejs }}? Si tiene información registrada, el sistema lo impedirá y podrás inactivarlo.');">
+                          data-confirmar="¿Eliminar a {{ usuario.nombre }}? Si tiene información registrada, el sistema lo impedirá y podrás inactivarlo."
+                          data-confirmar-titulo="Eliminar usuario" data-confirmar-boton="Sí, eliminar">
                       {% csrf_token %}
                       <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
                     </form>
