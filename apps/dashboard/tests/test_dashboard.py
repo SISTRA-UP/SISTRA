@@ -527,14 +527,16 @@ class DashboardIntegracionTests(TestCase):
             respuesta.context['inscripcion_actual'].carrera,
             segunda_carrera,
         )
-        self.assertContains(respuesta, 'Cambiar de carrera')
+        # Pedido del PO (5/12/2026): el botón está arriba, en la barra.
+        self.assertContains(respuesta, 'Cambiar carrera')
+        self.assertContains(respuesta, 'id="sistraCambiarCarrera"')
 
     def test_estudiante_con_una_carrera_entra_directo_y_no_ve_cambio(self):
         self.client.force_login(self.estudiante_user)
         respuesta = self.client.get(reverse('dashboard:estudiante'))
         self.assertEqual(respuesta.status_code, 200)
         self.assertEqual(respuesta.context['inscripcion_actual'].pk, self.inscripcion.pk)
-        self.assertNotContains(respuesta, 'Cambiar de carrera')
+        self.assertNotContains(respuesta, 'Cambiar carrera')
 
     def test_carrera_elegida_inactivada_obliga_a_elegir_de_nuevo(self):
         segunda_carrera = Carrera.objects.create(
@@ -732,6 +734,42 @@ class AvisosDashboardTests(DashboardVistasTests):
         )
         self.assertContains(respuesta, '>Abrir</button>')
 
+    # --- Pedido del PO (5/12/2026): la campana borra avisos ---
+
+    def test_borrar_una_notificacion_solo_borra_la_propia(self):
+        mia = Notificacion.objects.create(usuario=self.director_user, tipo='Nueva propuesta', mensaje='Mía.')
+        ajena = Notificacion.objects.create(usuario=self.estudiante_user, tipo='Aviso', mensaje='Ajena.')
+        self.client.force_login(self.director_user)
+        self.client.post(reverse('dashboard:borrar_notificacion', args=[mia.pk]))
+        self.client.post(reverse('dashboard:borrar_notificacion', args=[ajena.pk]))
+        self.assertFalse(Notificacion.objects.filter(pk=mia.pk).exists())
+        self.assertTrue(Notificacion.objects.filter(pk=ajena.pk).exists())
+
+    def test_borrar_todas_deja_las_de_otros(self):
+        Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Uno.')
+        Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Dos.')
+        Notificacion.objects.create(usuario=self.estudiante_user, tipo='Aviso', mensaje='Otro.')
+        self.client.force_login(self.director_user)
+        self.client.post(reverse('dashboard:borrar_notificaciones'))
+        self.assertFalse(Notificacion.objects.filter(usuario=self.director_user).exists())
+        self.assertEqual(Notificacion.objects.filter(usuario=self.estudiante_user).count(), 1)
+
+    def test_borrar_no_acepta_get(self):
+        aviso = Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Uno.')
+        self.client.force_login(self.director_user)
+        respuesta = self.client.get(reverse('dashboard:borrar_notificacion', args=[aviso.pk]))
+        self.assertEqual(respuesta.status_code, 405)
+        self.assertTrue(Notificacion.objects.filter(pk=aviso.pk).exists())
+
+    def test_borrar_no_vuelve_a_otro_sitio(self):
+        aviso = Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Uno.')
+        self.client.force_login(self.director_user)
+        respuesta = self.client.post(
+            reverse('dashboard:borrar_notificacion', args=[aviso.pk]),
+            HTTP_REFERER='https://otro-sitio.example/robar',
+        )
+        self.assertNotIn('otro-sitio', respuesta['Location'])
+
     def test_las_notificaciones_se_abren_desde_la_barra_en_otras_pantallas(self):
         aviso = Notificacion.objects.create(
             usuario=self.director_user,
@@ -741,13 +779,13 @@ class AvisosDashboardTests(DashboardVistasTests):
         self.client.force_login(self.director_user)
 
         inicio = self.client.get(reverse('dashboard:inicio'), follow=True)
-        # Un solo botón de notificaciones: el de la barra superior.
-        self.assertContains(inicio, 'data-bs-target="#sistraNotificaciones"', count=1)
+        # Un solo botón de notificaciones: la campana de la barra superior.
+        self.assertContains(inicio, 'id="sistraNotificacionesBtn"', count=1)
         self.assertNotContains(inicio, 'sistra14-notificaciones')
 
         otra = self.client.get(reverse('propuestas:aprobacion'))
         self.assertEqual(otra.status_code, 200)
-        self.assertContains(otra, 'id="sistraNotificaciones"')
+        self.assertContains(otra, 'id="sistraNotificacionesPanel"')
         self.assertContains(otra, aviso.mensaje)
         self.assertContains(
             otra,

@@ -73,6 +73,7 @@ ELEMENTOS_POR_PAGINA = 10
 PERMISO_APROBAR = 'propuesta.aprobar'
 # Estados posteriores al cargue en UP: el Director ya no puede cambiar la decisión (RN-02-04).
 ESTADOS_EN_UP = (EstadoTramite.SUBIDO_EN_UP, EstadoTramite.APROBADO_EN_UP)
+MSG_REACTIVAR_BLOQUEADO = 'Tiene otra propuesta activa.'
 MSG_BLOQUEO_REQUIERE_MODIFICACION = (
     'La propuesta espera las correcciones del estudiante; podrás decidir cuando la reenvíe.'
 )
@@ -246,6 +247,17 @@ def bandeja(request: HttpRequest) -> HttpResponse:
             )
         )
 
+    # Pedido del PO (5/12/2026): «Reactivar» sale bloqueado si el estudiante ya
+    # tiene otra propuesta activa en ese proceso (la misma regla del servidor, MSG-02-06).
+    procesos_rechazadas = {p.proceso_id for p in propuestas_pagina if p.estado == EstadoTramite.RECHAZADO}
+    procesos_con_activa = set()
+    if procesos_rechazadas:
+        procesos_con_activa = set(
+            Propuesta.objects.filter(proceso_id__in=procesos_rechazadas, archivada=False)
+            .exclude(estado=EstadoTramite.RECHAZADO)
+            .values_list('proceso_id', flat=True)
+        )
+
     limites_sem = (limite_verde, limite_amarillo)
     propuestas_con_meta = []
     for prop in propuestas_pagina:
@@ -265,6 +277,11 @@ def bandeja(request: HttpRequest) -> HttpResponse:
                 'semaforo': sem,
                 'bloqueada_reversion': bool(motivo_bloqueo),
                 'motivo_bloqueo': motivo_bloqueo,
+                'reactivar_bloqueado': (
+                    MSG_REACTIVAR_BLOQUEADO
+                    if prop.estado == EstadoTramite.RECHAZADO and prop.proceso_id in procesos_con_activa
+                    else ''
+                ),
             }
         )
 

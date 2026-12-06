@@ -299,7 +299,7 @@ class DescargaPlantillaCsvEstudiantesView(PermissionRequiredMixin, View):
 
     Accesible a quien tenga `estudiante.cargar_csv` (Director y ADMO).
     Si no hay versión vigente cargada, devuelve un CSV básico con las
-    columnas acordadas con SISTRA-10 (nombre, cedula, correo, carrera).
+    columnas nombre, cedula y correo (la carrera es la del Director).
     URL: parametrizacion:plantilla_csv_estudiantes
     """
     permission_required = 'estudiante.cargar_csv'
@@ -322,7 +322,7 @@ class DescargaPlantillaCsvEstudiantesView(PermissionRequiredMixin, View):
         response = HttpResponse(content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = 'attachment; filename="plantilla_estudiantes.csv"'
         writer = csv.writer(response)
-        writer.writerow(['nombre', 'cedula', 'correo', 'carrera'])
+        writer.writerow(['nombre', 'cedula', 'correo'])
         return response
 
 

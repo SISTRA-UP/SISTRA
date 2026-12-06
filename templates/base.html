@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
 
     <title>{% block titulo %}SISTRA-UP{% endblock %}</title>
+    {# Escudo de la Universidad en la pestaña (pedido del PO, 5/12/2026). #}
+    <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'img/favicon-180.png' %}">
 
     {# Una sola letra para todos los roles: IBM Plex Sans (la usa sistra.css en body). #}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,21 +77,65 @@
         <!-- Derecha: notificaciones + usuario + cierre de sesión POST con CSRF -->
         <div class="d-flex align-items-center gap-2 gap-md-3">
 
-            {% block campana %}
-            <!-- Abre la ventana de notificaciones (está al final del body) -->
-            <button
-                type="button"
-                class="sistra-topbar__btn sistra-topbar__btn--ghost"
-                id="sistraNotificacionesBtn"
-                data-bs-toggle="modal"
-                data-bs-target="#sistraNotificaciones"
-                aria-label="Notificaciones: {{ campana_total|default:0 }} sin leer"
-            >
-                <span class="d-none d-sm-inline">Notificaciones</span>
-                <span class="badge rounded-pill {% if campana_total %}sistra-notif-count{% else %}bg-light text-dark{% endif %}">
-                    {{ campana_total|default:0 }}
-                </span>
+            {% block cambiar_carrera %}
+            {% if carreras_estudiante %}
+            <button type="button" class="sistra-topbar__btn sistra-topbar__btn--carrera" data-bs-toggle="modal" data-bs-target="#sistraCambiarCarrera">
+                Cambiar carrera
             </button>
+            {% endif %}
+            {% endblock %}
+
+            {% block campana %}
+            {% comment %}Campana (pedido del PO, 5/12/2026): solo el icono; al pulsarla se despliega
+               el listado debajo y se cierra con la X o con otro clic en la campana.{% endcomment %}
+            <div class="sistra-campana">
+                <button
+                    type="button"
+                    class="sistra-campana__boton"
+                    id="sistraNotificacionesBtn"
+                    aria-expanded="false"
+                    aria-controls="sistraNotificacionesPanel"
+                    aria-label="Notificaciones: {{ campana_total|default:0 }} sin leer"
+                >
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                    {% if campana_total %}<span class="sistra-campana__numero">{{ campana_total }}</span>{% endif %}
+                </button>
+                <div class="sistra-campana__panel" id="sistraNotificacionesPanel" role="dialog" aria-labelledby="sistraNotificacionesLabel" hidden>
+                    <div class="sistra-campana__cabecera">
+                        <div>
+                            <h2 id="sistraNotificacionesLabel">Notificaciones</h2>
+                            <span class="sistra-campana__meta">{{ campana_total|default:0 }} sin leer</span>
+                        </div>
+                        <button type="button" class="btn-close" data-campana-cerrar aria-label="Cerrar notificaciones"></button>
+                    </div>
+                    <ul class="sistra-campana__lista">
+                        {% for notif in campana_lista %}
+                        <li class="sistra-campana__item">
+                            <span class="sistra-campana__meta">{{ notif.tipo }} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</span>
+                            <p>{{ notif.mensaje }}</p>
+                            <div class="sistra-campana__acciones">
+                                <form method="post" action="{% url 'dashboard:abrir_notificacion' notif.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="sistra-campana__abrir">Abrir</button>
+                                </form>
+                                <form method="post" action="{% url 'dashboard:borrar_notificacion' notif.pk %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="sistra-campana__borrar" aria-label="Borrar esta notificación">Borrar</button>
+                                </form>
+                            </div>
+                        </li>
+                        {% empty %}
+                        <li class="sistra-campana__vacio">No tienes acciones pendientes.</li>
+                        {% endfor %}
+                    </ul>
+                    {% if campana_lista %}
+                    <form method="post" action="{% url 'dashboard:borrar_notificaciones' %}" class="sistra-campana__pie">
+                        {% csrf_token %}
+                        <button type="submit" class="sistra-campana__borrar">Borrar todas</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
             {% endblock %}
 
             <!-- Nombre del usuario autenticado -->
@@ -162,6 +209,7 @@
             <!-- Gestión centralizada de mensajes del sistema -->
             {% block mensajes %}
             {% include '_avisos.html' %}
+            <template id="sistraAvisoCampos">{% include '_aviso.html' with tipo='danger' texto='Revisa los campos marcados en rojo.' %}</template>
             {% endblock %}
 
             {% block contenido %}{% endblock %}
@@ -173,34 +221,38 @@
 <script src="{% static 'js/busqueda_en_vivo.js' %}"></script>
 <script src="{% static 'js/campos_coherentes.js' %}"></script>
 
-{% block campana_modal %}
-{% if user.is_authenticated %}
-<!-- Ventana de notificaciones: cada aviso se abre en el módulo donde se atiende -->
-<div class="modal fade sistra-notif-modal" id="sistraNotificaciones" tabindex="-1" aria-labelledby="sistraNotificacionesLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-scrollable">
-        <div class="modal-content">
+{% block cambiar_carrera_modal %}
+{% if carreras_estudiante %}
+{% comment %}Cambiar carrera (pedido del PO, 5/12/2026): ventana con fondo gris; al elegir,
+   todo SISTRA queda en esa carrera y vuelve al Inicio.{% endcomment %}
+<div class="modal fade" id="sistraCambiarCarrera" tabindex="-1" aria-labelledby="sistraCambiarCarreraLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" method="post" action="{% url 'usuarios:seleccionar_carrera' %}">
+            {% csrf_token %}
             <div class="modal-header">
-                <div>
-                    <h2 class="modal-title" id="sistraNotificacionesLabel">Notificaciones recientes</h2>
-                    <span class="sistra-notif-modal__meta">{{ campana_total|default:0 }} sin leer</span>
-                </div>
+                <h2 class="modal-title fs-5" id="sistraCambiarCarreraLabel">Cambiar carrera</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">
-                {% for notif in campana_lista %}
-                    <div class="sistra-notif-modal__item">
-                        <p class="sistra-notif-modal__meta">{{ notif.tipo }} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</p>
-                        <p class="sistra-notif-modal__texto">{{ notif.mensaje }}</p>
-                        <form method="post" action="{% url 'dashboard:abrir_notificacion' notif.pk %}" class="m-0">
-                            {% csrf_token %}
-                            <button type="submit" class="sistra-notif-modal__abrir">Abrir</button>
-                        </form>
-                    </div>
-                {% empty %}
-                    <p class="sistra-notif-modal__vacio">No tienes acciones pendientes.</p>
-                {% endfor %}
+                <p class="text-body-secondary small mb-3">Elige con qué carrera quieres trabajar. SISTRA te lleva a su Inicio.</p>
+                <div class="sistra-carreras">
+                    {% for item in carreras_estudiante %}
+                    <label class="sistra-carreras__opcion">
+                        <input type="radio" name="inscripcion" value="{{ item.inscripcion.pk }}" {% if item.actual %}checked{% endif %} required>
+                        <span>
+                            <strong>{{ item.inscripcion.carrera.nombre }}</strong>
+                            <small>{{ item.inscripcion.carrera.facultad.nombre }}</small>
+                        </span>
+                        {% if item.actual %}<em>Actual</em>{% endif %}
+                    </label>
+                    {% endfor %}
+                </div>
             </div>
-        </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Cambiar</button>
+            </div>
+        </form>
     </div>
 </div>
 {% endif %}
@@ -272,28 +324,59 @@ Opcionales: data-confirmar-titulo y data-confirmar-boton. Reemplaza al confirm()
 </script>
 {% endif %}
 
+{% block campana_modal %}
+{% if user.is_authenticated %}
 <script>
-    /* Los mensajes se ven 3 segundos (un poco más si son largos) y se desvanecen.
-       Con el puntero encima no se van, para poder terminar de leerlos. */
+    /* Campana: abre y cierra el listado. */
     (function () {
-        var avisos = document.querySelectorAll('[data-auto-ocultar]');
-        avisos.forEach(function (aviso) {
-            var espera = Math.min(8000, Math.max(3000, aviso.textContent.trim().length * 60));
-            var temporizador = null;
-            function ocultar() {
-                aviso.addEventListener('transitionend', function (e) {
-                    if (e.propertyName !== 'opacity') return;
-                    var caja = aviso.parentElement;
-                    aviso.remove();
-                    if (caja && !caja.children.length) caja.remove();
-                });
-                aviso.classList.add('sistra-toast--ocultando');
-            }
-            function programar() { temporizador = setTimeout(ocultar, espera); }
-            aviso.addEventListener('mouseenter', function () { clearTimeout(temporizador); });
-            aviso.addEventListener('mouseleave', programar);
-            programar();
+        var boton = document.getElementById('sistraNotificacionesBtn');
+        var panel = document.getElementById('sistraNotificacionesPanel');
+        if (!boton || !panel) return;
+        function poner(abierto) {
+            panel.hidden = !abierto;
+            boton.setAttribute('aria-expanded', String(abierto));
+            if (abierto) { var x = panel.querySelector('[data-campana-cerrar]'); if (x) x.focus(); }
+        }
+        boton.addEventListener('click', function () { poner(panel.hidden); });
+        panel.querySelector('[data-campana-cerrar]').addEventListener('click', function () { poner(false); boton.focus(); });
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && !panel.hidden) { poner(false); boton.focus(); }
         });
+    })();
+</script>
+{% endif %}
+{% endblock %}
+
+<script>
+    /* Avisos flotantes (formato único, 5/12/2026). Éxito e información se van
+       solos; advertencia y error se quedan hasta cerrarlos con la X. Con el
+       puntero encima no se van. Si la página trae errores de campos, arriba
+       sale además «Revisa los campos marcados en rojo». */
+    (function () {
+        function ocultar(aviso) {
+            aviso.addEventListener('transitionend', function (e) {
+                if (e.propertyName === 'opacity') aviso.remove();
+            });
+            aviso.classList.add('sistra-toast--ocultando');
+        }
+        document.addEventListener('click', function (e) {
+            var x = e.target.closest('[data-cerrar-aviso]');
+            if (x) ocultar(x.closest('.sistra-toast'));
+        });
+        function programar(aviso) {
+            var espera = Math.min(8000, Math.max(3000, aviso.textContent.trim().length * 60));
+            var t = setTimeout(function () { ocultar(aviso); }, espera);
+            aviso.addEventListener('mouseenter', function () { clearTimeout(t); });
+            aviso.addEventListener('mouseleave', function () { t = setTimeout(function () { ocultar(aviso); }, espera); });
+        }
+        document.querySelectorAll('[data-auto-ocultar]').forEach(programar);
+
+        var caja = document.getElementById('sistraAvisos');
+        var molde = document.getElementById('sistraAvisoCampos');
+        var hayErrorDeCampo = document.querySelector('.is-invalid, .invalid-feedback.d-block, .errorlist');
+        if (caja && molde && hayErrorDeCampo && !caja.querySelector('.sistra-toast--danger')) {
+            caja.appendChild(molde.content.cloneNode(true));
+        }
     })();
 </script>
 

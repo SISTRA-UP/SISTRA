@@ -61,6 +61,9 @@ class BaseRoles(TestCase):
     def setUp(self):
         self.rol_administrador = Rol.objects.get(nombre='Administrador')
         self.rol_estudiante = Rol.objects.get(nombre='Estudiante')
+        # El Administrador ya no crea Estudiantes (los carga el Director); las pruebas
+        # de crear y editar usuarios usan un rol propio.
+        self.rol_otro = Rol.objects.create(nombre='Secretaría Académica')
         self.administrador = self.crear_usuario(
             'admin@unipamplona.edu.co', nombre='Ana Admin', cedula='1000000001'
         )
@@ -332,8 +335,10 @@ class PaginasDeError(BaseRoles):
     # MSG-11-04 del BRD (p. 69, Tabla 38), con el objeto de la frase
     # generalizado: el mensaje está redactado para Parametrización y esta
     # página sale en cualquier pantalla.
-    TITULO_403 = 'Sin permiso'
-    TEXTO_403 = 'No tienes permiso para acceder a esta página.'
+    # Pedido del PO (5/12/2026): las pantallas de error no muestran cartel y
+    # llevan al Inicio. Se conserva el código HTTP.
+    TITULO_403 = "window.location.replace('/')"
+    TEXTO_403 = 'http-equiv="refresh"'
 
     def setUp(self):
         super().setUp()
@@ -363,7 +368,7 @@ class PaginasDeError(BaseRoles):
         # «Volver» es la acción que el BRD asocia a MSG-11-04.
         self.client.force_login(self.colado)
         respuesta = self.client.get(reverse('usuarios:roles'))
-        self.assertContains(respuesta, 'Volver', status_code=403)
+        self.assertContains(respuesta, self.TITULO_403, status_code=403)
 
     # --- C3 · la 404 en español ---
 
@@ -372,7 +377,7 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/esta-ruta-no-existe-marcador-interno/')
 
         self.assertEqual(respuesta.status_code, 404)
-        self.assertContains(respuesta, 'no encontrada', status_code=404)
+        self.assertContains(respuesta, self.TITULO_403, status_code=404)
         self.assertNotContains(respuesta, 'Not Found', status_code=404)
         self.assertNotContains(respuesta, 'Page not found', status_code=404)
         # `page_not_found` pasa `request_path` y `exception` al contexto, así
@@ -391,7 +396,7 @@ class PaginasDeError(BaseRoles):
         respuesta = estricto.post(reverse('usuarios:login'), {})
 
         self.assertEqual(respuesta.status_code, 403)
-        self.assertContains(respuesta, 'formulario', status_code=403)
+        self.assertContains(respuesta, self.TITULO_403, status_code=403)
         self.assertNotContains(respuesta, 'CSRF verification failed', status_code=403)
         self.assertNotContains(respuesta, 'Forbidden', status_code=403)
 
@@ -405,7 +410,7 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/revienta/')
 
         self.assertEqual(respuesta.status_code, 500)
-        self.assertContains(respuesta, 'Error del sistema', status_code=500)
+        self.assertContains(respuesta, "window.location.replace('/')", status_code=500)
         self.assertNotContains(respuesta, 'Server Error', status_code=500)
 
     # --- C12 · el texto de la excepción no llega a la página ---
@@ -430,34 +435,31 @@ class PaginasDeError(BaseRoles):
         respuesta = self.client.get('/revienta/')
 
         self.assertEqual(respuesta.status_code, 500)
-        self.assertContains(respuesta, 'Error del sistema', status_code=500)
+        self.assertContains(respuesta, "window.location.replace('/')", status_code=500)
         self.assertNotContains(
             respuesta, 'error de prueba para el 500', status_code=500
         )
         self.assertNotContains(respuesta, 'RuntimeError', status_code=500)
         self.assertNotContains(respuesta, 'Traceback', status_code=500)
 
-    # --- C13 · «Volver» no puede caer en otro 403 ---
+    # --- C13 · Pedido del PO (5/12/2026): sin cartel, llevan al Inicio ---
 
-    def test_el_boton_volver_regresa_a_la_pagina_anterior(self):
-        # `/` es `dashboard:inicio`, protegida con `dashboard.ver`, que solo
-        # se siembra para los tres roles base: un rol creado a mano sin ese
-        # permiso llegaba al 403, pulsaba «Volver» y recibía otro 403. La
-        # revisión de la PR #50 pidió este comportamiento exacto: volver atrás
-        # si hay historial y usar `/` solo si no lo hay.
+    def test_las_cuatro_llevan_al_inicio(self):
+        # Antes había un botón «Volver»; ahora la página no muestra nada y lleva
+        # al Inicio, que es donde termina también quien no tiene sesión (ingreso).
         for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
             with self.subTest(plantilla=plantilla):
                 html = render_to_string(plantilla)
-                # Una sola cadena, y no tres fragmentos sueltos: así la
-                # prueba amarra el atributo, el elemento que lo lleva y el
-                # respaldo `/` juntos. Con fragmentos por separado, un
-                # `data-algo` con ese texto en cualquier parte de la página
-                # la dejaba verde con el botón muerto.
-                self.assertIn(
-                    'href="/" onclick="if (history.length > 1) '
-                    '{ history.back(); return false; }"',
-                    html,
-                )
+                self.assertIn("window.location.replace('/')", html)
+                self.assertIn('<html lang="es">', html)
+                self.assertNotIn('history.back()', html)
+
+    def test_el_500_no_se_queda_recargando(self):
+        # Si el Inicio también falla, el segundo intento muestra una línea corta
+        # en vez de recargar sin fin.
+        html = render_to_string('500.html')
+        self.assertIn('sessionStorage', html)
+        self.assertIn('SISTRA no está disponible en este momento', html)
 
     # --- C6 · ninguna de las cuatro consulta la base ---
 
@@ -484,33 +486,15 @@ class PaginasDeError(BaseRoles):
                 with self.assertNumQueries(0):
                     render_to_string(plantilla, request=peticion)
 
-    # --- C7 y C8 · heredan de base.html y no traen estilos propios ---
+    # --- C7 y C8 · páginas mínimas: sin hojas de estilo ni menú ---
 
-    def test_las_cuatro_heredan_de_base_html(self):
-        # Es la condición con la que se desbloqueó la tarjeta: solo llenan
-        # `{% block contenido %}`, así que tomarán el diseño nuevo sin tocarlas.
-        for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
-            with self.subTest(plantilla=plantilla):
-                html = render_to_string(plantilla)
-                # El CSS de Bootstrap solo lo pone base.html.
-                self.assertIn('bootstrap@5.3.3', html)
-                self.assertIn('<html lang="es">', html)
-
-    def test_las_cuatro_no_traen_estilos_propios(self):
+    def test_las_cuatro_no_cargan_hojas_de_estilo(self):
+        # Solo redirigen, así que no necesitan Bootstrap ni el diseño de SISTRA.
         for plantilla in ('403.html', '404.html', '500.html', '403_csrf.html'):
             with self.subTest(plantilla=plantilla):
                 html = render_to_string(plantilla)
                 self.assertNotIn('<style', html)
-                self.assertNotIn('style=', html)
-                # Bootstrap se enlaza una sola vez, en base.html, y no se
-                # añade ninguna otra hoja de estilos.
-                self.assertEqual(html.count('bootstrap@5.3.3/dist/css'), 1)
-                # base.html trae 4 <link> fijos (los 2 preconnect y la hoja de
-                # IBM Plex Sans de Google Fonts, más Bootstrap) y sistra.css,
-                # que 500.html no carga.
-                self.assertEqual(html.count('fonts.googleapis.com/css2'), 1)
-                esperado_links = 4 if plantilla == '500.html' else 5
-                self.assertEqual(html.count('<link'), esperado_links)
+                self.assertNotIn('stylesheet', html)
 
 
 class SiembraDeRolesYPermisos(BaseRoles):
@@ -979,7 +963,7 @@ class CrearUsuarios(BaseRoles):
             'nombre': 'Laura Peña',
             'cedula': '1020304050',
             'correo_institucional': 'laura.pena@unipamplona.edu.co',
-            'rol': self.rol_estudiante.pk,
+            'rol': self.rol_otro.pk,
             'carrera': '',
         }
         datos.update(cambios)
@@ -994,7 +978,7 @@ class CrearUsuarios(BaseRoles):
         usuario = Usuario.objects.get(cedula='1020304050')
         self.assertEqual(usuario.nombre, 'Laura Peña')
         self.assertEqual(usuario.correo_institucional, 'laura.pena@unipamplona.edu.co')
-        self.assertEqual(usuario.rol, self.rol_estudiante)
+        self.assertEqual(usuario.rol, self.rol_otro)
         self.assertEqual(usuario.estado, Estado.ACTIVO)
 
     def test_el_nombre_de_usuario_sale_del_correo(self):
@@ -1064,7 +1048,7 @@ class CrearUsuarios(BaseRoles):
         )
 
     def test_la_carrera_solo_se_le_asigna_a_un_director(self):
-        respuesta = self.crear(rol=self.rol_estudiante.pk, carrera=self.carrera.pk)
+        respuesta = self.crear(rol=self.rol_otro.pk, carrera=self.carrera.pk)
         self.assertEqual(respuesta.status_code, 200)
         self.assertFormError(
             respuesta.context['formulario'],
@@ -1429,7 +1413,7 @@ class EditarUsuarios(BaseRoles):
 
     def test_quitarle_el_rol_de_director_cierra_su_asignacion_sin_borrarla(self):
         self.hacer_director(self.usuario, self.sistemas)
-        self.editar(self.usuario, rol=self.rol_estudiante.pk, carrera='')
+        self.editar(self.usuario, rol=self.rol_otro.pk, carrera='')
 
         asignacion = DirectorCarrera.objects.get(director__usuario=self.usuario)
         self.assertFalse(asignacion.activo)
@@ -1592,7 +1576,7 @@ class AuditoriaDeLosCambios(BaseRoles):
                 'nombre': 'Hugo Mena',
                 'cedula': '1099999999',
                 'correo_institucional': 'hugo.mena@unipamplona.edu.co',
-                'rol': self.rol_estudiante.pk,
+                'rol': self.rol_otro.pk,
                 'carrera': '',
             },
         )
@@ -1843,6 +1827,52 @@ class ElRolAdministradorNoSeQuedaSinSalida(BaseRoles):
         self.assertRedirects(respuesta, reverse('usuarios:roles'))
 
 
+class AjustesDeLasPruebasDel5DeDiciembre(BaseRoles):
+    """Pedidos del PO (5/12/2026): el ADMO no crea Estudiantes y los permisos
+    del Estudiante son fijos."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.administrador)
+
+    def permisos_de(self, rol):
+        return set(Permiso.objects.filter(asignaciones__rol=rol).values_list('nombre', flat=True))
+
+    def test_nuevo_usuario_no_ofrece_el_rol_estudiante(self):
+        respuesta = self.client.get(reverse('usuarios:usuario_nuevo'))
+        roles = respuesta.context['formulario'].fields['rol'].queryset
+        self.assertNotIn(self.rol_estudiante, roles)
+        self.assertIn(self.rol_otro, roles)
+
+    def test_no_se_puede_crear_un_estudiante_a_mano(self):
+        respuesta = self.client.post(reverse('usuarios:usuario_nuevo'), {
+            'nombre': 'Laura Peña',
+            'cedula': '1020304050',
+            'correo_institucional': 'laura.pena@unipamplona.edu.co',
+            'rol': self.rol_estudiante.pk,
+            'carrera': '',
+        })
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertFalse(Usuario.objects.filter(cedula='1020304050').exists())
+
+    def test_los_permisos_del_estudiante_no_cambian(self):
+        antes = self.permisos_de(self.rol_estudiante)
+        self.client.post(
+            reverse('usuarios:rol_editar', args=[self.rol_estudiante.pk]),
+            {
+                'nombre': self.rol_estudiante.nombre,
+                'descripcion': self.rol_estudiante.descripcion,
+                'permisos': list(Permiso.objects.values_list('pk', flat=True)),
+            },
+        )
+        self.assertEqual(self.permisos_de(self.rol_estudiante), antes)
+
+    def test_el_formulario_del_estudiante_muestra_los_permisos_bloqueados(self):
+        respuesta = self.client.get(reverse('usuarios:rol_editar', args=[self.rol_estudiante.pk]))
+        self.assertTrue(respuesta.context['formulario'].fields['permisos'].disabled)
+        self.assertContains(respuesta, 'Los permisos del Estudiante son fijos.')
+
+
 class ArreglosDeLaRevision(BaseRoles):
     """Los cuatro CORREGIR del revisor, cada uno con su prueba."""
 
@@ -1907,9 +1937,9 @@ class ArreglosDeLaRevision(BaseRoles):
     def test_quitarle_el_rol_de_director_deja_el_cierre_en_la_auditoria(self):
         self.editar(self.usuario, rol=self.rol_director.pk, carrera=self.sistemas.pk)
         self.usuario.refresh_from_db()
-        self.editar(self.usuario, rol=self.rol_estudiante.pk, carrera='')
+        self.editar(self.usuario, rol=self.rol_otro.pk, carrera='')
         detalle = self.ultima().detalle
-        self.assertIn('rol: Director → Estudiante', detalle)
+        self.assertIn('rol: Director → Secretaría Académica', detalle)
         self.assertIn('carrera: Ingeniería de Sistemas → — (asignación cerrada)', detalle)
 
     def test_si_la_carrera_no_cambia_no_se_inventa_una_linea(self):
@@ -2032,7 +2062,7 @@ class DominioInstitucionalDelCorreo(BaseRoles):
             'nombre': 'Laura Peña',
             'cedula': '1020304050',
             'correo_institucional': 'laura.pena@unipamplona.edu.co',
-            'rol': self.rol_estudiante.pk,
+            'rol': self.rol_otro.pk,
             'carrera': '',
         }
         datos.update(cambios)

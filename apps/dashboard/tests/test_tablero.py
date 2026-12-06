@@ -34,7 +34,8 @@ class TableroTests(TestCase):
         actual = tablero['barras'][-1]
         self.assertEqual((actual['enviadas'], actual['aprobadas']), (1, 1))
         self.assertEqual([(e['nombre'], e['n']) for e in tablero['estados']], [(EstadoTramite.APROBADO, 1)])
-        self.assertContains(respuesta, f'?estado={EstadoTramite.APROBADO}#tabla-estudiantes')
+        # Pedido del PO (5/12/2026): cada estado de la dona abre su lista.
+        self.assertContains(respuesta, '?ver=estado:Aprobado')
 
     def test_pulsar_un_mes_abre_su_detalle(self):
         propuesta = self._propuesta_con_historial()
@@ -67,3 +68,27 @@ class TableroTests(TestCase):
         respuesta = self.client.get(reverse('dashboard:administrador'))
         self.assertContains(respuesta, 'Propuestas por mes')
         self.assertEqual(respuesta.context['tablero']['total_estados'], 1)
+
+    # --- Pedido del PO (5/12/2026): todas las cifras abren su lista ---
+
+    def test_cada_tarjeta_abre_su_lista(self):
+        self._propuesta_con_historial()
+        self.client.force_login(self.director_user)
+        respuesta = self.client.get(reverse('dashboard:director'))
+        for ver in ('activos', 'aprobadas', 'revision', 'terminados'):
+            with self.subTest(ver=ver):
+                self.assertContains(respuesta, f'?ver={ver}')
+
+    def test_la_lista_de_un_estado_trae_la_propuesta(self):
+        propuesta = self._propuesta_con_historial()
+        self.client.force_login(self.director_user)
+        respuesta = self.client.get(reverse('dashboard:director'), {'ver': f'estado:{EstadoTramite.APROBADO}'})
+        lista = respuesta.context['tablero']['lista']
+        self.assertEqual(lista['titulo'], f'Propuestas: {EstadoTramite.APROBADO}')
+        self.assertContains(respuesta, propuesta.codigo)
+
+    def test_una_lista_desconocida_no_rompe_la_pagina(self):
+        self.client.force_login(self.director_user)
+        respuesta = self.client.get(reverse('dashboard:director'), {'ver': 'no-existe'})
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIsNone(respuesta.context['tablero'].get('lista'))

@@ -51,11 +51,7 @@
             <form method="post" action="{% url 'personas:estudiantes' %}" novalidate>
               {% csrf_token %}
 
-              {% if formulario.non_field_errors %}
-                <div class="alert alert-danger" role="alert">
-                  {{ formulario.non_field_errors }}
-                </div>
-              {% endif %}
+              {# Los errores generales salen como aviso flotante arriba (pedido del PO, 5/12/2026). #}
 
               <div class="row g-3">
                 {% for campo in formulario %}

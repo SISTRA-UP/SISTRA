@@ -26,7 +26,8 @@ ROL_DIRECTOR = 'Director'
 
 # Los tres roles que exige la regla de negocio §3.6 (RG-01). No se renombran ni
 # se inactivan: el sistema los da por existentes.
-ROLES_BASE = ('Estudiante', 'Director', ROL_ADMINISTRADOR)
+ROL_ESTUDIANTE_BASE = 'Estudiante'
+ROLES_BASE = (ROL_ESTUDIANTE_BASE, 'Director', ROL_ADMINISTRADOR)
 
 # Lo mínimo que el rol Administrador tiene que conservar para poder deshacer un
 # cambio de permisos. Sin `rol.ver` no se llega a la lista; sin `rol.editar` no
@@ -78,6 +79,16 @@ class RolForm(forms.ModelForm):
         self._nombre_original = self.instance.nombre if self.instance.pk else None
         if not puede_asignar_permisos:
             del self.fields['permisos']
+        elif self._nombre_original == ROL_ESTUDIANTE_BASE:
+            # Pedido del PO (5/12/2026): los permisos del Estudiante son fijos.
+            # Se muestran, pero no se pueden cambiar.
+            self.fields['permisos'].initial = list(
+                Permiso.objects.filter(asignaciones__rol=self.instance).values_list(
+                    'id_permiso', flat=True
+                )
+            )
+            self.fields['permisos'].disabled = True
+            self.fields['permisos'].help_text = 'Los permisos del Estudiante son fijos.'
         elif self.instance.pk:
             self.fields['permisos'].initial = list(
                 Permiso.objects.filter(asignaciones__rol=self.instance).values_list(
@@ -131,6 +142,8 @@ class RolForm(forms.ModelForm):
         return rol
 
     def _sincronizar_permisos(self, rol):
+        if self._nombre_original == ROL_ESTUDIANTE_BASE:
+            return
         elegidos = {permiso.pk for permiso in self.cleaned_data['permisos']}
         actuales = set(
             RolPermiso.objects.filter(rol=rol).values_list('permiso_id', flat=True)
@@ -234,9 +247,12 @@ class UsuarioForm(forms.ModelForm):
         self.contrasena_temporal = None
         # Un rol inactivo deja sin permisos a sus usuarios, así que no se ofrece;
         # el que ya tenga el usuario sí se conserva, para no romper la edición.
+        # Pedido del PO (5/12/2026): los estudiantes solo los carga el Director
+        # de su carrera, así que el administrador no ofrece el rol Estudiante.
+        self.fields['rol'].empty_label = 'Selecciona una opción'
         self.fields['rol'].queryset = Rol.objects.filter(
             Q(estado=Estado.ACTIVO) | Q(pk=self.instance.rol_id)
-        ).order_by('nombre')
+        ).exclude(Q(nombre=ROL_ESTUDIANTE_BASE) & ~Q(pk=self.instance.rol_id)).order_by('nombre')
         asignacion = self.asignacion_activa(self.instance) if self.instance.pk else None
         self._carrera_original = asignacion.carrera if asignacion else None
         if asignacion:

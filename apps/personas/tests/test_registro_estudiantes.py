@@ -1155,15 +1155,24 @@ class CargueCsv(BaseRegistro):
         self.assertEqual(resumen['omitidos'], 1)
         self.assertEqual(Usuario.objects.filter(cedula='2000000001').count(), 1)
 
-    def test_una_fila_con_otra_carrera_es_un_error(self):
+    def test_la_columna_carrera_de_un_archivo_viejo_se_ignora(self):
+        # Pedido del PO (5/12/2026): el CSV ya no pide la carrera; el Director
+        # carga solo la suya. Un archivo viejo con esa columna sigue sirviendo.
         contenido = self.csv_de(
             [self.fila('Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co', 'Ingeniería Civil')]
         )
         respuesta = self.subir(contenido)
-        errores = respuesta.context['resumen']['errores']
-        self.assertEqual(len(errores), 1)
-        self.assertIn('no es la que diriges', errores[0]['motivo'])
-        self.assertFalse(Usuario.objects.filter(cedula='2000000001').exists())
+        self.assertEqual(respuesta.context['resumen']['errores'], [])
+        inscripcion = EstudianteCarrera.objects.get(estudiante__usuario__cedula='2000000001')
+        self.assertEqual(inscripcion.carrera, self.carrera)
+
+    def test_el_archivo_sin_columna_carrera_se_acepta(self):
+        contenido = self.csv_de(
+            [['Ana Gil', '2000000001', 'ana.gil@unipamplona.edu.co']],
+            columnas=['nombre', 'cedula', 'correo'],
+        )
+        respuesta = self.subir(contenido)
+        self.assertEqual(respuesta.context['resumen']['registrados'], 1)
 
     def test_la_carrera_tambien_se_reconoce_por_su_codigo(self):
         contenido = self.csv_de(
@@ -1505,17 +1514,29 @@ class CuandoElCorreoNoSale(BaseRegistro):
 class EstudiantesQueQuedabanAMedias(BaseRegistro):
     """Tres caminos que dejaban al estudiante registrado y sin poder hacer nada."""
 
-    def test_una_cuenta_inactiva_no_se_inscribe_en_silencio(self):
+    def test_una_cuenta_inactiva_se_reactiva_con_contrasena_temporal(self):
+        # Pedido del PO (5/12/2026): el estudiante inactivo que se vuelve a
+        # cargar queda activo y recibe una contraseña temporal nueva.
         inactivo = self.crear_usuario(
             'laura.pena@unipamplona.edu.co', 'Laura Peña', '1020304050', self.rol_estudiante
         )
         inactivo.estado = 'Inactivo'
         inactivo.save(update_fields=['estado'])
+        clave_vieja = inactivo.password
 
-        respuesta = self.registrar()
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'está inactiva')
-        self.assertEqual(self.inscripciones_de('laura.pena@unipamplona.edu.co').count(), 0)
+        with patch('apps.personas.forms.registro_estudiantes.send_mail', return_value=1) as correo:
+            respuesta = self.registrar()
+        self.assertEqual(respuesta.status_code, 302)
+        inactivo.refresh_from_db()
+        self.assertEqual(inactivo.estado, 'Activo')
+        self.assertTrue(inactivo.requiere_cambio_contrasena)
+        self.assertNotEqual(inactivo.password, clave_vieja)
+        self.assertEqual(correo.call_count, 1)
+        self.assertEqual(
+            self.inscripciones_de('laura.pena@unipamplona.edu.co')
+            .filter(estado=EstadoInscripcion.ACTIVO).count(),
+            1,
+        )
 
     def test_una_inscripcion_sin_proceso_se_completa_al_volver_a_cargarla(self):
         # Hoy solo este módulo crea inscripciones, siempre con su proceso; pero
@@ -1549,8 +1570,7 @@ class EstudiantesQueQuedabanAMedias(BaseRegistro):
         )
         respuesta = self.registrar()
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Finalizado')
-        self.assertContains(respuesta, 'no se puede desde aquí')
+        self.assertContains(respuesta, 'Ya terminó su Trabajo Social en')
 
 
 class ArreglosDeLaAuditoriaYLosPermisos(BaseRegistro):
