@@ -71,7 +71,7 @@
                                 Editar
                             </a>
                             <form method="post" action="{% url 'parametrizacion:actividad_eliminar' actividad.pk %}"
-                                  data-confirmar="¿Eliminar la etapa «{{ actividad.nombre }}»?"
+                                  data-confirmar="¿Eliminar la etapa {{ actividad.nombre }}?"
                                   data-confirmar-titulo="Eliminar etapa" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-danger">
@@ -148,7 +148,7 @@
                                 Editar
                             </a>
                             <form method="post" action="{% url 'parametrizacion:rechazo_eliminar' tipo.pk %}"
-                                  data-confirmar="¿Eliminar el tipo de rechazo «{{ tipo.nombre }}»?"
+                                  data-confirmar="¿Eliminar el tipo de rechazo {{ tipo.nombre }}?"
                                   data-confirmar-titulo="Eliminar tipo de rechazo" data-confirmar-boton="Sí, eliminar">
                                 {% csrf_token %}
                                 <button type="submit" class="btn btn-sm btn-outline-danger">

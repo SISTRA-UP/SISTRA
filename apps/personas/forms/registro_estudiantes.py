@@ -488,7 +488,7 @@ def _inscribir_estudiante_existente(carrera, usuario, autor):
             # sin salida por ninguna pantalla.
             raise FilaInvalida(
                 f'Ya tuvo una inscripción en {carrera.nombre} y quedó en estado '
-                f'«{inscripcion.estado}»: reactivarla no se puede desde aquí.'
+                f'{inscripcion.estado}. Reactivarla no se puede desde aquí.'
             )
         # Una inscripción sin proceso no es alcanzable hoy —solo este módulo las
         # crea, y siempre con su proceso—, pero falta acordar quién más escribe

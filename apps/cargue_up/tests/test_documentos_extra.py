@@ -68,7 +68,7 @@ class SubirTests(BaseDocumentosTests):
     def test_carga_el_pdf_de_un_documento(self):
         respuesta = self.subir(CERTIFICADO, pdf('certificado.pdf'))
         self.assertRedirects(respuesta, reverse('informes:montaje'))
-        self.assertIn('Se cargó «Certificado de las 60 horas».', self.mensajes(respuesta))
+        self.assertIn('Se cargó el documento Certificado de las 60 horas.', self.mensajes(respuesta))
         documento = DocumentoExtra.objects.get()
         self.assertEqual((documento.tipo, documento.nombre_archivo), (CERTIFICADO, 'certificado.pdf'))
         self.assertTrue(default_storage.exists(documento.ruta_archivo))
@@ -107,7 +107,7 @@ class SubirTests(BaseDocumentosTests):
         self.subir()
         documento = DocumentoExtra.objects.get()
         respuesta = self.client.post(reverse('cargue_up:documentos_extra_quitar', args=[documento.pk]), follow=True)
-        self.assertIn('Se quitó «Cronograma de actividades».', self.mensajes(respuesta))
+        self.assertIn('Se quitó el documento Cronograma de actividades.', self.mensajes(respuesta))
         self.assertFalse(DocumentoExtra.objects.exists())
 
 

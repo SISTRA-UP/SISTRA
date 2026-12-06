@@ -9,6 +9,6 @@
     <strong>Tu Director pidió corregir tu {{ que }}.</strong>
     {% endif %}
     {% endwith %}
-    {% if obs.general %}<span class="obs-general">«{{ obs.general }}» · {{ obs.autor }}</span>{% endif %}
+    {% if obs.general %}<span class="obs-general">Observación general de {{ obs.autor }}: {{ obs.general }}</span>{% endif %}
 </div>
 {% endif %}

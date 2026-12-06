@@ -92,5 +92,5 @@ class TipoRechazoForm(forms.ModelForm):
         if self.instance and self.instance.pk:
             queryset = queryset.exclude(pk=self.instance.pk)
         if queryset.exists():
-            raise forms.ValidationError(f'Ya existe un tipo de rechazo con el nombre «{nombre}».')
+            raise forms.ValidationError(f'Ya existe un tipo de rechazo llamado {nombre}.')
         return nombre

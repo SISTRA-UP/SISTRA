@@ -8,7 +8,7 @@
             <input type="hidden" name="formulario" value="{{ formulario }}">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="{% if campo %}tituloCampo{{ campo.pk }}{% else %}tituloCampoNuevo{% endif %}">
-                    {% if campo %}Editar campo «{{ campo.etiqueta }}»{% else %}Agregar campo a {{ nombre_formulario }}{% endif %}
+                    {% if campo %}Editar el campo {{ campo.etiqueta }}{% else %}Agregar campo a {{ nombre_formulario }}{% endif %}
                 </h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>

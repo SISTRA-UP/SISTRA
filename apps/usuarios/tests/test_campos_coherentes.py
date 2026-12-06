@@ -39,7 +39,7 @@ class ParametrizacionTests(TestCase):
     def test_h11_un_rol_no_se_repite_en_minusculas(self):
         form = RolForm(data={'nombre': 'director', 'descripcion': 'Repetido'})
         self.assertFalse(form.is_valid())
-        self.assertIn('Ya existe un rol llamado «Director».', form.errors['nombre'])
+        self.assertIn('Ya existe un rol llamado Director.', form.errors['nombre'])
 
     def test_h11_un_rol_no_lleva_html(self):
         form = RolForm(data={'nombre': '<script>x</script>', 'descripcion': ''})

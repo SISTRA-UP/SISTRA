@@ -114,7 +114,7 @@ class CampoGuardarView(ParametrizarRequeridoMixin, View):
                     clave = f'{base}_{numero}'
                     numero += 1
                 lista = ListaOpciones.objects.create(clave=clave, nombre=datos['etiqueta'])
-                extra = f' Se creó la lista «{lista.nombre}»: agrega sus opciones en Listas desplegables.'
+                extra = f' Se creó la lista {lista.nombre}: agrega sus opciones en Listas desplegables.'
             es_nuevo = campo is None
             if es_nuevo:
                 campo = CampoFormulario(formulario=formulario, clave=nueva_clave(formulario, datos['etiqueta']))
@@ -136,9 +136,9 @@ class CampoGuardarView(ParametrizarRequeridoMixin, View):
                  + (f' · lista {campo.lista}' if campo.lista else '')
                  + (' · obligatorio' if campo.obligatorio else ''))
         if es_nuevo:
-            messages.success(request, f'Se agregó «{campo.etiqueta}» al formulario de {FormularioAdministrable(formulario).label}.{extra}')
+            messages.success(request, f'Se agregó el campo {campo.etiqueta} al formulario de {FormularioAdministrable(formulario).label}.{extra}')
         else:
-            messages.success(request, f'Se guardó el campo «{campo.etiqueta}».{extra}')
+            messages.success(request, f'Se guardó el campo {campo.etiqueta}.{extra}')
         return _volver(formulario)
 
 
@@ -179,7 +179,7 @@ class CampoEstadoView(CampoBaseView):
         campo.save(update_fields=['estado'])
         _auditar(request, 'Cambiar estado de campo de formulario', campo,
                  f'{campo.formulario}: «{campo.etiqueta}» queda {campo.estado}')
-        messages.success(request, f'«{campo.etiqueta}» quedó {"activo" if campo.estado == Estado.ACTIVO else "inactivo"}.')
+        messages.success(request, f'El campo {campo.etiqueta} quedó {"activo" if campo.estado == Estado.ACTIVO else "inactivo"}.')
         return _volver(campo.formulario)
 
 
@@ -213,5 +213,5 @@ class CampoQuitarView(CampoBaseView):
             campo.save(update_fields=['eliminado', 'estado'])
             _auditar(request, 'Quitar campo de formulario', campo,
                      f'{campo.formulario}: «{campo.etiqueta}» marcado eliminado; {con_dato} trámite(s) conservan el dato')
-        messages.success(request, f'Se quitó «{campo.etiqueta}» del formulario de {FormularioAdministrable(campo.formulario).label}.')
+        messages.success(request, f'Se quitó el campo {campo.etiqueta} del formulario de {FormularioAdministrable(campo.formulario).label}.')
         return _volver(campo.formulario)

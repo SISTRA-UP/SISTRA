@@ -86,7 +86,7 @@ def generar_docx_plantilla_oficial() -> bytes:
         '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="28"/><w:color w:val="1B365D"/></w:rPr><w:t>UNIVERSIDAD DE PAMPLONA</w:t></w:r></w:p>',
         '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="22"/><w:color w:val="334E68"/></w:rPr><w:t>SISTEMA DE SEGUIMIENTO Y TRÁMITES DE TRABAJO SOCIAL (SISTRA)</w:t></w:r></w:p>',
         '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="24"/><w:color w:val="1B365D"/></w:rPr><w:t>FORMATO OFICIAL DE PROPUESTA DE TRABAJO SOCIAL</w:t></w:r></w:p>',
-        '<w:p><w:pPr><w:jc w:val="both"/><w:spacing w:after="160"/></w:pPr><w:r><w:rPr><w:i/><w:sz w:val="18"/><w:color w:val="64748B"/></w:rPr><w:t>INSTRUCCIONES: Diligencie el contenido en la columna «Diligenciamiento del Estudiante». No modifique las etiquetas de la primera columna para permitir la lectura y autocompletado automático en la plataforma SISTRA.</w:t></w:r></w:p>',
+        '<w:p><w:pPr><w:jc w:val="both"/><w:spacing w:after="160"/></w:pPr><w:r><w:rPr><w:i/><w:sz w:val="18"/><w:color w:val="64748B"/></w:rPr><w:t>INSTRUCCIONES: Diligencie el contenido en la columna Diligenciamiento del Estudiante. No modifique las etiquetas de la primera columna para permitir la lectura y autocompletado automático en la plataforma SISTRA.</w:t></w:r></w:p>',
     ]
 
     # 2. Filas de la tabla (16 etiquetas principales + fechas R2)

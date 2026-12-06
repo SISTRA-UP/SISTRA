@@ -60,7 +60,7 @@ class PropuestaTests(BaseAprobacionTestCase):
     def test_un_campo_marcado_sin_observacion_no_cambia(self):
         respuesta = self.pedir({'objetivos': 'corto'}, general='Revisa todo con calma, por favor.')
         self.assertEqual(self.propuesta.estado, EstadoTramite.EN_REVISION)
-        self.assertIn('La observación de «Objetivos» debe tener al menos 10 caracteres.', self.mensajes(respuesta))
+        self.assertIn('La observación del campo Objetivos debe tener al menos 10 caracteres.', self.mensajes(respuesta))
 
     def test_un_campo_que_no_existe_se_ignora(self):
         self.pedir({'inventado': 'Texto que no debe guardarse.'}, general='Ajusta la propuesta, por favor.')
@@ -72,7 +72,7 @@ class PropuestaTests(BaseAprobacionTestCase):
         servicios.guardar(observaciones.CLAVE_LIMITE, '50', self.user_director)
         respuesta = self.pedir({'objetivos': 'x' * 51})
         self.assertEqual(self.propuesta.estado, EstadoTramite.EN_REVISION)
-        self.assertIn('La observación de «Objetivos» supera el máximo de 50 caracteres.', self.mensajes(respuesta))
+        self.assertIn('La observación del campo Objetivos supera el máximo de 50 caracteres.', self.mensajes(respuesta))
         self.pedir(general='y' * 51)
         self.assertEqual(self.propuesta.estado, EstadoTramite.EN_REVISION)
         self.assertIn('maxlength="50"', self.client.get(reverse('propuestas:aprobacion')).content.decode())
@@ -82,7 +82,8 @@ class PropuestaTests(BaseAprobacionTestCase):
         self.client.force_login(self.estudiante_1.usuario)
         respuesta = self.client.get(reverse('propuestas:montaje'))
         self.assertContains(respuesta, 'Tu Director pidió corregir 1 campo.')
-        self.assertContains(respuesta, '«Buen tema, ajusta ese punto.»')
+        self.assertContains(respuesta, 'Observación general de ')
+        self.assertContains(respuesta, ': Buen tema, ajusta ese punto.</span>')
         self.assertContains(respuesta, 'obs-nota', count=1)
         self.assertContains(respuesta, OBS_OBJETIVOS)
 

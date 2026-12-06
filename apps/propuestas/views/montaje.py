@@ -301,8 +301,8 @@ def inicio(request):
                                 propuesta=instancia,
                                 tipo='Propuesta enviada',
                                 mensaje=(
-                                    f'El estudiante {request.user.nombre} ha enviado la propuesta '
-                                    f'«{instancia.titulo}» para su revisión.'
+                                    f'El estudiante {request.user.nombre} envió para revisión su propuesta: '
+                                    f'{instancia.titulo}.'
                                 ),
                             )
 

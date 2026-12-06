@@ -28,7 +28,7 @@ class AlertasForm(forms.Form):
     )
     frecuencia_recordatorio_dias = _entero(
         'Recordar al estudiante cada (días)',
-        'Aviso interno de SISTRA mientras la propuesta esté aprobada y no declarada como «Subido en UP».',
+        'Aviso interno de SISTRA mientras la propuesta esté aprobada y el estudiante no la haya marcado como Subido en UP.',
     )
     dias_archivado_propuesta = _entero(
         'Archivar propuestas rechazadas a los (días)', 'Déjelo vacío si aún no está definido.',

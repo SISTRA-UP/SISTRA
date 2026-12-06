@@ -20,7 +20,7 @@
 </div>
 
 <div class="alert alert-warning">
-    Lo que cambies aquí se ve en «{{ pantalla }}» del estudiante, en la plantilla de Word, en el detalle que ve el Director{% if formulario == 'propuesta' %} y en los reportes{% endif %}. Los trámites ya enviados conservan sus datos.
+    Lo que cambies aquí se ve en la pantalla {{ pantalla }} del estudiante, en la plantilla de Word, en el detalle que ve el Director{% if formulario == 'propuesta' %} y en los reportes{% endif %}. Los trámites ya enviados conservan sus datos.
 </div>
 
 {% for titulo, filas in secciones %}
@@ -118,7 +118,7 @@
         <form method="post" action="{% url 'parametrizacion:campo_quitar' c.pk %}" class="modal-content">
             {% csrf_token %}
             <div class="modal-header">
-                <h2 class="modal-title h5" id="tituloQuitar{{ c.pk }}">Quitar «{{ c.etiqueta }}»</h2>
+                <h2 class="modal-title h5" id="tituloQuitar{{ c.pk }}">Quitar el campo {{ c.etiqueta }}</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
             <div class="modal-body">

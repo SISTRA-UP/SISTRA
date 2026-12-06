@@ -106,7 +106,7 @@ class FacultadFormView(AccesoFacultadesCarrerasRequeridoMixin, View):
             _auditar(request, accion_auditoria, 'facultad', facultad, 'Conflicto al guardar el nombre.', 'Fallo')
             return self._mostrar(request, form, facultad)
 
-        messages.success(request, f'Facultad «{guardada.nombre}» guardada correctamente.')
+        messages.success(request, f'La facultad {guardada.nombre} se guardó correctamente.')
         return redirect('parametrizacion:facultades_carreras')
 
     def _mostrar(self, request, form, facultad):
@@ -166,7 +166,7 @@ class CarreraFormView(AccesoFacultadesCarrerasRequeridoMixin, View):
             _auditar(request, accion_auditoria, 'carrera', carrera, 'Conflicto al guardar la carrera.', 'Fallo')
             return self._mostrar(request, form, carrera)
 
-        messages.success(request, f'Carrera «{guardada.nombre}» guardada correctamente.')
+        messages.success(request, f'La carrera {guardada.nombre} se guardó correctamente.')
         return redirect('parametrizacion:facultades_carreras')
 
     def _mostrar(self, request, form, carrera):
