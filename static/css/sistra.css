@@ -345,6 +345,11 @@ code {
   border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: var(--sistra-radius-card, 12px);
   box-shadow: 0 16px 40px rgba(31, 36, 48, .18);
 }
+/* En el celular la campana no queda en el borde derecho (a su lado van el nombre y
+   «Cerrar sesión»), así que el listado se pega a la pantalla y no al botón. */
+@media (max-width: 575.98px) {
+  .sistra-campana__panel { position: fixed; top: 72px; left: 12px; right: 12px; width: auto; }
+}
 .sistra-campana__cabecera {
   position: sticky; top: 0; display: flex; justify-content: space-between; align-items: flex-start;
   gap: 12px; padding: 14px 16px; background: inherit; border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
