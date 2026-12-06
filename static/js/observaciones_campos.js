@@ -72,7 +72,7 @@
                 const largo = campo.querySelector('textarea').value.trim().length;
                 if (largo < MINIMO) {
                     const nombre = campo.querySelector('.obs-campo-cabeza span').textContent.trim();
-                    return `La observación de «${nombre}» debe tener al menos ${MINIMO} caracteres.`;
+                    return `La observación del campo ${nombre} debe tener al menos ${MINIMO} caracteres.`;
                 }
             }
             return '';

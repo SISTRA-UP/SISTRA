@@ -132,7 +132,7 @@ class CrearPlantillaView(ParametrizarRequeridoMixin, View):
                 detalle=f'{plantilla.nombre} ({plantilla.tipo})',
                 resultado='Éxito',
             )
-            messages.success(request, f'Plantilla «{plantilla.nombre}» creada.')
+            messages.success(request, f'Se creó la plantilla {plantilla.nombre}.')
         else:
             for errores in form.errors.values():
                 for error in errores:
@@ -167,7 +167,7 @@ class EditarPlantillaView(ParametrizarRequeridoMixin, View):
                 detalle=f'{plantilla.nombre}',
                 resultado='Éxito',
             )
-            messages.success(request, f'Plantilla «{plantilla.nombre}» actualizada.')
+            messages.success(request, f'Se actualizó la plantilla {plantilla.nombre}.')
             return redirect('parametrizacion:documentos')
         return render(request, self.template_name, {
             **contexto_menu(request.user),
@@ -218,7 +218,7 @@ class SubirVersionView(ParametrizarRequeridoMixin, View):
         # Validación de extensión según tipo de plantilla (BRD: configuración por tipo)
         extensiones = _extensiones_para(plantilla.tipo)
         if not any(archivo.name.lower().endswith(ext) for ext in extensiones):
-            form.add_error('archivo', f'Para plantillas de tipo «{plantilla.tipo}» solo se permiten: {", ".join(extensiones)}.')
+            form.add_error('archivo', f'Para plantillas de tipo {plantilla.tipo} solo se permiten: {", ".join(extensiones)}.')
             return render(request, self.template_name, {
                 **contexto_menu(request.user),
                 'seccion': 'documentos',
@@ -270,7 +270,7 @@ class SubirVersionView(ParametrizarRequeridoMixin, View):
 
         messages.success(
             request,
-            f'Versión {numero} de «{plantilla.nombre}» cargada y activada.',
+            f'Se cargó y activó la versión {numero} de la plantilla {plantilla.nombre}.',
         )
         return redirect('parametrizacion:documentos')
 

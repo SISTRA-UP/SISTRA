@@ -66,8 +66,8 @@ MENSAJE_INACTIVO = (
 )
 MENSAJE_BLOQUEO = (
     'Tu cuenta está bloqueada por 15 minutos porque se superaron los 5 intentos '
-    'de ingreso. Espera ese tiempo y vuelve a intentarlo, o usa '
-    '«¿Olvidaste tu contraseña?».'
+    'de ingreso. Espera ese tiempo y vuelve a intentarlo, o recupera tu contraseña '
+    'con el enlace ¿Olvidaste tu contraseña? de la pantalla de ingreso.'
 )
 MENSAJE_CAMBIO_INVALIDO = (
     'La nueva contraseña no cumple la política o no coincide con la confirmación.'

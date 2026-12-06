@@ -71,6 +71,10 @@
 .sistra-main .form-select { min-height: 44px; border-color: var(--sistra-borde-campo, #B9BFCC); border-radius: 6px; }
 .sistra-main .table-responsive { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .sistra-main td form { display: inline; }
+/* Acciones de la fila (Editar / Eliminar): separadas y del mismo tamaño */
+.sistra-main .sis-acciones { display: inline-flex; align-items: center; gap: 8px; }
+.sistra-main .sis-acciones form { display: flex; }
+.sistra-main .sis-acciones .btn { display: inline-flex; align-items: center; min-height: 32px; padding: 4px 12px; font-size: 13px; }
 .sistra-main table { min-width: 620px; }
 .sistra-main .sis-col-order { width: 80px; }
 .sistra-main .sis-col-actions { min-width: 170px; }

@@ -126,7 +126,7 @@ class RolForm(forms.ModelForm):
         if self.instance.pk:
             repetido = repetido.exclude(pk=self.instance.pk)
         if repetido.exists():
-            raise forms.ValidationError(f'Ya existe un rol llamado «{repetido.first().nombre}».')
+            raise forms.ValidationError(f'Ya existe un rol llamado {repetido.first().nombre}.')
         if self._nombre_original in ROLES_BASE and nombre != self._nombre_original:
             raise forms.ValidationError(
                 f'{self._nombre_original} es un rol base del sistema: no se le puede '

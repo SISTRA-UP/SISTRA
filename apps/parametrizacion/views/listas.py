@@ -63,7 +63,7 @@ class NuevaListaView(ParametrizarRequeridoMixin, View):
         )
         _auditar(request, 'Crear lista desplegable', 'lista_opciones', lista.pk,
                  f'{lista.nombre}' + (f' · depende de {lista.depende_de}' if lista.depende_de else ''))
-        messages.success(request, f'Se creó la lista «{lista.nombre}». Agrégale sus opciones.')
+        messages.success(request, f'Se creó la lista {lista.nombre}. Agrégale sus opciones.')
         return _volver(lista)
 
 
@@ -78,7 +78,7 @@ class NuevaOpcionView(ParametrizarRequeridoMixin, View):
             ultima = lista.opciones.order_by('-orden').values_list('orden', flat=True).first() or 0
             opcion = OpcionLista.objects.create(lista=lista, valor=form.cleaned_data['valor'], orden=ultima + 1)
         _auditar(request, 'Agregar opción de lista', 'opcion_lista', opcion.pk, f'{lista.nombre}: {opcion.valor}')
-        messages.success(request, f'Se agregó «{opcion.valor}» a {lista.nombre}.')
+        messages.success(request, f'Se agregó la opción {opcion.valor} a la lista {lista.nombre}.')
         return _volver(lista)
 
 
@@ -141,7 +141,7 @@ class EstadoOpcionView(OpcionBaseView):
             opcion.save(update_fields=['estado'])
         _auditar(request, 'Cambiar estado de opción de lista', 'opcion_lista', opcion.pk,
                  f'{lista.nombre}: «{opcion.valor}» queda {opcion.estado}')
-        messages.success(request, f'«{opcion.valor}» quedó {"activa" if opcion.estado == Estado.ACTIVO else "inactiva"}.')
+        messages.success(request, f'La opción {opcion.valor} quedó {"activa" if opcion.estado == Estado.ACTIVO else "inactiva"}.')
         return _volver(lista)
 
 
@@ -164,7 +164,7 @@ class QuitarOpcionView(OpcionBaseView):
             valor, registro = opcion.valor, opcion.pk
             opcion.delete()
         _auditar(request, 'Quitar opción de lista', 'opcion_lista', registro, f'{lista.nombre}: {valor}')
-        messages.success(request, f'Se quitó «{valor}» de {lista.nombre}.')
+        messages.success(request, f'Se quitó la opción {valor} de la lista {lista.nombre}.')
         return _volver(lista)
 
 
@@ -179,5 +179,5 @@ class PadresOpcionView(OpcionBaseView):
         texto = ', '.join(p.valor for p in padres) or 'todas'
         _auditar(request, 'Cambiar dependencia de opción', 'opcion_lista', opcion.pk,
                  f'{lista.nombre}: «{opcion.valor}» se muestra con {texto}')
-        messages.success(request, f'«{opcion.valor}» se muestra con: {texto}.')
+        messages.success(request, f'La opción {opcion.valor} se muestra con: {texto}.')
         return _volver(lista)

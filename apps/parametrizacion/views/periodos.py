@@ -126,7 +126,7 @@ class EliminarPeriodoView(ParametrizarRequeridoMixin, View):
             messages.error(
                 request,
                 f'No se puede quitar el periodo {nombre} porque ya tiene propuestas o informes. '
-                'Puedes cerrarlo desde «Editar».',
+                'Puedes cerrarlo con el botón Editar.',
             )
         else:
             messages.success(request, f'Periodo {nombre} eliminado.')

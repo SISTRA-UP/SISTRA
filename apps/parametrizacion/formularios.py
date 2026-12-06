@@ -198,10 +198,22 @@ class FormularioAdministrableMixin:
             return None
         return _de_json(campo, leer_valor(self.instance, campo))
 
+    @staticmethod
+    def _ayuda_dentro(c):
+        """La ayuda del ADMO va dentro del cuadro (como los campos de siempre) en texto y número.
+
+        Fecha y lista no muestran texto dentro: ahí la ayuda sigue debajo.
+        """
+        return bool(c.ayuda) and c.clave not in PLACEHOLDERS and c.tipo in (
+            TipoCampo.TEXTO, TipoCampo.TEXTO_LARGO, TipoCampo.NUMERO,
+        )
+
     def _campo_django(self, c, guardado, hoy):
         attrs = {'class': 'form-control'}
         if c.clave in PLACEHOLDERS:
             attrs['placeholder'] = PLACEHOLDERS[c.clave]
+        elif self._ayuda_dentro(c):
+            attrs['placeholder'] = c.ayuda
         if c.tipo == TipoCampo.TEXTO:
             attrs['maxlength'] = MAXIMO_TEXTO
             return forms.CharField(
@@ -242,7 +254,9 @@ class FormularioAdministrableMixin:
         return forms.CharField(label=c.etiqueta, widget=forms.Select(attrs=attrs, choices=choices))
 
     def ayuda_de(self, c):
-        """La ayuda del ADMO o, si no hay, la del sistema."""
+        """La ayuda del ADMO o, si no hay, la del sistema (la que ya va dentro del cuadro no se repite)."""
+        if self._ayuda_dentro(c):
+            return f'Mínimo {c.minimo_caracteres} caracteres.' if c.minimo_caracteres else ''
         if c.ayuda:
             return c.ayuda
         if c.tipo == TipoCampo.FECHA:
