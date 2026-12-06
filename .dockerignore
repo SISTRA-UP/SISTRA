@@ -1,0 +1,12 @@
+# Lo que no debe entrar en la imagen de Docker.
+.git
+.github
+.env
+.venv
+**/__pycache__
+**/*.pyc
+staticfiles/
+documentos/*
+!documentos/.gitkeep
+Dockerfile
+.dockerignore
