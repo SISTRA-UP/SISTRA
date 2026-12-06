@@ -169,19 +169,162 @@ body {
   color: var(--sistra-rojo, #AD3333);
 }
 
-/* Ventana de notificaciones (se abre desde la barra superior en todas las pantallas) */
-.sistra-notif-modal .modal-content {
+/* Nombres técnicos (columnas del CSV, claves): etiqueta gris, no el fucsia de Bootstrap */
+code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Ventanas emergentes (modales): un solo diseño para estudiante, director y
+   administrador. Cabecera con título, cuerpo, y pie con «Cancelar» (gris) a
+   la izquierda de la acción principal (rojo institucional).
+   Las páginas no deben redefinir estos colores.
+   ========================================================================== */
+.modal .modal-content {
   border: 1px solid var(--sistra-borde, #E3E6EC);
   border-radius: var(--sistra-radius-card, 12px);
+  box-shadow: 0 16px 40px rgba(31, 36, 48, 0.18);
+  color: var(--sistra-texto, #1F2430);
+  overflow: hidden;
 }
 
-.sistra-notif-modal .modal-title {
+.modal .modal-header {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
+}
+
+.modal .modal-title {
   margin: 0;
   color: var(--sistra-texto, #1F2430);
-  font-size: 18px;
+  font-family: inherit;
+  font-size: 19px;
   font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.3;
 }
 
+.modal .sistra-modal-subtitulo {
+  display: block;
+  margin-top: 4px;
+  color: var(--sistra-texto-suave, #4B5263);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.modal .modal-body {
+  padding: 20px 24px;
+  font-size: 15px;
+}
+
+.modal .modal-footer {
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--sistra-borde, #E3E6EC);
+}
+
+.modal .modal-footer > * {
+  margin: 0;
+}
+
+/* Resumen del registro sobre el que se confirma (código, título…) */
+.sistra-modal-resumen {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-btn, 8px);
+  background: var(--sistra-fondo, #F5F6F9);
+  font-weight: 600;
+}
+
+/* Botones de las ventanas. También toman este aspecto los de Bootstrap del pie. */
+.sistra-btn-confirmar,
+.sistra-btn-cancelar,
+.modal .modal-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--sistra-radius-btn, 8px);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sistra-btn-confirmar,
+.modal .modal-footer :is(.btn-primary, .btn-danger, .btn-success, .btn-warning) {
+  border-color: var(--sistra-rojo, #AD3333);
+  background: var(--sistra-rojo, #AD3333);
+  color: #FFFFFF;
+}
+
+.sistra-btn-confirmar:hover:not(:disabled),
+.sistra-btn-confirmar:focus-visible,
+.modal .modal-footer :is(.btn-primary, .btn-danger, .btn-success, .btn-warning):hover:not(:disabled) {
+  border-color: var(--sistra-rojo-hover, #8F2828);
+  background: var(--sistra-rojo-hover, #8F2828);
+  color: #FFFFFF;
+}
+
+.sistra-btn-cancelar,
+.modal .modal-footer :is(.btn-secondary, .btn-outline-secondary, .btn-light) {
+  border-color: var(--sistra-gris, #E8EAF0);
+  background: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+}
+
+.sistra-btn-cancelar:hover:not(:disabled),
+.sistra-btn-cancelar:focus-visible,
+.modal .modal-footer :is(.btn-secondary, .btn-outline-secondary, .btn-light):hover:not(:disabled) {
+  border-color: var(--sistra-borde-campo, #B9BFCC);
+  background: #DDE1E9;
+  color: var(--sistra-gris-texto, #2A3040);
+}
+
+/* Acciones secundarias del pie (Ver PDF, Descargar): contorno rojo */
+.modal .modal-footer :is(.btn-outline-primary, .btn-outline-danger) {
+  border-color: var(--sistra-rojo, #AD3333);
+  background: #FFFFFF;
+  color: var(--sistra-rojo, #AD3333);
+}
+
+.modal .modal-footer :is(.btn-outline-primary, .btn-outline-danger):hover {
+  background: var(--sistra-rojo-suave, #FBE3E0);
+  color: var(--sistra-rojo-hover, #8F2828);
+}
+
+.sistra-btn-confirmar:disabled,
+.sistra-btn-cancelar:disabled,
+.modal .modal-footer .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sistra-btn-confirmar:focus-visible,
+.sistra-btn-cancelar:focus-visible {
+  outline: 3px solid var(--sistra-azul, #003366);
+  outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+  .modal .modal-footer { flex-direction: column-reverse; align-items: stretch; }
+  .modal .modal-footer .btn,
+  .modal .modal-footer .sistra-btn-confirmar,
+  .modal .modal-footer .sistra-btn-cancelar { width: 100%; }
+}
+
+/* Ventana de notificaciones (se abre desde la barra superior en todas las pantallas) */
 .sistra-notif-modal .modal-body {
   display: flex;
   flex-direction: column;
@@ -619,3 +762,18 @@ body {
 .obs-nota { display: flex; gap: 8px; background: #FFF4EB; border-radius: 8px; padding: 8px 10px; margin: 4px 0 6px; color: #8F3E00; font-size: 13px; line-height: 1.4; }
 .obs-nota svg { flex: none; margin-top: 2px; }
 .campo-a-corregir .form-control, .campo-a-corregir .form-select { border-color: #E07B2E; box-shadow: 0 0 0 3px rgba(224, 123, 46, .15); }
+
+/* ==========================================================================
+   Tablas: todas las columnas centradas (encabezado y celdas), también la de
+   Acciones, que antes quedaba pegada a la derecha. Gana sobre .text-end/.text-start
+   de Bootstrap; los grupos de botones en flex se centran igual.
+   Excepto las tablas de verificación de cargues en UP (.vi-table), que conservan
+   su alineación propia.
+   ========================================================================== */
+table:not(.vi-table) :is(th, td, .text-start, .text-end) {
+  text-align: center !important;
+  vertical-align: middle;
+}
+table:not(.vi-table) td :is(.d-flex, .justify-content-end, .justify-content-start) {
+  justify-content: center !important;
+}

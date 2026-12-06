@@ -219,7 +219,8 @@
                     <td class="text-end">
                       <form method="post"
                             action="{% url 'personas:estudiante_reenviar' pendiente.pk %}"
-                            onsubmit="return confirm('¿Enviarle una contraseña temporal nueva a {{ pendiente.nombre|escapejs }}? La anterior deja de servir.');">
+                            data-confirmar="¿Enviarle una contraseña temporal nueva a {{ pendiente.nombre }}? La anterior deja de servir."
+                            data-confirmar-titulo="Reenviar credenciales" data-confirmar-boton="Sí, reenviar">
                         {% csrf_token %}
                         <button type="submit" class="btn btn-sm btn-outline-secondary">
                           Reenviar credenciales

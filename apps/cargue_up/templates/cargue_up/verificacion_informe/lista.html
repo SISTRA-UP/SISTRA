@@ -52,7 +52,7 @@
                             <th scope="col">Título</th>
                             <th scope="col">Fecha del aviso</th>
                             {% if vista == 'verificados' %}<th scope="col">Resultado</th>{% endif %}
-                            <th scope="col">Acciones</th>
+                            <th scope="col" class="text-end">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -64,15 +64,15 @@
                             <td>{{ fila.informe.fecha_ultimo_cargue|date:"d/m/Y H:i" }}</td>
                             {% if vista == 'verificados' %}<td>{{ fila.informe.resultado_ultimo_cargue }}</td>{% endif %}
                             <td>
-                                <div class="d-flex flex-wrap gap-2">
-                                    <a class="btn btn-sm btn-vi-outline"
+                                <div class="vi-acciones">
+                                    <a class="vi-detalle-btn"
                                        href="{% url 'cargue_up:verificacion_informe_detalle' fila.informe.pk %}">
                                         {% if vista == 'verificados' %}Corregir verificación{% else %}Ver detalle{% endif %}
                                     </a>
                                     {% if vista == 'pendientes' %}
-                                    <button type="button" class="btn btn-sm btn-vi-navy"
+                                    <button type="button" class="vi-detalle-btn"
                                             data-bs-toggle="modal" data-bs-target="#modal-apr-{{ fila.informe.pk }}">Aprobado en UP</button>
-                                    <button type="button" class="btn btn-sm btn-vi-red"
+                                    <button type="button" class="vi-detalle-btn"
                                             data-bs-toggle="modal" data-bs-target="#modal-rec-{{ fila.informe.pk }}">Rechazado en UP</button>
                                     {% endif %}
                                 </div>
@@ -107,7 +107,7 @@
     {% if vista == 'pendientes' %}
     {% for fila in filas %}
     <div class="modal fade vi-modal" id="modal-apr-{{ fila.informe.pk }}" tabindex="-1" aria-labelledby="titulo-apr-{{ fila.informe.pk }}" aria-hidden="true">
-        <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="titulo-apr-{{ fila.informe.pk }}">Aprobado en UP</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -119,7 +119,7 @@
         </div></div>
     </div>
     <div class="modal fade vi-modal" id="modal-rec-{{ fila.informe.pk }}" tabindex="-1" aria-labelledby="titulo-rec-{{ fila.informe.pk }}" aria-hidden="true">
-        <div class="modal-dialog"><div class="modal-content">
+        <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
             <div class="modal-header">
                 <h2 class="modal-title h5" id="titulo-rec-{{ fila.informe.pk }}">Rechazado en UP</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>

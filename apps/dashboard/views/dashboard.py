@@ -212,6 +212,13 @@ def abrir_notificacion(request, id_notificacion):
             and notificacion.propuesta.estado == EstadoTramite.APROBADO
         ):
             return redirect('cargue_up:cargue_propuesta')
+        # Informe aprobado: igual, lo que sigue es subirlo a UP (abre en la tarjeta «Mi informe»).
+        if (
+            en_su_carrera
+            and notificacion.informe_id
+            and notificacion.informe.estado == EstadoTramite.APROBADO
+        ):
+            return redirect('cargue_up:aviso_informe')
         return redirect('dashboard:inicio')
 
     if notificacion.propuesta_id and usuario.has_perm('propuesta.aprobar'):

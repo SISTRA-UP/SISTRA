@@ -293,7 +293,7 @@ class ValidacionAvisoPropuestaTestCase(TestCase):
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
         self.assertContains(
             response,
-            'type="button" class="btn-secundario" data-bs-dismiss="modal"',
+            'type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal"',
         )
         self._assert_sin_registros_de_aviso()
         self.propuesta.refresh_from_db()
