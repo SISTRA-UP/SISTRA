@@ -1465,9 +1465,14 @@ class EditarUsuarios(BaseRoles):
 class EliminarUsuarios(BaseRoles):
     """C8 · Se elimina un usuario que no tenga nada registrado; los demás se inactivan.
 
-    La profesora fijó que ningún estudiante se borra, solo se deshabilita. Eso
-    lo garantiza la base: todo lo que apunta a `usuario` es ON DELETE RESTRICT.
+    Pedido del PO (6/12/2026, opción B): el estudiante o el Director que no
+    tiene nada registrado (solo lo que SISTRA creó al registrarlo) ahora sí se
+    elimina. Con un trámite en curso o con historial no: la base lo protege con
+    ON DELETE RESTRICT y se ofrece inactivar. Los Administradores nunca.
     """
+
+    crear_tramite = InactivarUsuarios.crear_tramite
+    crear_propuesta = InactivarUsuarios.crear_propuesta
 
     def setUp(self):
         super().setUp()
@@ -1496,30 +1501,54 @@ class EliminarUsuarios(BaseRoles):
         self.assertRedirects(respuesta, reverse('usuarios:usuarios'))
         self.assertFalse(Usuario.objects.filter(cedula='1066666666').exists())
 
-    def test_un_estudiante_no_se_elimina_aunque_no_tenga_tramites(self):
-        # Lo protege su propia fila en `estudiante`: la regla de la profesora.
+    def con_actividad(self, usuario):
+        # Algo que el usuario hizo en SISTRA: lo deja en la auditoría como autor.
+        Auditoria.objects.create(
+            usuario=usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=usuario.pk, resultado='Éxito',
+        )
+
+    def test_un_estudiante_sin_nada_registrado_si_se_elimina(self):
+        self.crear_tramite()  # el proceso vacío que SISTRA crea al registrarlo
         respuesta = self.eliminar(self.estudiante)
         self.assertRedirects(respuesta, reverse('usuarios:usuarios'))
+        self.assertFalse(Usuario.objects.filter(pk=self.estudiante.pk).exists())
+        self.assertFalse(ProcesoTrabajoSocial.objects.exists())
+
+    def test_un_estudiante_con_un_tramite_en_curso_no_se_elimina(self):
+        from apps.propuestas.models import EstadoTramite
+
+        self.crear_propuesta(EstadoTramite.EN_REVISION)
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
+        )
+        self.assertContains(respuesta, 'No se puede eliminar a Sofía Lara: tiene un trámite vigente')
         self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
 
-    def test_un_estudiante_con_tramites_tampoco_se_elimina(self):
-        ProcesoTrabajoSocial.objects.create(
-            estudiante_carrera=self.inscripcion,
-            fecha_inicio=timezone.now(),
-            estado=EstadoAvance.PENDIENTE,
+    def test_un_estudiante_con_propuestas_rechazadas_no_se_elimina(self):
+        # Las rechazadas siguen saliendo en los reportes.
+        from apps.propuestas.models import EstadoTramite, Propuesta
+
+        self.crear_propuesta(EstadoTramite.RECHAZADO)
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
         )
-        self.eliminar(self.estudiante)
+        self.assertContains(respuesta, 'no se puede eliminar')
+        self.assertContains(respuesta, 'inactivarlo')
         self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
-        self.assertTrue(ProcesoTrabajoSocial.objects.exists())
+        self.assertTrue(Propuesta.objects.exists())
 
     def test_cuando_no_se_puede_eliminar_se_ofrece_inactivar(self):
+        self.con_actividad(self.estudiante)
         respuesta = self.client.post(
             reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]), follow=True
         )
         self.assertContains(respuesta, 'no se puede')
         self.assertContains(respuesta, 'inactivarlo')
+        self.assertTrue(Usuario.objects.filter(pk=self.estudiante.pk).exists())
+        self.assertTrue(EstudianteCarrera.objects.filter(pk=self.inscripcion.pk).exists())
 
-    def test_un_director_no_se_elimina(self):
+    def test_un_director_sin_nada_registrado_si_se_elimina(self):
         director = Director.objects.create(usuario=self.suelto)
         DirectorCarrera.objects.create(
             director=director,
@@ -1527,7 +1556,40 @@ class EliminarUsuarios(BaseRoles):
             fecha_inicio=timezone.localdate(),
         )
         self.eliminar(self.suelto)
+        self.assertFalse(Usuario.objects.filter(pk=self.suelto.pk).exists())
+        self.assertFalse(DirectorCarrera.objects.exists())
+
+    def test_un_director_con_actividad_no_se_elimina(self):
+        director = Director.objects.create(usuario=self.suelto)
+        DirectorCarrera.objects.create(
+            director=director,
+            carrera=self.crear_carrera('Ingeniería Civil', 'IC-01'),
+            fecha_inicio=timezone.localdate(),
+        )
+        self.con_actividad(self.suelto)
+        self.eliminar(self.suelto)
         self.assertTrue(Usuario.objects.filter(pk=self.suelto.pk).exists())
+        self.assertTrue(DirectorCarrera.objects.exists())
+
+    def test_un_administrador_no_se_elimina(self):
+        otro = self.crear_usuario(
+            'otro.admin@unipamplona.edu.co', nombre='Otro Admin', cedula='1099999999',
+            rol=Rol.objects.get(nombre='Administrador'),
+        )
+        respuesta = self.client.post(
+            reverse('usuarios:usuario_eliminar', args=[otro.pk]), follow=True
+        )
+        self.assertContains(respuesta, 'Los Administradores no se pueden eliminar.')
+        self.assertTrue(Usuario.objects.filter(pk=otro.pk).exists())
+
+    def test_la_lista_no_ofrece_eliminar_a_un_administrador(self):
+        otro = self.crear_usuario(
+            'otro.admin@unipamplona.edu.co', nombre='Otro Admin', cedula='1099999999',
+            rol=Rol.objects.get(nombre='Administrador'),
+        )
+        respuesta = self.client.get(reverse('usuarios:usuarios'))
+        self.assertNotContains(respuesta, reverse('usuarios:usuario_eliminar', args=[otro.pk]))
+        self.assertContains(respuesta, reverse('usuarios:usuario_eliminar', args=[self.estudiante.pk]))
 
     def test_no_puede_eliminar_su_propia_cuenta(self):
         respuesta = self.eliminar(self.administrador)
@@ -1624,7 +1686,10 @@ class AuditoriaDeLosCambios(BaseRoles):
         self.assertIn('ruth.vega@unipamplona.edu.co', registro.detalle)
 
     def test_un_borrado_que_falla_tambien_queda_registrado(self):
-        self.inscribir_en_carrera(self.usuario, 'Ingeniería de Sistemas', 'IS-01')
+        Auditoria.objects.create(
+            usuario=self.usuario, accion='Inicio de sesión', tabla_afectada='usuario',
+            id_registro_afectado=self.usuario.pk, resultado='Éxito',
+        )
         self.client.post(reverse('usuarios:usuario_eliminar', args=[self.usuario.pk]))
         registro = self.ultima()
         self.assertEqual(registro.accion, 'Eliminar usuario')
@@ -1996,12 +2061,13 @@ class ArreglosDeLaRevision(BaseRoles):
         self.usuario.refresh_from_db()
         self.assertEqual(self.usuario.nombre_usuario, 'pedro.gomez-2')
 
-    # --- O-6 · el botón de eliminar se ofrecía a quien nunca se puede borrar ---
+    # --- O-6 · Pedido del PO (6/12/2026): Eliminar se ofrece a todos menos a
+    # los Administradores; si tiene historial, SISTRA lo explica al intentarlo ---
 
-    def test_no_se_ofrece_eliminar_a_un_estudiante_con_perfil(self):
+    def test_se_ofrece_eliminar_a_un_estudiante_con_perfil(self):
         self.inscribir_en_carrera(self.usuario, 'Ingeniería Industrial', 'II-01')
         respuesta = self.client.get(reverse('usuarios:usuarios'))
-        self.assertNotContains(
+        self.assertContains(
             respuesta, reverse('usuarios:usuario_eliminar', args=[self.usuario.pk])
         )
 
