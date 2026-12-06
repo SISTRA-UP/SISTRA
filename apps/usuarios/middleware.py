@@ -42,6 +42,9 @@ class CambioObligatorioContrasenaMiddleware:
                 reverse('usuarios:cambiar_contrasena'),
                 reverse('usuarios:logout'),
                 reverse('usuarios:actividad_sesion'),
+                # El navegador los pide solo; si se redirigen, la app instalable falla.
+                reverse('dashboard:manifiesto'),
+                reverse('dashboard:service_worker'),
             }
             ruta_static = urlsplit(settings.STATIC_URL).path.strip('/')
             prefijo_static = f'/{ruta_static}/' if ruta_static else ''
