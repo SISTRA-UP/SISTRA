@@ -132,8 +132,13 @@ def generar_docx_plantilla_oficial() -> bytes:
         '<w:insideV w:val="single" w:sz="4" w:space="0" w:color="CBD5E1"/>'
         '</w:tblBorders>'
         '</w:tblPr>'
+        # El estándar exige la rejilla de columnas; sin ella Word repara la tabla al
+        # abrirla y puede perder la última fila (el último campo agregado en Formularios).
+        '<w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="6000"/></w:tblGrid>'
         + "".join(filas_xml)
         + '</w:tbl>'
+        # Párrafo vacío después de la tabla, como deja Word al final del documento.
+        + '<w:p/>'
     )
 
     doc_xml = (
