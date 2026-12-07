@@ -99,7 +99,7 @@ class RenombrarOpcionView(OpcionBaseView):
             return _volver(opcion.lista)
         actualizadas = renombrar(opcion, nuevo)
         _auditar(request, 'Renombrar opción de lista', 'opcion_lista', opcion.pk,
-                 f'{opcion.lista.nombre}: «{anterior}» → «{nuevo}» · {actualizadas} propuesta(s) actualizadas')
+                 f'{opcion.lista.nombre}: «{anterior}» → «{nuevo}» · {actualizadas} registro(s) actualizado(s)')
         messages.success(
             request,
             f'La opción “{anterior}” quedó como “{nuevo}”. Se actualizó en los trámites que ya la tenían.',
