@@ -50,16 +50,30 @@ def _filtro(campo, valor):
     return Q(**{f'datos_extra__{campo.clave}': valor})
 
 
+def _documentos_cargados(lista, valor):
+    """PDF del informe final cargados con este nombre (lista «documentos_informe»).
+
+    `documento_extra.tipo` guarda el nombre del documento como texto, no la opción:
+    hay que seguirlo al renombrar y contarlo antes de dejar quitar la opción.
+    """
+    from apps.cargue_up.forms.documentos_extra import CLAVE_LISTA
+    from apps.cargue_up.models import DocumentoExtra
+
+    if lista.clave != CLAVE_LISTA:
+        return DocumentoExtra.objects.none()
+    return DocumentoExtra.objects.filter(tipo=valor)
+
+
 def usos(opcion):
-    """Cuántos trámites (propuestas e informes) tienen guardado este valor."""
-    total = 0
+    """Cuántos trámites (propuestas e informes) o PDF cargados tienen guardado este valor."""
+    total = _documentos_cargados(opcion.lista, opcion.valor).count()
     for campo in campos_que_usan(opcion.lista):
         total += modelo_del_formulario(campo.formulario).objects.filter(_filtro(campo, opcion.valor)).count()
     return total
 
 
 def renombrar(opcion, nuevo):
-    """Cambia el valor y lo reemplaza en los trámites que lo tenían.
+    """Cambia el valor y lo reemplaza en los trámites y los PDF cargados que lo tenían.
 
     Las opciones hijas apuntan a sus padres por id, así que siguen bien sin
     tocarlas. Todo va en una transacción: o cambia todo o no cambia nada.
@@ -68,7 +82,7 @@ def renombrar(opcion, nuevo):
     with transaction.atomic():
         opcion.valor = nuevo
         opcion.save(update_fields=['valor'])
-        actualizadas = 0
+        actualizadas = _documentos_cargados(opcion.lista, anterior).update(tipo=nuevo)
         for campo in campos_que_usan(opcion.lista):
             modelo = modelo_del_formulario(campo.formulario)
             if campo.columna:

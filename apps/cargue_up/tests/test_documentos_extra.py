@@ -16,6 +16,8 @@ from apps.cargue_up.views.verificacion_informe import _finalizar_si_aprobado
 from apps.parametrizacion.models import OpcionLista
 from apps.procesos.models import EstadoAvance
 from apps.propuestas.models import EstadoTramite
+from apps.seguimiento.models import Auditoria
+from apps.usuarios.models import Usuario
 
 MEDIA_PRUEBAS = tempfile.mkdtemp(prefix='sistra_documentos_informe_')
 CRONOGRAMA = 'Cronograma de actividades'
@@ -165,3 +167,56 @@ class DescargaTests(BaseDocumentosTests):
         self.assertContains(respuesta, 'Documentos del informe final')
         self.assertContains(respuesta, 'Certificado de las 60 horas:')
         self.assertContains(respuesta, self.url)
+
+
+class ParametrizacionTests(BaseDocumentosTests):
+    """El ADMO cambia la lista de documentos cuando ya hay PDF cargados."""
+
+    def setUp(self):
+        super().setUp()
+        self.admin = Usuario.objects.create_superuser(
+            'admin.documentos@unipamplona.edu.co', 'Clave-Segura-123',
+            nombre='Admin', cedula='900000161', nombre_usuario='admin.documentos',
+        )
+
+    def opcion(self, valor):
+        return OpcionLista.objects.get(lista__clave=servicio.CLAVE_LISTA, valor=valor)
+
+    def test_renombrar_un_documento_sigue_reconociendo_el_pdf_cargado(self):
+        for tipo in (CRONOGRAMA, CERTIFICADO, EVIDENCIAS):
+            self.subir(tipo)
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(
+            reverse('parametrizacion:opcion_renombrar', args=[self.opcion(CRONOGRAMA).pk]),
+            {'valor': 'Cronograma'}, follow=True,
+        )
+        self.assertContains(respuesta, 'La opción “Cronograma de actividades” quedó como “Cronograma”.')
+        self.assertEqual(
+            sorted(DocumentoExtra.objects.values_list('tipo', flat=True)),
+            sorted(['Cronograma', CERTIFICADO, EVIDENCIAS]),
+        )
+        self.assertEqual(servicio.faltantes(self.informe), [])
+        auditoria = Auditoria.objects.get(accion='Renombrar opción de lista')
+        self.assertIn('1 registro(s) actualizado(s)', auditoria.detalle)
+
+    def test_renombrar_otra_lista_no_toca_los_pdf(self):
+        self.subir(CRONOGRAMA)
+        urbana = OpcionLista.objects.get(lista__clave='zona', valor='Urbana')
+        self.client.force_login(self.admin)
+        self.client.post(reverse('parametrizacion:opcion_renombrar', args=[urbana.pk]), {'valor': 'Urbana central'})
+        self.assertEqual(DocumentoExtra.objects.get().tipo, CRONOGRAMA)
+
+    def test_no_se_quita_un_documento_que_ya_tiene_pdf(self):
+        self.subir(EVIDENCIAS)
+        evidencias = self.opcion(EVIDENCIAS)
+        self.client.force_login(self.admin)
+        respuesta = self.client.post(reverse('parametrizacion:opcion_quitar', args=[evidencias.pk]), follow=True)
+        self.assertContains(respuesta, f'“{EVIDENCIAS}” ya la usan 1 trámite(s). No se puede quitar: inactívala para que no salga en los formularios nuevos.')
+        self.assertTrue(OpcionLista.objects.filter(pk=evidencias.pk).exists())
+
+    def test_un_documento_sin_pdf_si_se_quita(self):
+        self.subir(CRONOGRAMA)
+        certificado = self.opcion(CERTIFICADO)
+        self.client.force_login(self.admin)
+        self.client.post(reverse('parametrizacion:opcion_quitar', args=[certificado.pk]))
+        self.assertFalse(OpcionLista.objects.filter(pk=certificado.pk).exists())
