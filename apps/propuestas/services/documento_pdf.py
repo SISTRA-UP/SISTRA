@@ -339,10 +339,12 @@ class _CanvasConNumeracion(canvas.Canvas):
         self,
         *args: Any,
         pie_texto: str = "SISTRA · Universidad de Pamplona",
+        paginas_extra: int = 0,
         **kwargs: Any,
     ) -> None:
         super().__init__(*args, **kwargs)
         self._pie_texto = pie_texto
+        self._paginas_extra = paginas_extra
         self._saved_page_states: list[dict[str, Any]] = []
 
     def showPage(self) -> None:
@@ -353,7 +355,7 @@ class _CanvasConNumeracion(canvas.Canvas):
         num_paginas = len(self._saved_page_states)
         for estado in self._saved_page_states:
             self.__dict__.update(estado)
-            self._dibujar_pie(num_paginas)
+            self._dibujar_pie(num_paginas + self._paginas_extra)
             super().showPage()
         super().save()
 
@@ -365,6 +367,7 @@ class _CanvasConNumeracion(canvas.Canvas):
 def construir_documento_pdf(
     historia: list[Any],
     pie_texto: str = "SISTRA · Universidad de Pamplona",
+    paginas_extra: int = 0,
 ) -> bytes:
     """Crea el documento PDF tamaño carta con márgenes estándar y numeración de páginas.
 
@@ -372,6 +375,8 @@ def construir_documento_pdf(
 
     Args:
         historia: Lista de Flowables de ReportLab que componen el cuerpo del documento.
+        paginas_extra: Hojas que se pegarán después (anexos), para que el pie diga
+            «Página x de y» contando también esas hojas.
         pie_texto: Se conserva por compatibilidad; desde el 7/12/2026 el pie es el de
             la plantilla de la Universidad (sellos, lema y «Página x de y»).
 
@@ -389,7 +394,9 @@ def construir_documento_pdf(
     )
     doc.build(
         historia,
-        canvasmaker=partial(_CanvasConNumeracion, pie_texto=pie_texto),
+        canvasmaker=partial(
+            _CanvasConNumeracion, pie_texto=pie_texto, paginas_extra=paginas_extra
+        ),
     )
     pdf_bytes = buffer.getvalue()
     buffer.close()

@@ -70,3 +70,65 @@ def dibujar(lienzo, numero_de_pagina):
 def en_cada_pagina(lienzo, documento):
     """Para `SimpleDocTemplate.build(onFirstPage=..., onLaterPages=...)`."""
     dibujar(lienzo, documento.page)
+
+
+# --- Pegar PDF de los estudiantes dentro de la plantilla (evidencias, anexos) ---
+
+ALTO_TITULO = 1.4 * cm
+
+
+def hojas(historia, numero_de_pagina=None):
+    """Arma hojas con la plantilla a partir de flowables de ReportLab.
+
+    `numero_de_pagina` (texto) fija el número del pie, para hojas que se pegan
+    dentro de un documento más largo; sin él, cada hoja lleva el suyo.
+    """
+    import io
+
+    from pypdf import PdfReader
+    from reportlab.platypus import SimpleDocTemplate
+
+    def pintar(lienzo, documento):
+        dibujar(lienzo, numero_de_pagina if numero_de_pagina is not None else documento.page)
+
+    salida = io.BytesIO()
+    SimpleDocTemplate(
+        salida, pagesize=letter,
+        leftMargin=MARGEN_IZQUIERDO, rightMargin=MARGEN_DERECHO,
+        topMargin=MARGEN_SUPERIOR, bottomMargin=MARGEN_INFERIOR,
+    ).build(historia, onFirstPage=pintar, onLaterPages=pintar)
+    salida.seek(0)
+    return PdfReader(salida).pages
+
+
+def poner_dentro(destino, pagina):
+    """Pone una página ajena, reducida y centrada, en el cuerpo de una hoja con plantilla."""
+    import io
+
+    from pypdf import PdfReader, PdfWriter, Transformation
+    from reportlab.pdfgen import canvas
+
+    if pagina.rotation:
+        # Una página girada se endereza antes (pypdf pide un escritor).
+        pagina = PdfWriter().add_page(pagina)
+        pagina.transfer_rotation_to_content()
+    caja = pagina.mediabox
+    ancho, alto = float(caja.width), float(caja.height)
+    x, y = MARGEN_IZQUIERDO, MARGEN_INFERIOR
+    alto_util = letter[1] - MARGEN_SUPERIOR - MARGEN_INFERIOR - ALTO_TITULO
+    escala = min(ANCHO_UTIL / ancho, alto_util / alto)
+    destino.merge_transformed_page(
+        pagina,
+        Transformation()
+        .translate(-float(caja.left), -float(caja.bottom))
+        .scale(escala)
+        .translate(x + (ANCHO_UTIL - ancho * escala) / 2, y + (alto_util - alto * escala) / 2),
+    )
+    marco = io.BytesIO()
+    lienzo = canvas.Canvas(marco, pagesize=letter)
+    lienzo.setStrokeColor(LINEA)
+    lienzo.setLineWidth(0.6)
+    lienzo.rect(x, y, ANCHO_UTIL, alto_util)
+    lienzo.save()
+    marco.seek(0)
+    destino.merge_page(PdfReader(marco).pages[0])
