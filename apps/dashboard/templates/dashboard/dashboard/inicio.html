@@ -85,9 +85,9 @@
             </div>
             <div class="sistra14-roadmap">
               {% for etapa in etapas %}
-                <div class="sistra14-roadmap-stage{% if etapa.hecho or etapa.estado == 'Finalizada' %} hecho{% endif %}">
+                <div class="sistra14-roadmap-stage{% if etapa.hecho %} hecho{% endif %}">
                   <span class="sistra14-roadmap-number">{{ forloop.counter }}</span>
-                  <span class="sistra14-roadmap-label">{% if etapa.actividad %}{{ etapa.actividad.nombre }}{% else %}{{ etapa.nombre }}{% endif %}</span>
+                  <span class="sistra14-roadmap-label">{{ etapa.nombre }}</span>
                 </div>
               {% empty %}
                 <p class="sistra14-muted">Aún no hay etapas registradas para este proceso.</p>
@@ -200,7 +200,6 @@
                 <tr>
                   <th>Estudiante</th>
                   {% if asignaciones_director|length != 1 %}<th>Carrera</th>{% endif %}
-                  <th>Etapa actual</th>
                   <th>Propuesta</th>
                   <th>Informe</th>
                   <th>Semáforo</th>
@@ -216,7 +215,6 @@
                       {% if fila.proceso %}<a class="sistra14-secondary-text" href="{{ tablero.url_base }}?recorrido={{ fila.proceso.pk }}">Ver recorrido</a>{% endif %}
                     </td>
                     {% if asignaciones_director|length != 1 %}<td>{{ fila.carrera.nombre }}</td>{% endif %}
-                    <td>{{ fila.etapa_actual|default:"—" }}</td>
                     <td>
                       {% if fila.propuesta %}
                         <strong>{{ fila.propuesta.codigo }}</strong>

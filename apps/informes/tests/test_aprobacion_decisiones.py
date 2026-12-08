@@ -128,6 +128,7 @@ class DecisionInformeTests(TestCase):
         cls.tipo_rechazo = TipoRechazo.objects.create(
             nombre="Causal exclusiva de prueba",
             estado="Activo",
+            tramite="Informe",
         )
 
     def setUp(self):

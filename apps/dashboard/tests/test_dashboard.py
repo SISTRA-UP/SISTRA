@@ -11,7 +11,6 @@ from django.utils import timezone
 from apps.dashboard.views.dashboard import MSG_14_02, _validar_estado_sesion
 from apps.informes.models import Informe
 from apps.parametrizacion.models import (
-    Actividad,
     Carrera,
     EstadoPeriodo,
     Facultad,
@@ -25,7 +24,7 @@ from apps.personas.models import (
     Estudiante,
     EstudianteCarrera,
 )
-from apps.procesos.models import EstadoAvance, ProcesoActividad, ProcesoTrabajoSocial
+from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
 from apps.propuestas.forms.aprobacion import RESULTADO_EXITO
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, Notificacion
@@ -195,7 +194,7 @@ class DashboardVistasTests(TestCase):
         self.assertContains(respuesta, 'Aprobación de propuestas')
         self.assertContains(respuesta, 'Registrar estudiantes')
         self.assertContains(respuesta, 'Buscar estudiante o código')
-        self.assertContains(respuesta, 'Etapa actual')
+        self.assertNotContains(respuesta, 'Etapa actual')
         self.assertContains(respuesta, 'Último envío')
         self.assertContains(respuesta, 'C.C. 900000002')
         self.assertContains(respuesta, 'Notificaciones')
@@ -288,24 +287,12 @@ class DashboardVistasTests(TestCase):
             titulo='Propuesta Tu Camino',
             estado=EstadoTramite.EN_REVISION,
         )
-        actividad = Actividad.objects.create(
-            nombre='Etapa de prueba',
-            descripcion='',
-            orden=99,
-            obligatoria=True,
-            estado=Estado.ACTIVO,
-        )
-        ProcesoActividad.objects.create(
-            proceso=proceso,
-            actividad=actividad,
-            estado=EstadoAvance.PENDIENTE,
-        )
-
+        # Desde el 7/12/2026 «Tu camino» son siempre los hitos del trámite.
         self.client.force_login(self.estudiante_user)
         respuesta = self.client.get(reverse('dashboard:inicio'), follow=True)
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Etapa de prueba')
+        self.assertContains(respuesta, 'Propuesta enviada')
         self.assertContains(respuesta, 'Proceso: En curso')
 
     def test_estudiante_no_puede_abrir_panel_administrador(self):
@@ -617,36 +604,6 @@ class DashboardIntegracionTests(TestCase):
             respuesta.context['inscripcion_actual'].pk,
             self.inscripcion.pk,
         )
-
-    def test_tabla_director_muestra_la_etapa_actual_del_proceso(self):
-        proceso = ProcesoTrabajoSocial.objects.create(
-            estudiante_carrera=self.inscripcion,
-            fecha_inicio=timezone.now(),
-            estado=EstadoAvance.EN_CURSO,
-        )
-        etapa = Actividad.objects.create(
-            nombre='Ejecución del proyecto',
-            orden=1,
-            obligatoria=True,
-            estado=Estado.ACTIVO,
-        )
-        ProcesoActividad.objects.create(
-            proceso=proceso,
-            actividad=etapa,
-            estado=EstadoAvance.EN_CURSO,
-        )
-        self.client.force_login(self.director_user)
-
-        respuesta = self.client.get(reverse('dashboard:director'))
-
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Ejecución del proyecto')
-        fila = next(
-            fila
-            for fila in respuesta.context['filas_estudiantes']
-            if fila['estudiante'].pk == self.estudiante_user.pk
-        )
-        self.assertEqual(fila['etapa_actual'], 'Ejecución del proyecto')
 
     def test_tabla_director_muestra_fecha_del_ultimo_envio_del_informe(self):
         propuesta = self._crear_propuesta_en_revision(dias_atras=10)

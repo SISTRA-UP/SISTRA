@@ -7,7 +7,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
-from apps.parametrizacion.models import Carrera, TipoRechazo
+from apps.parametrizacion.models import Carrera, TipoRechazo, TramiteRechazo
 from apps.propuestas.forms.aprobacion import (
     LONGITUD_MAXIMA_TEXTO,
     LONGITUD_MINIMA_OBSERVACION,
@@ -61,7 +61,9 @@ class AccionMasivaForm(obs_campos.LimiteObservacionMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
+        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(
+            estado=Estado.ACTIVO, tramite=TramiteRechazo.PROPUESTA
+        ).order_by('orden', 'nombre')
 
     def clean_propuestas_ids(self) -> list[int]:
         # Soporta tanto lista de inputs en HTML (getlist) como cadena separada por comas

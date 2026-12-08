@@ -1,14 +1,14 @@
 """Consultas, métricas, semáforo y auditoría del dashboard (SISTRA-14)."""
 
 from django.contrib.auth import get_user_model
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Q
 from django.urls import NoReverseMatch, reverse
 
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.dashboard.forms.dashboard import SIN_PROPUESTA
 from apps.informes.models import Informe
 from apps.informes.views.aprobacion_semaforo import calcular_semaforo_informe
-from apps.parametrizacion.models import Actividad, Carrera
+from apps.parametrizacion.models import Carrera
 from apps.parametrizacion.servicios import periodo_vigente_de, periodos_vigentes
 from apps.personas.models import (
     Director,
@@ -17,7 +17,7 @@ from apps.personas.models import (
     Estudiante,
     EstudianteCarrera,
 )
-from apps.procesos.models import EstadoAvance, ProcesoActividad, ProcesoTrabajoSocial
+from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.forms.aprobacion import (
     RESULTADO_EXITO,
     calcular_semaforo,
@@ -112,22 +112,9 @@ def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
     if not propuesta_activa:
         return 0, [{'nombre': nombre, 'hecho': False} for nombre in NOMBRES_HITOS]
 
-    etapas = list(
-        ProcesoActividad.objects.filter(proceso=proceso)
-        .select_related('actividad')
-        .order_by('actividad__orden')
-    )
-    if etapas:
-        total = len(etapas)
-        completadas = sum(
-            1 for etapa in etapas if etapa.estado == EstadoAvance.FINALIZADA
-        )
-        porcentaje = round((completadas / total) * 100)
-        return porcentaje, etapas
-
-    catalogo = list(
-        Actividad.objects.filter(estado=Estado.ACTIVO).order_by('orden')
-    )
+    # Pedido del PO (7/12/2026): se quitaron las «Etapas generales» de
+    # Parametrización (nadie registraba el avance por etapa). El camino del
+    # estudiante son siempre los hitos de su propuesta y su informe.
     hitos = [
         propuesta_activa.estado != EstadoTramite.BORRADOR,
         propuesta_activa.estado
@@ -150,11 +137,9 @@ def _calcular_avance_estudiante(proceso, propuesta_activa, informe_activo):
         and informe_activo.estado == EstadoTramite.APROBADO_EN_UP,
     ]
     porcentaje = round((sum(1 for h in hitos if h) / len(hitos)) * 100)
-    # Punto 3: sin etapas en Parametrización se muestran los mismos hitos con
-    # los que se calcula el porcentaje, para que «Tu camino» no se contradiga.
-    if not catalogo:
-        return porcentaje, [{'nombre': n, 'hecho': h} for n, h in zip(NOMBRES_HITOS, hitos)]
-    return porcentaje, catalogo
+    # Se muestran los mismos hitos con los que se calcula el porcentaje, para
+    # que «Tu camino» no se contradiga.
+    return porcentaje, [{'nombre': n, 'hecho': h} for n, h in zip(NOMBRES_HITOS, hitos)]
 
 
 def construir_contexto_estudiante(usuario, id_carrera=None):
@@ -391,17 +376,6 @@ def construir_contexto_director(usuario, filtros):
             carrera_id__in=carreras_ids, estado=EstadoInscripcion.ACTIVO
         )
         .select_related('estudiante__usuario', 'carrera', 'proceso')
-        .prefetch_related(
-            Prefetch(
-                'proceso__etapas',
-                queryset=(
-                    ProcesoActividad.objects.filter(estado=EstadoAvance.EN_CURSO)
-                    .select_related('actividad')
-                    .order_by('actividad__orden')
-                ),
-                to_attr='etapas_en_curso',
-            )
-        )
         .order_by('estudiante__usuario__nombre')
     )
 
@@ -436,10 +410,6 @@ def construir_contexto_director(usuario, filtros):
                 .first()
             )
 
-        etapas_en_curso = getattr(proceso, 'etapas_en_curso', []) if proceso else []
-        etapa_actual = (
-            etapas_en_curso[0].actividad.nombre if etapas_en_curso else None
-        )
         fechas_envio = [
             registro.fecha_envio
             for registro in (propuesta, informe)
@@ -471,7 +441,6 @@ def construir_contexto_director(usuario, filtros):
                 'estudiante': ins.estudiante.usuario,
                 'carrera': ins.carrera,
                 'proceso': proceso,
-                'etapa_actual': etapa_actual,
                 'ultimo_envio': ultimo_envio,
                 'propuesta': propuesta,
                 'propuesta_badge': BADGES_ESTADO_TRAMITE.get(

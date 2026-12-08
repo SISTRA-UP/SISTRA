@@ -131,40 +131,22 @@ class PeriodoCarrera(models.Model):
         ]
 
 
-class Actividad(models.Model):
-    """Catálogo de etapas generales del proceso de Trabajo Social.
+class TramiteRechazo(models.TextChoices):
+    """A qué trámite aplica un tipo de rechazo (pedido del PO, 7/12/2026)."""
 
-    La cantidad, nombres y orden de las etapas están pendientes de
-    confirmación de la profesora.
-    """
-
-    id_actividad = models.BigAutoField(primary_key=True)
-    nombre = models.CharField(max_length=150)
-    descripcion = models.TextField(blank=True)
-    orden = models.SmallIntegerField(unique=True)
-    obligatoria = models.BooleanField()
-    estado = models.CharField(max_length=15, choices=Estado)
-
-    class Meta:
-        db_table = 'actividad'
-        verbose_name = 'actividad'
-        verbose_name_plural = 'actividades'
-        ordering = ['orden']
-        constraints = [
-            models.CheckConstraint(
-                condition=Q(estado__in=Estado.values), name='actividad_estado_valido'
-            ),
-        ]
-
-    def __str__(self):
-        return self.nombre
+    PROPUESTA = 'Propuesta', 'Propuesta'
+    INFORME = 'Informe', 'Informe'
 
 
 class TipoRechazo(models.Model):
-    """Catálogo de tipos de rechazo de propuestas e informes (valores pendientes)."""
+    """Causales que el Director escoge al rechazar. Cada lista es de un trámite:
+    las de propuesta y las de informe se editan por separado."""
 
     id_tipo_rechazo = models.BigAutoField(primary_key=True)
-    nombre = models.CharField(max_length=100, unique=True)
+    nombre = models.CharField(max_length=100)
+    tramite = models.CharField(
+        max_length=15, choices=TramiteRechazo, default=TramiteRechazo.PROPUESTA
+    )
     descripcion = models.TextField(blank=True)
     estado = models.CharField(max_length=15, choices=Estado)
     # D7: orden en que el Director ve las causales al rechazar.
@@ -177,6 +159,12 @@ class TipoRechazo(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=Q(estado__in=Estado.values), name='tipo_rechazo_estado_valido'
+            ),
+            models.CheckConstraint(
+                condition=Q(tramite__in=TramiteRechazo.values), name='tipo_rechazo_tramite_valido'
+            ),
+            models.UniqueConstraint(
+                fields=['tramite', 'nombre'], name='tipo_rechazo_unico_por_tramite'
             ),
         ]
 
