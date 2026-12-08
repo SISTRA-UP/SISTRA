@@ -220,3 +220,34 @@ class ParametrizacionTests(BaseDocumentosTests):
         self.client.force_login(self.admin)
         self.client.post(reverse('parametrizacion:opcion_quitar', args=[certificado.pk]))
         self.assertFalse(OpcionLista.objects.filter(pk=certificado.pk).exists())
+
+
+class RecibidosTests(BaseDocumentosTests):
+    """Pedido del PO (7/12/2026): solo informes aprobados y el más reciente arriba."""
+
+    def con_documento(self, alias, estado, aprobado_hace_dias=None):
+        from datetime import timedelta
+
+        from apps.seguimiento.models import HistorialEstado
+
+        informe = self.crear_informe(alias, estado=estado, con_cargue=False)
+        DocumentoExtra.objects.create(
+            informe=informe, usuario=informe.propuesta.proceso.estudiante_carrera.estudiante.usuario,
+            tipo=EVIDENCIAS, nombre_archivo=f'{alias}.pdf', ruta_archivo=f'documentos_extra/{alias}.pdf',
+            tamano_bytes=10,
+        )
+        if aprobado_hace_dias is not None:
+            HistorialEstado.objects.create(
+                informe=informe, usuario=self.director, estado_anterior=EstadoTramite.SUBIDO_EN_UP,
+                estado_nuevo=EstadoTramite.APROBADO_EN_UP, tipo_accion='Verificación',
+                fecha_hora=timezone.now() - timedelta(days=aprobado_hace_dias),
+            )
+        return informe
+
+    def test_solo_aprobados_y_el_mas_reciente_arriba(self):
+        viejo = self.con_documento('viejo', EstadoTramite.APROBADO_EN_UP, aprobado_hace_dias=10)
+        nuevo = self.con_documento('nuevo', EstadoTramite.APROBADO_EN_UP, aprobado_hace_dias=1)
+        rechazado = self.con_documento('rechazado', EstadoTramite.RECHAZADO)
+        lista = list(servicio.recibidos_del_director(self.director))
+        self.assertEqual(lista, [nuevo, viejo])
+        self.assertNotIn(rechazado, lista)

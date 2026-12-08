@@ -3,8 +3,21 @@
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.shortcuts import redirect
 from django.urls import reverse
+
+
+class SesionMiddleware(SessionMiddleware):
+    """La de Django, salvo que no guarda la sesión cuando la vista marca
+    `request.sin_renovar_sesion`. Con SESSION_SAVE_EVERY_REQUEST cada petición
+    vuelve a contar los 10 minutos; la campana pregunta sola cada 30 segundos y
+    eso no es actividad de la persona (PO, 8/12/2026)."""
+
+    def process_response(self, request, response):
+        if getattr(request, 'sin_renovar_sesion', False):
+            return response
+        return super().process_response(request, response)
 
 
 class RenovarMarcadorSesionMiddleware:

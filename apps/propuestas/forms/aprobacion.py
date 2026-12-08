@@ -14,7 +14,7 @@ from django.utils import timezone
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
 from apps.parametrizacion import servicios as servicios_parametrizacion
-from apps.parametrizacion.models import TipoRechazo
+from apps.parametrizacion.models import TipoRechazo, TramiteRechazo
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.parametrizacion.models import FormularioAdministrable
 from apps.seguimiento import observaciones as obs_campos
@@ -463,7 +463,9 @@ class RechazoPropuestaForm(obs_campos.LimiteObservacionMixin, forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
+        self.fields['tipo_rechazo'].queryset = TipoRechazo.objects.filter(
+            estado=Estado.ACTIVO, tramite=TramiteRechazo.PROPUESTA
+        ).order_by('orden', 'nombre')
 
     def clean_observacion(self) -> str:
         return sanitizar_texto(self.cleaned_data['observacion'])

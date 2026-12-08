@@ -12,6 +12,7 @@ from apps.parametrizacion.forms.alertas import AlertasForm
 CAMPOS_A_CLAVES = {
     'verde_hasta_dias': 'semaforo.verde_hasta_dias',
     'amarillo_hasta_dias': 'semaforo.amarillo_hasta_dias',
+    'correo_en_rojo': 'semaforo.correo_en_rojo',
     'frecuencia_recordatorio_dias': 'recordatorio.frecuencia_dias',
     'dias_archivado_propuesta': 'dias_archivado_propuesta_rechazada',
     'dias_archivado_informe': 'dias_archivado_informe_rechazado',
@@ -27,14 +28,16 @@ class AlertasView(ParametrizarRequeridoMixin, View):
         actuales = {
             campo: servicios.obtener(clave) or '' for campo, clave in CAMPOS_A_CLAVES.items()
         }
+        actuales['correo_en_rojo'] = actuales['correo_en_rojo'] == '1'
         return self._mostrar(request, AlertasForm(initial=actuales))
 
     def post(self, request):
         form = AlertasForm(request.POST)
         if form.is_valid():
+            datos = {**form.cleaned_data, 'correo_en_rojo': '1' if form.cleaned_data['correo_en_rojo'] else '0'}
             with transaction.atomic():
                 cambios = sum(
-                    servicios.guardar(clave, form.cleaned_data[campo], request.user)
+                    servicios.guardar(clave, datos[campo], request.user)
                     for campo, clave in CAMPOS_A_CLAVES.items()
                 )
             if cambios:

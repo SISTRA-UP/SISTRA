@@ -30,7 +30,7 @@ from apps.parametrizacion.formularios import campos_para_mostrar
 from apps.parametrizacion.models import FormularioAdministrable
 from apps.cargue_up.models import CargueUp, EstadoVerificacion
 from apps.informes.models import Informe
-from apps.parametrizacion.models import TipoRechazo
+from apps.parametrizacion.models import TipoRechazo, TramiteRechazo
 from apps.personas.models import DirectorCarrera
 from apps.propuestas.forms.aprobacion import (
     LONGITUD_MAXIMA_TEXTO,
@@ -106,7 +106,10 @@ def _auditar_decision_bloqueada(
     """El BRD exige auditar también los intentos bloqueados. El POST llega sin validar:
     se recorta antes de guardarlo y la causal solo se registra si existe."""
     id_causal = request.POST.get('tipo_rechazo', '')
-    causal = TipoRechazo.objects.filter(pk=id_causal).first() if id_causal.isdigit() else None
+    causal = (
+        TipoRechazo.objects.filter(pk=id_causal, tramite=TramiteRechazo.PROPUESTA).first()
+        if id_causal.isdigit() else None
+    )
     _auditar(
         request.user,
         'CAMBIAR_ESTADO_BLOQUEADO',
@@ -285,7 +288,9 @@ def bandeja(request: HttpRequest) -> HttpResponse:
             }
         )
 
-    tipos_rechazo = TipoRechazo.objects.filter(estado=Estado.ACTIVO).order_by('orden', 'nombre')
+    tipos_rechazo = TipoRechazo.objects.filter(
+        estado=Estado.ACTIVO, tramite=TramiteRechazo.PROPUESTA
+    ).order_by('orden', 'nombre')
 
     contexto = {
         'asignacion': asignacion,

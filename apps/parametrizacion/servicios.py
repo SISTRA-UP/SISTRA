@@ -17,6 +17,7 @@ from .models import Carrera, EstadoPeriodo, Parametro, PeriodoAcademico
 PARAMETROS_POR_DEFECTO = {
     'semaforo.verde_hasta_dias': ('7', 'Días en revisión hasta los que el semáforo está en verde.'),
     'semaforo.amarillo_hasta_dias': ('14', 'Días en revisión hasta los que el semáforo está en amarillo; después es rojo.'),
+    'semaforo.correo_en_rojo': ('1', 'Si es 1, cuando una propuesta o un informe pasa a rojo también se envía un correo al Director.'),
     'recordatorio.frecuencia_dias': ('7', 'Cada cuántos días se le recuerda al estudiante marcar su propuesta como Subido en UP.'),
     'registro_estudiantes.maximo_filas_csv': ('100', 'Máximo de filas por carga masiva de estudiantes.'),
     'registro_estudiantes.max_mb_csv': ('2', 'Tamaño máximo (MB) del CSV de carga masiva.'),

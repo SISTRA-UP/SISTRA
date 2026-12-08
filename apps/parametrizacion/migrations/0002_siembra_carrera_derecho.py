@@ -1,21 +1,14 @@
 from django.db import migrations
 
-CODIGO_SNIES_DERECHO = '52382'
-
 
 def sembrar(apps, schema_editor):
-    Facultad = apps.get_model('parametrizacion', 'Facultad')
-    Carrera = apps.get_model('parametrizacion', 'Carrera')
+    """Ya no crea nada (pedido del PO, 7/12/2026).
 
-    campos = {f.name for f in Facultad._meta.get_fields()}
-    defaults = {'estado': 'Activo'} if 'estado' in campos else {}
-    facultad, _ = Facultad.objects.get_or_create(
-        nombre='Artes y Humanidades', defaults=defaults
-    )
-    Carrera.objects.get_or_create(
-        codigo=CODIGO_SNIES_DERECHO,
-        defaults={'nombre': 'Derecho', 'facultad': facultad, 'estado': 'Activo'},
-    )
+    Antes creaba la facultad «Artes y Humanidades» y la carrera «Derecho»
+    (código 52382) en cada instalación, y salían aunque se importara una base
+    nueva. Las facultades y carreras se crean en Parametrización. Las bases que
+    ya la tienen no cambian.
+    """
 
 
 class Migration(migrations.Migration):

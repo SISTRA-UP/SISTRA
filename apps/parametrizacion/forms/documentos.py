@@ -21,7 +21,7 @@ class DocumentosParametrosForm(forms.Form):
     """Límites de carga para documentos y formatos administrados en SISTRA-11."""
 
     max_mb_docx = forms.IntegerField(
-        label='Tamaño máximo de propuesta (.docx)', min_value=1, max_value=50,
+        label='Tamaño máximo de propuesta (.docx), en MB', min_value=1, max_value=50,
         error_messages={
             'required': 'Este campo es obligatorio.',
             'invalid': 'Ingrese un número entero entre 1 y 50.',
@@ -31,7 +31,7 @@ class DocumentosParametrosForm(forms.Form):
         widget=forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 50}),
     )
     max_mb_csv = forms.IntegerField(
-        label='Tamaño máximo de estudiantes (.csv)', min_value=1, max_value=50,
+        label='Tamaño máximo de estudiantes (.csv), en MB', min_value=1, max_value=50,
         error_messages={
             'required': 'Este campo es obligatorio.',
             'invalid': 'Ingrese un número entero entre 1 y 50.',
@@ -42,7 +42,7 @@ class DocumentosParametrosForm(forms.Form):
     )
     # PRO-16. Opcional: si no llega en el formulario se conserva el valor vigente.
     max_mb_documentos_extra = forms.IntegerField(
-        label='Tamaño máximo de documentos extra (.pdf)', min_value=1, max_value=50, required=False,
+        label='Tamaño máximo de documentos extra (.pdf), en MB', min_value=1, max_value=50, required=False,
         error_messages={
             'required': 'Este campo es obligatorio.',
             'invalid': 'Ingrese un número entero entre 1 y 50.',

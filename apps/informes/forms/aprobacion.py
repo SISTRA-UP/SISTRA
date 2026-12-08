@@ -3,7 +3,7 @@
 from django import forms
 from apps.propuestas.forms.aprobacion import LONGITUD_MAXIMA_TEXTO
 
-from apps.parametrizacion.models import FormularioAdministrable, TipoRechazo
+from apps.parametrizacion.models import FormularioAdministrable, TipoRechazo, TramiteRechazo
 from apps.seguimiento import observaciones as obs_campos
 from apps.propuestas.models import EstadoTramite
 from apps.usuarios.models import Estado
@@ -73,6 +73,7 @@ class DecisionInformeForm(obs_campos.LimiteObservacionMixin, forms.Form):
         self.fields["tipo_rechazo"].queryset = (
             TipoRechazo.objects.filter(
                 estado=Estado.ACTIVO,
+                tramite=TramiteRechazo.INFORME,
             ).order_by("orden", "nombre")
         )
 

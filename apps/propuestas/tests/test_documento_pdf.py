@@ -145,7 +145,8 @@ class GenerarPdfPropuestaModeloRealTests(TestCase):
         self.assertIn("Fecha estimada de finalización 30/06/2026", texto_normalizado)
         self.assertIn("15/01/2026", texto_completo)
         self.assertIn("30/06/2026", texto_completo)
-        self.assertIn("Propuesta de Trabajo Social", texto_completo)
+        # Pie de la plantilla de la Universidad (PO, 7/12/2026).
+        self.assertIn("Universidad de Pamplona", texto_completo)
 
         # 16 campos del formulario
         self.assertIn("Capacitación Digital Comunitaria", texto_completo)
@@ -253,7 +254,7 @@ class ComponentesComunesPdfTests(SimpleTestCase):
         reader = PdfReader(io.BytesIO(pdf_bytes))
         texto_completo = "".join(pagina.extract_text() or "" for pagina in reader.pages)
         self.assertIn("INFORME DE TRABAJO SOCIAL", texto_completo)
-        self.assertIn("Informe de Trabajo Social", texto_completo)
+        self.assertIn("www.unipamplona.edu.co", texto_completo)
         self.assertIn("Página 1 de 1", texto_completo)
 
     def test_texto_seguro_helper(self):

@@ -111,6 +111,8 @@ class DocumentosView(ParametrizarRequeridoMixin, View):
             **contexto_menu(request.user),
             'seccion': 'documentos',
             'plantillas': plantillas,
+            # Si el ADMO subió su propia plantilla CSV, sale en la lista y no la de siempre.
+            'hay_plantilla_csv': any(p.tipo == 'csv' for p in plantillas),
             'guias_propuesta': guias_de_la_plantilla(),
             'form_plantilla': PlantillaForm(),
             'form_parametros': form_parametros,

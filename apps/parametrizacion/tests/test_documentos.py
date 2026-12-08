@@ -76,6 +76,18 @@ class DocumentosViewTests(MediaTemporalTestCase):
         datos.update(cambios)
         return datos
 
+    # --- Pedido del PO (7/12/2026) ---
+
+    def test_los_limites_dicen_que_son_mb(self):
+        respuesta = self.client.get(reverse('parametrizacion:documentos'))
+        self.assertContains(respuesta, 'Tamaño máximo de propuesta (.docx), en MB')
+        self.assertContains(respuesta, '<span class="input-group-text">MB</span>', count=3, html=False)
+
+    def test_la_plantilla_csv_sale_en_la_lista(self):
+        respuesta = self.client.get(reverse('parametrizacion:documentos'))
+        self.assertContains(respuesta, 'Plantilla de estudiantes (CSV)')
+        self.assertContains(respuesta, reverse('parametrizacion:plantilla_csv_estudiantes'))
+
     def test_valores_invalidos_de_limites_no_se_guardan(self):
         limites = {
             'max_mb_docx': 50,

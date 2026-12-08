@@ -22,9 +22,6 @@ urlpatterns = [
     path('alertas/', alertas.AlertasView.as_view(), name='alertas'),
     # Estados del proceso
     path('estados/', estados.EstadosView.as_view(), name='estados'),
-    path('estados/actividades/nueva/', estados.CrearActividadView.as_view(), name='actividad_nueva'),
-    path('estados/actividades/<int:pk>/editar/', estados.EditarActividadView.as_view(), name='actividad_editar'),
-    path('estados/actividades/<int:pk>/eliminar/', estados.EliminarActividadView.as_view(), name='actividad_eliminar'),
     path('estados/rechazos/nuevo/', estados.CrearTipoRechazoView.as_view(), name='rechazo_nuevo'),
     path('estados/rechazos/<int:pk>/editar/', estados.EditarTipoRechazoView.as_view(), name='rechazo_editar'),
     path('estados/rechazos/<int:pk>/eliminar/', estados.EliminarTipoRechazoView.as_view(), name='rechazo_eliminar'),

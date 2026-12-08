@@ -7,9 +7,9 @@
 <div class="sis-form-card d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
     <div>
         <h1 class="sis-titulo">Editar tipo de rechazo</h1>
-        <p class="sis-sub mb-0">Modifique los datos o estado del tipo de rechazo {{ tipo.nombre }}.</p>
+        <p class="sis-sub mb-0">Modifique los datos o estado del tipo de rechazo {{ tipo.nombre }} ({{ tipo.tramite|lower }}).</p>
     </div>
-    <a href="{% url 'parametrizacion:estados' %}" class="btn btn-outline-secondary">← Volver</a>
+    <a href="{% url 'parametrizacion:estados' %}?tramite={{ tipo.tramite }}" class="btn btn-outline-secondary">← Volver</a>
 </div>
 
 <section class="sis-card sis-form-card">
@@ -31,7 +31,7 @@
             {% for error in form.estado.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
         </div>
         <div class="d-flex justify-content-end gap-2">
-            <a href="{% url 'parametrizacion:estados' %}" class="btn btn-outline-secondary">Cancelar</a>
+            <a href="{% url 'parametrizacion:estados' %}?tramite={{ tipo.tramite }}" class="btn btn-outline-secondary">Cancelar</a>
             <button type="submit" class="btn btn-primary">Guardar cambios</button>
         </div>
     </form>

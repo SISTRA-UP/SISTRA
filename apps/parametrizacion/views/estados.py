@@ -1,129 +1,60 @@
-"""SISTRA-11 · Parametrización: vistas de estados del proceso (actividades y tipos de rechazo)."""
+"""SISTRA-11 · Parametrización: tipos de rechazo (Estados del proceso).
+
+Las «Etapas generales» se quitaron el 7/12/2026 (pedido del PO): nadie
+registraba en qué etapa iba cada estudiante.
+"""
 
 from django.contrib import messages
 from django.db import models, transaction
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views import View
 
 from apps.seguimiento.models import Auditoria, HistorialEstado
 from apps.parametrizacion.permisos import ParametrizarRequeridoMixin, contexto_menu
 
-from ..forms.estados import ActividadForm, TipoRechazoForm
-from ..models import Actividad, TipoRechazo
+from ..forms.estados import TipoRechazoForm
+from ..models import TipoRechazo, TramiteRechazo
+
+
+def _tramite(valor):
+    """El trámite pedido, o Propuesta si no es válido."""
+    return valor if valor in TramiteRechazo.values else TramiteRechazo.PROPUESTA
+
+
+def _volver(tramite):
+    return redirect(f"{reverse('parametrizacion:estados')}?tramite={tramite}")
 
 
 class EstadosView(ParametrizarRequeridoMixin, View):
-    """Lista las etapas generales (actividades/estados) y los tipos de rechazo."""
+    """Lista los tipos de rechazo."""
 
     template_name = 'parametrizacion/parametrizacion/estados.html'
 
     def get(self, request):
-        actividades = Actividad.objects.order_by('orden')
-        tipos_rechazo = TipoRechazo.objects.order_by('orden', 'nombre')
+        # Pedido del PO (7/12/2026): un desplegable elige la lista que se ve y se
+        # edita, la de propuesta o la de informe.
+        tramite = _tramite(request.GET.get('tramite'))
+        tipos_rechazo = TipoRechazo.objects.filter(tramite=tramite).order_by('orden', 'nombre')
         return render(request, self.template_name, {
             **contexto_menu(request.user),
             'seccion': 'estados',
-            'actividades': actividades,
+            'tramite': tramite,
+            'tramites': TramiteRechazo.choices,
             'tipos_rechazo': tipos_rechazo,
-            'form_actividad': ActividadForm(),
             'form_rechazo': TipoRechazoForm(),
         })
-
-
-class CrearActividadView(ParametrizarRequeridoMixin, View):
-    """Crea una nueva etapa (actividad) del proceso."""
-
-    def post(self, request):
-        form = ActividadForm(request.POST)
-        if form.is_valid():
-            actividad = form.save()
-            Auditoria.objects.create(
-                usuario=request.user,
-                accion='Crear etapa del proceso',
-                tabla_afectada='actividad',
-                id_registro_afectado=actividad.pk,
-                detalle=f'Nombre: {actividad.nombre}, Orden: {actividad.orden}, Obligatoria: {actividad.obligatoria}',
-                resultado='Éxito',
-            )
-            messages.success(request, f'La etapa {actividad.nombre} se creó correctamente.')
-        else:
-            errores = ' '.join(e for errs in form.errors.values() for e in errs)
-            messages.error(request, f'No se pudo crear la etapa: {errores}')
-        return redirect('parametrizacion:estados')
-
-
-class EditarActividadView(ParametrizarRequeridoMixin, View):
-    """Edita una etapa (actividad) existente."""
-
-    template_name = 'parametrizacion/parametrizacion/actividad_editar.html'
-
-    def get(self, request, pk):
-        actividad = get_object_or_404(Actividad, pk=pk)
-        form = ActividadForm(instance=actividad)
-        return render(request, self.template_name, {
-            **contexto_menu(request.user),
-            'seccion': 'estados',
-            'actividad': actividad,
-            'form': form,
-        })
-
-    def post(self, request, pk):
-        actividad = get_object_or_404(Actividad, pk=pk)
-        form = ActividadForm(request.POST, instance=actividad)
-        if form.is_valid():
-            actividad = form.save()
-            Auditoria.objects.create(
-                usuario=request.user,
-                accion='Editar etapa del proceso',
-                tabla_afectada='actividad',
-                id_registro_afectado=actividad.pk,
-                detalle=f'Nombre: {actividad.nombre}, Orden: {actividad.orden}, Estado: {actividad.estado}',
-                resultado='Éxito',
-            )
-            messages.success(request, f'La etapa {actividad.nombre} se actualizó correctamente.')
-            return redirect('parametrizacion:estados')
-        return render(request, self.template_name, {
-            **contexto_menu(request.user),
-            'seccion': 'estados',
-            'actividad': actividad,
-            'form': form,
-        })
-
-
-class EliminarActividadView(ParametrizarRequeridoMixin, View):
-    """Elimina una etapa del proceso."""
-
-    def post(self, request, pk):
-        actividad = get_object_or_404(Actividad, pk=pk)
-        nombre = actividad.nombre
-        try:
-            actividad.delete()
-            Auditoria.objects.create(
-                usuario=request.user,
-                accion='Eliminar etapa del proceso',
-                tabla_afectada='actividad',
-                id_registro_afectado=pk,
-                detalle=f'Etapa eliminada: {nombre}',
-                resultado='Éxito',
-            )
-            messages.success(request, f'La etapa {nombre} se eliminó correctamente.')
-        except models.ProtectedError:
-            messages.error(
-                request,
-                f'No se puede eliminar la etapa {nombre} porque tiene registros asociados. '
-                'Puede cambiar su estado a Inactivo desde Editar.'
-            )
-        return redirect('parametrizacion:estados')
 
 
 class CrearTipoRechazoView(ParametrizarRequeridoMixin, View):
     """Crea una nueva causal o tipo de rechazo."""
 
     def post(self, request):
-        form = TipoRechazoForm(request.POST)
+        tramite = _tramite(request.POST.get('tramite'))
+        form = TipoRechazoForm(request.POST, tramite=tramite)
         if form.is_valid():
             tipo = form.save(commit=False)
-            ultimo = TipoRechazo.objects.aggregate(m=models.Max('orden'))['m']
+            ultimo = TipoRechazo.objects.filter(tramite=tramite).aggregate(m=models.Max('orden'))['m']
             tipo.orden = (ultimo or 0) + 1
             tipo.save()
             Auditoria.objects.create(
@@ -131,14 +62,14 @@ class CrearTipoRechazoView(ParametrizarRequeridoMixin, View):
                 accion='Crear tipo de rechazo',
                 tabla_afectada='tipo_rechazo',
                 id_registro_afectado=tipo.pk,
-                detalle=f'Nombre: {tipo.nombre}',
+                detalle=f'Nombre: {tipo.nombre}, Trámite: {tipo.tramite}',
                 resultado='Éxito',
             )
             messages.success(request, f'El tipo de rechazo {tipo.nombre} se creó correctamente.')
         else:
             errores = ' '.join(e for errs in form.errors.values() for e in errs)
             messages.error(request, f'No se pudo crear el tipo de rechazo: {errores}')
-        return redirect('parametrizacion:estados')
+        return _volver(tramite)
 
 
 class EditarTipoRechazoView(ParametrizarRequeridoMixin, View):
@@ -170,7 +101,7 @@ class EditarTipoRechazoView(ParametrizarRequeridoMixin, View):
                 resultado='Éxito',
             )
             messages.success(request, f'El tipo de rechazo {tipo.nombre} se actualizó correctamente.')
-            return redirect('parametrizacion:estados')
+            return _volver(tipo.tramite)
         return render(request, self.template_name, {
             **contexto_menu(request.user),
             'seccion': 'estados',
@@ -184,7 +115,7 @@ class EliminarTipoRechazoView(ParametrizarRequeridoMixin, View):
 
     def post(self, request, pk):
         tipo = get_object_or_404(TipoRechazo, pk=pk)
-        nombre = tipo.nombre
+        nombre, tramite = tipo.nombre, tipo.tramite
         try:
             tipo.delete()
             Auditoria.objects.create(
@@ -203,7 +134,7 @@ class EliminarTipoRechazoView(ParametrizarRequeridoMixin, View):
                 f'“{nombre}” ya se usó en {usos} decisiones. No se puede quitar: '
                 'inactívalo para que no salga al rechazar.',
             )
-        return redirect('parametrizacion:estados')
+        return _volver(tramite)
 
 
 class MoverTipoRechazoView(ParametrizarRequeridoMixin, View):
@@ -212,7 +143,11 @@ class MoverTipoRechazoView(ParametrizarRequeridoMixin, View):
     def post(self, request, pk):
         tipo = get_object_or_404(TipoRechazo, pk=pk)
         with transaction.atomic():
-            todos = list(TipoRechazo.objects.select_for_update().order_by('orden', 'nombre'))
+            todos = list(
+                TipoRechazo.objects.select_for_update()
+                .filter(tramite=tipo.tramite)
+                .order_by('orden', 'nombre')
+            )
             i = next(n for n, t in enumerate(todos) if t.pk == tipo.pk)
             j = i - 1 if request.POST.get('direccion') == 'subir' else i + 1
             if 0 <= j < len(todos):
@@ -224,6 +159,6 @@ class MoverTipoRechazoView(ParametrizarRequeridoMixin, View):
                 Auditoria.objects.create(
                     usuario=request.user, accion='Ordenar tipo de rechazo',
                     tabla_afectada='tipo_rechazo', id_registro_afectado=tipo.pk,
-                    detalle=f'«{tipo.nombre}» queda en la posición {j + 1}', resultado='Éxito',
+                    detalle=f'«{tipo.nombre}» ({tipo.tramite}) queda en la posición {j + 1}', resultado='Éxito',
                 )
-        return redirect('parametrizacion:estados')
+        return _volver(tipo.tramite)

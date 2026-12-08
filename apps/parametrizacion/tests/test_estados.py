@@ -1,4 +1,4 @@
-"""SISTRA-11 · Parametrización: pruebas de estados del proceso (actividades y tipos de rechazo).
+"""SISTRA-11 · Parametrización: pruebas de estados del proceso (tipos de rechazo).
 
 Se ejecutan con:
     uv run python manage.py test apps.parametrizacion.tests.test_estados
@@ -7,7 +7,7 @@ Se ejecutan con:
 from django.test import TestCase
 from django.urls import reverse
 
-from apps.parametrizacion.models import Actividad, TipoRechazo
+from apps.parametrizacion.models import TipoRechazo
 from apps.propuestas.tests import test_montaje
 from apps.seguimiento.models import Auditoria
 from apps.usuarios.models import Estado, Permiso, Rol, RolPermiso, Usuario
@@ -65,13 +65,6 @@ class EstadosViewTests(TestCase):
         self.assertEqual(resp.status_code, 403)
 
     def test_admin_ve_lista_estados(self):
-        Actividad.objects.create(
-            nombre='Propuesta de Trabajo Social',
-            descripcion='Presentación inicial',
-            orden=97,
-            obligatoria=True,
-            estado='Activo',
-        )
         TipoRechazo.objects.create(
             nombre='Falta de acta de compromiso',
             descripcion='No adjunta acta',
@@ -80,51 +73,9 @@ class EstadosViewTests(TestCase):
         resp = self.client.get(reverse('parametrizacion:estados'))
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, 'Estados del proceso')
-        self.assertContains(resp, 'Propuesta de Trabajo Social')
+        self.assertNotContains(resp, 'Etapas generales')
         self.assertContains(resp, 'Falta de acta de compromiso')
         self.assertNotContains(resp, 'Borrador')
-
-    def test_crear_actividad_exitosa(self):
-        resp = self.client.post(reverse('parametrizacion:actividad_nueva'), {
-            'nombre': 'Informe Final',
-            'descripcion': 'Entrega de informe al finalizar horas',
-            'orden': 98,
-            'obligatoria': True,
-            'estado': 'Activo',
-        })
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
-        self.assertTrue(Actividad.objects.filter(nombre='Informe Final', orden=98).exists())
-        self.assertTrue(Auditoria.objects.filter(accion='Crear etapa del proceso').exists())
-
-    def test_crear_actividad_orden_duplicado_falla(self):
-        Actividad.objects.create(nombre='Etapa existente', descripcion='', orden=1, obligatoria=False, estado='Activo')
-        resp = self.client.post(reverse('parametrizacion:actividad_nueva'), {
-            'nombre': 'Otra etapa con orden 1',
-            'descripcion': '',
-            'orden': 1,
-            'obligatoria': False,
-            'estado': 'Activo',
-        }, follow=True)
-        self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Ya existe una etapa con el orden 1')
-
-    def test_editar_actividad(self):
-        actividad = Actividad.objects.create(
-            nombre='Etapa Inicial', descripcion='', orden=99, obligatoria=True, estado='Activo'
-        )
-        resp = self.client.post(reverse('parametrizacion:actividad_editar', args=[actividad.pk]), {
-            'nombre': 'Etapa Inicial Modificada',
-            'descripcion': 'Nueva descripción',
-            'orden': 99,
-            'obligatoria': False,
-            'estado': 'Inactivo',
-        })
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
-        actividad.refresh_from_db()
-        self.assertEqual(actividad.nombre, 'Etapa Inicial Modificada')
-        self.assertEqual(actividad.estado, 'Inactivo')
-        self.assertFalse(actividad.obligatoria)
-        self.assertTrue(Auditoria.objects.filter(accion='Editar etapa del proceso').exists())
 
     def test_crear_tipo_rechazo_exitoso(self):
         resp = self.client.post(reverse('parametrizacion:rechazo_nuevo'), {
@@ -132,7 +83,7 @@ class EstadosViewTests(TestCase):
             'descripcion': 'El proyecto no cumple las líneas de acción',
             'estado': 'Activo',
         })
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
+        self.assertRedirects(resp, reverse('parametrizacion:estados') + '?tramite=Propuesta')
         self.assertTrue(TipoRechazo.objects.filter(nombre='Tema no pertinente').exists())
         self.assertTrue(Auditoria.objects.filter(accion='Crear tipo de rechazo').exists())
 
@@ -144,7 +95,7 @@ class EstadosViewTests(TestCase):
             'estado': 'Activo',
         }, follow=True)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, 'Ya existe un tipo de rechazo llamado')
+        self.assertContains(resp, 'Ya existe un tipo de rechazo de propuesta llamado')
 
     def test_editar_tipo_rechazo(self):
         tipo = TipoRechazo.objects.create(
@@ -155,39 +106,18 @@ class EstadosViewTests(TestCase):
             'descripcion': 'Requiere visto bueno',
             'estado': 'Inactivo',
         })
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
+        self.assertRedirects(resp, reverse('parametrizacion:estados') + '?tramite=Propuesta')
         tipo.refresh_from_db()
         self.assertEqual(tipo.nombre, 'Falta firma del director de proyecto')
         self.assertEqual(tipo.estado, 'Inactivo')
         self.assertTrue(Auditoria.objects.filter(accion='Editar tipo de rechazo').exists())
-
-    def test_eliminar_actividad(self):
-        actividad = Actividad.objects.create(
-            nombre='Etapa para borrar', descripcion='', orden=9, obligatoria=False, estado='Activo'
-        )
-        resp = self.client.post(reverse('parametrizacion:actividad_eliminar', args=[actividad.pk]))
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
-        self.assertFalse(Actividad.objects.filter(pk=actividad.pk).exists())
-        self.assertTrue(Auditoria.objects.filter(accion='Eliminar etapa del proceso').exists())
-
-    def test_get_no_recrea_una_etapa_eliminada(self):
-        actividad = Actividad.objects.create(
-            nombre='Etapa eliminada', descripcion='', orden=9, obligatoria=False, estado='Activo'
-        )
-        actividad.delete()
-
-        resp = self.client.get(reverse('parametrizacion:estados'))
-
-        self.assertEqual(resp.status_code, 200)
-        self.assertFalse(Actividad.objects.filter(nombre='Etapa eliminada').exists())
-        self.assertNotContains(resp, 'Etapa eliminada')
 
     def test_eliminar_tipo_rechazo(self):
         tipo = TipoRechazo.objects.create(
             nombre='Rechazo para borrar', descripcion='', estado='Activo'
         )
         resp = self.client.post(reverse('parametrizacion:rechazo_eliminar', args=[tipo.pk]))
-        self.assertRedirects(resp, reverse('parametrizacion:estados'))
+        self.assertRedirects(resp, reverse('parametrizacion:estados') + '?tramite=Propuesta')
         self.assertFalse(TipoRechazo.objects.filter(pk=tipo.pk).exists())
         self.assertTrue(Auditoria.objects.filter(accion='Eliminar tipo de rechazo').exists())
 
@@ -207,6 +137,8 @@ class OrdenTiposRechazoTests(test_montaje.BaseMontajeTestCase):
         self.a = TipoRechazo.objects.create(nombre='A primero', estado='Activo', orden=1)
         self.b = TipoRechazo.objects.create(nombre='B segundo', estado='Activo', orden=2)
         self.c = TipoRechazo.objects.create(nombre='C inactivo', estado='Inactivo', orden=3)
+        self.ia = TipoRechazo.objects.create(nombre='A primero', estado='Activo', orden=1, tramite='Informe')
+        self.ib = TipoRechazo.objects.create(nombre='B segundo', estado='Activo', orden=2, tramite='Informe')
 
     def opciones(self):
         from apps.informes.forms.aprobacion import DecisionInformeForm
@@ -220,11 +152,15 @@ class OrdenTiposRechazoTests(test_montaje.BaseMontajeTestCase):
 
     def test_el_orden_nuevo_se_ve_al_rechazar_y_el_inactivo_no_sale(self):
         self.assertEqual(self.opciones(), [['A primero', 'B segundo']] * 3)
+        # Mover en la lista de propuesta no cambia la de informe (PO, 7/12/2026).
         self.client.post(reverse('parametrizacion:rechazo_mover', args=[self.b.pk]), {'direccion': 'subir'})
-        self.assertEqual(self.opciones(), [['B segundo', 'A primero']] * 3)
+        propuesta, informe, masiva = self.opciones()
+        self.assertEqual(propuesta, ['B segundo', 'A primero'])
+        self.assertEqual(masiva, ['B segundo', 'A primero'])
+        self.assertEqual(informe, ['A primero', 'B segundo'])
         self.assertTrue(Auditoria.objects.filter(accion='Ordenar tipo de rechazo').exists())
         pantalla = self.client.get(reverse('parametrizacion:estados'))
-        self.assertContains(pantalla, 'Tipos de rechazo: las causales que el Director escoge al rechazar una propuesta o un informe. Salen en los reportes.')
+        self.assertContains(pantalla, 'Las causales que el Director escoge al rechazar una propuesta. Salen en los reportes.')
 
     def test_uno_usado_no_se_borra(self):
         from apps.propuestas.models import EstadoTramite, Propuesta
@@ -246,3 +182,39 @@ class OrdenTiposRechazoTests(test_montaje.BaseMontajeTestCase):
     def test_uno_nuevo_queda_al_final(self):
         self.client.post(reverse('parametrizacion:rechazo_nuevo'), {'nombre': 'D nuevo', 'descripcion': '', 'estado': 'Activo'})
         self.assertEqual(TipoRechazo.objects.get(nombre='D nuevo').orden, 4)
+
+    # --- Pedido del PO (7/12/2026): una lista para propuesta y otra para informe ---
+
+    def test_el_desplegable_muestra_cada_lista(self):
+        TipoRechazo.objects.create(nombre='Solo de informe', estado='Activo', orden=3, tramite='Informe')
+        propuesta = self.client.get(reverse('parametrizacion:estados'))
+        self.assertContains(propuesta, '<option value="Informe">Informe</option>', html=True)
+        self.assertNotContains(propuesta, 'Solo de informe')
+        informe = self.client.get(reverse('parametrizacion:estados'), {'tramite': 'Informe'})
+        self.assertContains(informe, 'Solo de informe')
+        self.assertContains(informe, 'Tipos de rechazo de informe')
+
+    def test_crear_en_la_lista_de_informe(self):
+        respuesta = self.client.post(reverse('parametrizacion:rechazo_nuevo'), {
+            'nombre': 'Evidencias insuficientes', 'descripcion': '', 'estado': 'Activo', 'tramite': 'Informe',
+        })
+        self.assertRedirects(respuesta, reverse('parametrizacion:estados') + '?tramite=Informe')
+        tipo = TipoRechazo.objects.get(nombre='Evidencias insuficientes')
+        self.assertEqual(tipo.tramite, 'Informe')
+        self.assertEqual(tipo.orden, 3)
+
+    def test_el_mismo_nombre_puede_estar_en_las_dos_listas_pero_no_repetido_en_una(self):
+        self.client.post(reverse('parametrizacion:rechazo_nuevo'), {
+            'nombre': 'C inactivo', 'descripcion': '', 'estado': 'Activo', 'tramite': 'Informe',
+        })
+        self.assertEqual(TipoRechazo.objects.filter(nombre='C inactivo').count(), 2)
+        respuesta = self.client.post(reverse('parametrizacion:rechazo_nuevo'), {
+            'nombre': 'a primero', 'descripcion': '', 'estado': 'Activo', 'tramite': 'Informe',
+        }, follow=True)
+        self.assertContains(respuesta, 'Ya existe un tipo de rechazo de informe llamado a primero.')
+
+    def test_el_informe_solo_ofrece_las_suyas(self):
+        from apps.informes.forms.aprobacion import DecisionInformeForm
+
+        TipoRechazo.objects.filter(tramite='Informe').update(estado='Inactivo')
+        self.assertEqual(list(DecisionInformeForm().fields['tipo_rechazo'].queryset), [])

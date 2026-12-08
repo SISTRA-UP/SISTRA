@@ -9,7 +9,6 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.parametrizacion.models import (
-    Actividad,
     Carrera,
     PeriodoAcademico,
     Plantilla,
@@ -83,10 +82,6 @@ class AccesoModuloTests(TestCase):
         cls.admin = _crear_admin()
         cls.director = _crear_director('900000002', 'dir@unipamplona.edu.co')
         cls.estudiante = _crear_estudiante()
-        cls.actividad = Actividad.objects.create(
-            nombre='Etapa de acceso', descripcion='', orden=999,
-            obligatoria=False, estado='Activo',
-        )
         cls.plantilla = Plantilla.objects.create(
             nombre='Plantilla de acceso', tipo='otro', estado='Activo',
         )
@@ -125,15 +120,6 @@ class AccesoModuloTests(TestCase):
     def test_director_recibe_403_en_operaciones_de_escritura_y_descarga(self):
         self.client.force_login(self.director)
         operaciones = [
-            ('POST', reverse('parametrizacion:actividad_nueva'), {
-                'nombre': 'Etapa no autorizada', 'descripcion': '', 'orden': 1000,
-                'obligatoria': False, 'estado': 'Activo',
-            }),
-            ('POST', reverse('parametrizacion:actividad_editar', args=[self.actividad.pk]), {
-                'nombre': 'Etapa modificada', 'descripcion': '', 'orden': 999,
-                'obligatoria': False, 'estado': 'Activo',
-            }),
-            ('POST', reverse('parametrizacion:actividad_eliminar', args=[self.actividad.pk]), {}),
             ('POST', reverse('parametrizacion:documentos_version', args=[self.plantilla.pk]), {}),
             ('GET', reverse('parametrizacion:documentos_descargar', args=[self.plantilla.pk]), {}),
             ('POST', reverse('parametrizacion:periodo_nuevo'), {

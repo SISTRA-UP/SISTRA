@@ -33,6 +33,7 @@ class AlertasTests(TestCase):
             'verde_hasta_dias': '7', 'amarillo_hasta_dias': '14',
             'frecuencia_recordatorio_dias': '7', 'dias_archivado_propuesta': '30',
             'dias_archivado_informe': '30', 'url_up': '', 'max_caracteres_observacion': '1000',
+            'correo_en_rojo': 'on',
         }
         datos.update(cambios)
         return datos
@@ -71,6 +72,21 @@ class AlertasTests(TestCase):
         self.assertEqual(servicios.obtener_entero('dias_archivado_informe_rechazado'), 60)
         self.assertEqual(servicios.obtener('url_up'), 'https://up.unipamplona.edu.co')
         self.assertEqual(Auditoria.objects.filter(accion='Modificar parámetro').count(), 6)
+
+    def test_el_correo_en_rojo_viene_activado_y_se_puede_apagar(self):
+        respuesta = self.client.get(self.url)
+        self.assertContains(respuesta, 'Enviar también un correo al Director cuando pase a rojo')
+        self.assertContains(respuesta, 'name="correo_en_rojo"')
+        self.assertIn('checked', str(respuesta.context['form']['correo_en_rojo']))
+
+        datos = self.datos()
+        del datos['correo_en_rojo']
+        self.client.post(self.url, datos)
+        self.assertEqual(servicios.obtener('semaforo.correo_en_rojo'), '0')
+        self.assertNotIn('checked', str(self.client.get(self.url).context['form']['correo_en_rojo']))
+
+        self.client.post(self.url, self.datos())
+        self.assertEqual(servicios.obtener('semaforo.correo_en_rojo'), '1')
 
     def test_sin_cambios_no_escribe_ni_audita(self):
         respuesta = self.client.post(self.url, self.datos(), follow=True)

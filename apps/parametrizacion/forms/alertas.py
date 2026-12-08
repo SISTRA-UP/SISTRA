@@ -26,6 +26,12 @@ class AlertasForm(forms.Form):
     amarillo_hasta_dias = _entero(
         'Amarillo hasta (días)', 'Después de este límite el semáforo pasa a rojo.'
     )
+    correo_en_rojo = forms.BooleanField(
+        label='Enviar también un correo al Director cuando pase a rojo',
+        help_text='La campana avisa siempre, en amarillo y en rojo. El correo sale una sola vez por trámite.',
+        required=False,
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
+    )
     frecuencia_recordatorio_dias = _entero(
         'Recordar al estudiante cada (días)',
         'Aviso interno de SISTRA mientras la propuesta esté aprobada y el estudiante no la haya marcado como Subido en UP.',

@@ -11,7 +11,6 @@ from django.utils import timezone
 from apps.dashboard.views.dashboard import MSG_14_02, _validar_estado_sesion
 from apps.informes.models import Informe
 from apps.parametrizacion.models import (
-    Actividad,
     Carrera,
     EstadoPeriodo,
     Facultad,
@@ -25,7 +24,7 @@ from apps.personas.models import (
     Estudiante,
     EstudianteCarrera,
 )
-from apps.procesos.models import EstadoAvance, ProcesoActividad, ProcesoTrabajoSocial
+from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
 from apps.propuestas.forms.aprobacion import RESULTADO_EXITO
 from apps.propuestas.models import EstadoTramite, Propuesta
 from apps.seguimiento.models import Auditoria, Notificacion
@@ -195,7 +194,7 @@ class DashboardVistasTests(TestCase):
         self.assertContains(respuesta, 'Aprobación de propuestas')
         self.assertContains(respuesta, 'Registrar estudiantes')
         self.assertContains(respuesta, 'Buscar estudiante o código')
-        self.assertContains(respuesta, 'Etapa actual')
+        self.assertNotContains(respuesta, 'Etapa actual')
         self.assertContains(respuesta, 'Último envío')
         self.assertContains(respuesta, 'C.C. 900000002')
         self.assertContains(respuesta, 'Notificaciones')
@@ -288,24 +287,12 @@ class DashboardVistasTests(TestCase):
             titulo='Propuesta Tu Camino',
             estado=EstadoTramite.EN_REVISION,
         )
-        actividad = Actividad.objects.create(
-            nombre='Etapa de prueba',
-            descripcion='',
-            orden=99,
-            obligatoria=True,
-            estado=Estado.ACTIVO,
-        )
-        ProcesoActividad.objects.create(
-            proceso=proceso,
-            actividad=actividad,
-            estado=EstadoAvance.PENDIENTE,
-        )
-
+        # Desde el 7/12/2026 «Tu camino» son siempre los hitos del trámite.
         self.client.force_login(self.estudiante_user)
         respuesta = self.client.get(reverse('dashboard:inicio'), follow=True)
 
         self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Etapa de prueba')
+        self.assertContains(respuesta, 'Propuesta enviada')
         self.assertContains(respuesta, 'Proceso: En curso')
 
     def test_estudiante_no_puede_abrir_panel_administrador(self):
@@ -618,36 +605,6 @@ class DashboardIntegracionTests(TestCase):
             self.inscripcion.pk,
         )
 
-    def test_tabla_director_muestra_la_etapa_actual_del_proceso(self):
-        proceso = ProcesoTrabajoSocial.objects.create(
-            estudiante_carrera=self.inscripcion,
-            fecha_inicio=timezone.now(),
-            estado=EstadoAvance.EN_CURSO,
-        )
-        etapa = Actividad.objects.create(
-            nombre='Ejecución del proyecto',
-            orden=1,
-            obligatoria=True,
-            estado=Estado.ACTIVO,
-        )
-        ProcesoActividad.objects.create(
-            proceso=proceso,
-            actividad=etapa,
-            estado=EstadoAvance.EN_CURSO,
-        )
-        self.client.force_login(self.director_user)
-
-        respuesta = self.client.get(reverse('dashboard:director'))
-
-        self.assertEqual(respuesta.status_code, 200)
-        self.assertContains(respuesta, 'Ejecución del proyecto')
-        fila = next(
-            fila
-            for fila in respuesta.context['filas_estudiantes']
-            if fila['estudiante'].pk == self.estudiante_user.pk
-        )
-        self.assertEqual(fila['etapa_actual'], 'Ejecución del proyecto')
-
     def test_tabla_director_muestra_fecha_del_ultimo_envio_del_informe(self):
         propuesta = self._crear_propuesta_en_revision(dias_atras=10)
         fecha_envio_informe = timezone.now() - timedelta(days=2)
@@ -769,6 +726,64 @@ class AvisosDashboardTests(DashboardVistasTests):
             HTTP_REFERER='https://otro-sitio.example/robar',
         )
         self.assertNotIn('otro-sitio', respuesta['Location'])
+
+    # --- Pedido del PO (8/12/2026): la campana se actualiza sola sin recargar ---
+
+    def test_la_campana_trae_el_numero_y_la_lista_del_usuario(self):
+        Notificacion.objects.create(usuario=self.estudiante_user, tipo='Propuesta aprobada', mensaje='Tu propuesta fue aprobada.')
+        Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Aviso de otro usuario.')
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.get(reverse('dashboard:campana'))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta['Content-Type'], 'application/json')
+        datos = respuesta.json()
+        self.assertEqual(datos['total'], 1)
+        self.assertIn('Tu propuesta fue aprobada.', datos['html'])
+        self.assertIn('>Abrir</button>', datos['html'])
+        self.assertIn('csrfmiddlewaretoken', datos['html'])
+        self.assertNotIn('Aviso de otro usuario.', datos['html'])
+        self.assertIn('no-cache', respuesta['Cache-Control'])
+
+    def test_la_campana_sin_avisos(self):
+        self.client.force_login(self.estudiante_user)
+        datos = self.client.get(reverse('dashboard:campana')).json()
+        self.assertEqual(datos['total'], 0)
+        self.assertIn('No tienes acciones pendientes.', datos['html'])
+
+    def test_la_campana_sin_sesion_responde_401(self):
+        respuesta = self.client.get(reverse('dashboard:campana'))
+        self.assertEqual(respuesta.status_code, 401)
+
+    def test_la_campana_no_acepta_post(self):
+        self.client.force_login(self.estudiante_user)
+        self.assertEqual(self.client.post(reverse('dashboard:campana')).status_code, 405)
+
+    def test_preguntar_por_la_campana_no_renueva_la_sesion(self):
+        from datetime import timedelta
+
+        from django.contrib.sessions.models import Session
+
+        self.client.force_login(self.estudiante_user)
+        clave = self.client.session.session_key
+        vence = timezone.now() + timedelta(minutes=3)
+        Session.objects.filter(session_key=clave).update(expire_date=vence)
+
+        respuesta = self.client.get(reverse('dashboard:campana'))
+        self.assertNotIn('sessionid', respuesta.cookies)
+        self.assertEqual(Session.objects.get(session_key=clave).expire_date, vence)
+
+        # Una página normal sí cuenta como actividad.
+        self.client.get(reverse('dashboard:inicio'), follow=True)
+        self.assertGreater(Session.objects.get(session_key=clave).expire_date, vence)
+
+    def test_la_pagina_trae_lo_que_necesita_la_campana_para_actualizarse(self):
+        self.client.force_login(self.estudiante_user)
+        pagina = self.client.get(reverse('dashboard:inicio'), follow=True)
+        self.assertContains(pagina, f'data-campana-url="{reverse("dashboard:campana")}"')
+        self.assertContains(pagina, 'data-campana-numero hidden>0</span>')
+        self.assertContains(pagina, 'data-campana-cuerpo')
 
     def test_las_notificaciones_se_abren_desde_la_barra_en_otras_pantallas(self):
         aviso = Notificacion.objects.create(

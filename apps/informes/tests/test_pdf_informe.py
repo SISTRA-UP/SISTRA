@@ -162,4 +162,55 @@ class TestGenerarPDFInforme(TestCase):
         texto = " ".join(p.extract_text() or "" for p in lector.pages)
 
         # D4: los campos vacíos salen con «—», igual que en la propuesta.
-        self.assertIn("Resultados — Conclusiones — Recomendaciones —", " ".join(texto.split()))
+        normalizado = " ".join(texto.split())
+        for etiqueta in ("Resultados", "Conclusiones", "Recomendaciones"):
+            self.assertIn(f"{etiqueta} —", normalizado)
+
+    # --- Pedido del PO (7/12/2026): el informe sale completo ---
+
+    def texto_de(self, pdf_bytes):
+        return " ".join(" ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages).split())
+
+    def test_trae_la_propuesta_el_informe_y_el_historial(self):
+        from apps.seguimiento.models import HistorialEstado
+
+        HistorialEstado.objects.create(
+            propuesta=self.propuesta, usuario=self.usuario, estado_anterior='En revisión',
+            estado_nuevo='Aprobado', observacion='Muy bien planteada.', tipo_accion='Decisión',
+        )
+        texto = self.texto_de(generar_pdf_informe(self.informe))
+        self.assertIn("PROPUESTA", texto)
+        self.assertIn("Propuesta PDF", texto)
+        self.assertIn("INFORME", texto)
+        self.assertIn("HISTORIAL DE DECISIONES", texto)
+        self.assertIn("Muy bien planteada.", texto)
+        self.assertIn("El estudiante no cargó documentos con el informe.", texto)
+
+    def test_pega_al_final_los_pdf_cargados_con_el_informe(self):
+        import tempfile
+
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+        from django.test import override_settings
+        from pypdf import PdfWriter
+
+        from apps.cargue_up.models import DocumentoExtra
+
+        with tempfile.TemporaryDirectory() as carpeta, override_settings(MEDIA_ROOT=carpeta):
+            sin = len(PdfReader(io.BytesIO(generar_pdf_informe(self.informe))).pages)
+            escritor = PdfWriter()
+            for _ in range(2):
+                escritor.add_blank_page(width=200, height=200)
+            contenido = io.BytesIO()
+            escritor.write(contenido)
+            ruta = default_storage.save('documentos_extra/fotos.pdf', ContentFile(contenido.getvalue()))
+            DocumentoExtra.objects.create(
+                informe=self.informe, usuario=self.usuario, nombre_archivo='fotos.pdf',
+                ruta_archivo=ruta, tamano_bytes=len(contenido.getvalue()), tipo='Evidencias',
+            )
+            pdf = generar_pdf_informe(self.informe)
+            lector = PdfReader(io.BytesIO(pdf))
+            self.assertEqual(len(lector.pages), sin + 2)
+            ultima = " ".join((lector.pages[-1].extract_text() or "").split())
+            self.assertIn("Evidencias · página 2 de 2", ultima)
+            self.assertIn(f"Página {sin + 2} de {sin + 2}", ultima)

@@ -78,12 +78,20 @@
                     <li class="sis-leyenda sis-leyenda--rojo">
                         <span class="sis-leyenda__nombre">Rojo</span>
                         <span class="sis-leyenda__rango" data-rango="rojo">{{ amarillo|add:1 }} días o más</span>
-                        <span class="sis-leyenda__nota">Atrasada</span>
+                        <span class="sis-leyenda__nota">Atrasada: se avisa al Director</span>
                     </li>
                 </ul>
                 <p class="form-text mb-0" data-semaforo-aviso>Vista con los valores guardados. Cambia al escribir; se aplica al guardar.</p>
             </div>
         </div>
+
+        {% with campo=form.correo_en_rojo %}
+        <div class="form-check form-switch mt-3">
+            {{ campo }}
+            <label class="form-check-label fw-semibold" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            <div class="form-text">{{ campo.help_text }}</div>
+        </div>
+        {% endwith %}
     </section>
 
     <section class="sis-card mb-4" aria-labelledby="t-recordatorio">
