@@ -1,51 +1,50 @@
 """Avisos de semáforo al Director sin tarea programada (PO, 7/12/2026).
 
 El servidor solo corre gunicorn: nada ejecuta `alerta_semaforo` cada día. Por
-eso la revisión se hace cuando el Director entra a SISTRA, como mucho una vez
-cada `CADA_MINUTOS` por sesión, y solo para sus carreras. Así la campana ya
-trae los avisos amarillo y rojo al cargar la página, y en rojo sale el correo.
+eso la revisión se hace cuando cualquier persona entra a SISTRA (estudiantes,
+Directores o Administrador), como mucho una vez cada `CADA_MINUTOS` por proceso
+del servidor. Así el correo en rojo le llega al Director aunque él no entre:
+basta con que alguien más use el sistema.
 """
 
 import logging
 import time
 
-from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import connection, transaction
 
 logger = logging.getLogger(__name__)
 
-ROL_DIRECTOR = 'Director'
 CADA_MINUTOS = 30
-CLAVE_SESION = 'semaforo_revisado_en'
+# Llave del candado de PostgreSQL: dos procesos a la vez no revisan juntos,
+# así no se duplican los avisos ni los correos.
+LLAVE_CANDADO = 731402
 
 
 class RevisarSemaforoMiddleware:
+    ultima_revision = 0.0
+
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        usuario = getattr(request, 'user', None)
-        if (
-            request.method == 'GET'
-            and usuario is not None
-            and usuario.is_authenticated
-            and not usuario.requiere_cambio_contrasena
-            and getattr(usuario.rol, 'nombre', None) == ROL_DIRECTOR
-            and time.time() - request.session.get(CLAVE_SESION, 0) >= CADA_MINUTOS * 60
-        ):
-            request.session[CLAVE_SESION] = time.time()
-            self._revisar(usuario)
+        ahora = time.time()
+        if request.method == 'GET' and ahora - RevisarSemaforoMiddleware.ultima_revision >= CADA_MINUTOS * 60:
+            RevisarSemaforoMiddleware.ultima_revision = ahora
+            self._revisar()
         return self.get_response(request)
 
     @staticmethod
-    def _revisar(usuario):
+    def _revisar():
         from apps.dashboard.management.commands.alerta_semaforo import revisar_semaforo
 
         try:
             with transaction.atomic():
-                # Dos pestañas a la vez no pueden duplicar el aviso ni el correo.
-                get_user_model().objects.select_for_update().get(pk=usuario.pk)
-                revisar_semaforo(solo_director=usuario)
+                if connection.vendor == 'postgresql':
+                    with connection.cursor() as cursor:
+                        cursor.execute('SELECT pg_try_advisory_xact_lock(%s)', [LLAVE_CANDADO])
+                        if not cursor.fetchone()[0]:
+                            return
+                revisar_semaforo()
         except Exception:
-            # Un fallo del aviso no puede impedir que el Director use SISTRA.
-            logger.exception('No se pudo revisar el semáforo de %s', usuario.correo_institucional)
+            # Un fallo del aviso no puede impedir que se use SISTRA.
+            logger.exception('No se pudo revisar el semáforo')

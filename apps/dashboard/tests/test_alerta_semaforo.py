@@ -413,46 +413,55 @@ class AlertaSemaforoCommandTests(TestCase):
                 call_command('alerta_semaforo', stdout=StringIO())
         self.assertTrue(Notificacion.objects.filter(propuesta=propuesta, tipo='SEMAFORO_ROJO').exists())
 
-    # --- Sin tarea programada: la revisión corre cuando entra el Director ---
+    # --- Sin tarea programada: la revisión corre cuando cualquiera entra a SISTRA ---
 
-    def test_al_entrar_el_director_le_llegan_sus_avisos(self):
+    def _visita(self, usuario):
+        """Visita como si hubieran pasado los 30 minutos desde la última revisión."""
+        from apps.dashboard.middleware import RevisarSemaforoMiddleware
+
+        RevisarSemaforoMiddleware.ultima_revision = 0.0
+        self.client.force_login(usuario)
+        return self.client.get('/', follow=True)
+
+    def test_el_correo_en_rojo_llega_aunque_el_director_no_entre(self):
+        mail.outbox.clear()
+        propuesta = self._crear_propuesta(dias_en_revision=15, codigo='PROP-VISITA-ROJO')
+
+        # Entra un estudiante; el Director no ha entrado.
+        with self.captureOnCommitCallbacks(execute=True):
+            self._visita(self.estudiante_user)
+
+        self.assertTrue(Notificacion.objects.filter(
+            usuario=self.director_user, propuesta=propuesta, tipo='SEMAFORO_ROJO',
+        ).exists())
+        self.assertEqual([c.to for c in mail.outbox], [['dir.sistemas@unipamplona.edu.co']])
+
+    def test_la_campana_del_director_muestra_el_semaforo_con_nombre_legible(self):
         propuesta = self._crear_propuesta(dias_en_revision=9, codigo='PROP-VISITA-01')
-        _, proceso_mecanica = self._crear_proceso_estudiante(carrera=self.otra_carrera)
-        de_mecanica = self._crear_propuesta(
-            dias_en_revision=9, codigo='PROP-VISITA-02', proceso=proceso_mecanica,
-        )
-        self.client.force_login(self.director_user)
 
-        respuesta = self.client.get('/', follow=True)
+        respuesta = self._visita(self.director_user)
 
         self.assertContains(respuesta, 'Semáforo en amarillo')
         self.assertNotContains(respuesta, 'SEMAFORO_AMARILLO')
         self.assertTrue(Notificacion.objects.filter(
             usuario=self.director_user, propuesta=propuesta, tipo='SEMAFORO_AMARILLO',
         ).exists())
-        # Solo revisa las carreras del Director que entró.
-        self.assertFalse(Notificacion.objects.filter(propuesta=de_mecanica).exists())
+        # El de otra carrera no recibe el aviso.
+        self.assertFalse(Notificacion.objects.filter(usuario=self.otro_director_user).exists())
 
-    def test_la_revision_no_se_repite_en_cada_pagina(self):
-        self.client.force_login(self.director_user)
+    def test_la_revision_corre_como_mucho_una_vez_cada_30_minutos(self):
         with patch(
             'apps.dashboard.management.commands.alerta_semaforo.revisar_semaforo', return_value=0,
         ) as revisar:
+            self._visita(self.estudiante_user)
             self.client.get('/')
             self.client.get('/')
         self.assertEqual(revisar.call_count, 1)
 
-    def test_el_estudiante_no_dispara_la_revision(self):
-        self._crear_propuesta(dias_en_revision=9, codigo='PROP-VISITA-03')
-        self.client.force_login(self.estudiante_user)
-        self.client.get('/')
-        self.assertEqual(Notificacion.objects.count(), 0)
-
     def test_un_fallo_de_la_revision_no_tumba_la_pagina(self):
-        self.client.force_login(self.director_user)
         with patch(
             'apps.dashboard.management.commands.alerta_semaforo.revisar_semaforo',
             side_effect=RuntimeError('fallo simulado'),
         ), self.assertLogs('apps.dashboard.middleware', level='ERROR'):
-            respuesta = self.client.get('/', follow=True)
+            respuesta = self._visita(self.director_user)
         self.assertEqual(respuesta.status_code, 200)
