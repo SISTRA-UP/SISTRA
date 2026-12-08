@@ -118,7 +118,7 @@
                     <ul class="sistra-campana__lista">
                         {% for notif in campana_lista %}
                         <li class="sistra-campana__item">
-                            <span class="sistra-campana__meta">{{ notif.tipo }} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</span>
+                            <span class="sistra-campana__meta">{% if notif.tipo == 'SEMAFORO_ROJO' %}Semáforo en rojo{% elif notif.tipo == 'SEMAFORO_AMARILLO' %}Semáforo en amarillo{% else %}{{ notif.tipo }}{% endif %} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</span>
                             <p>{{ notif.mensaje }}</p>
                             <div class="sistra-campana__acciones">
                                 <form method="post" action="{% url 'dashboard:abrir_notificacion' notif.pk %}">

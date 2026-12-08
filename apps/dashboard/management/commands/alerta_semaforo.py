@@ -101,7 +101,7 @@ def _enviar_correo_rojo(*, es_propuesta, registro, director, dias):
     proceso = registro.proceso if es_propuesta else registro.propuesta.proceso
     estudiante = proceso.estudiante_carrera.estudiante.usuario.nombre
     tramite = 'propuesta' if es_propuesta else 'informe'
-    articulo = 'La' if es_propuesta else 'El'
+    articulo, pronombre = ('La', 'revísala') if es_propuesta else ('El', 'revísalo')
     try:
         send_mail(
             subject=f'SISTRA · {tramite.capitalize()} en rojo: {registro.codigo}',
@@ -109,7 +109,7 @@ def _enviar_correo_rojo(*, es_propuesta, registro, director, dias):
                 f'Hola {director.nombre}.\n\n'
                 f'{articulo} {tramite} {registro.codigo} de {estudiante} lleva '
                 f'{dias} días en revisión y su semáforo está en rojo.\n\n'
-                f'Por favor revísalo en SISTRA.\n'
+                f'Por favor {pronombre} en SISTRA.\n'
                 f'{linea_de_ingreso()}'
             ),
             from_email=None,

@@ -376,6 +376,7 @@ class AlertaSemaforoCommandTests(TestCase):
         self.assertEqual(correo.subject, 'SISTRA · Propuesta en rojo: PROP-ROJO-01')
         self.assertIn('Estudiante Sistemas 1', correo.body)
         self.assertIn('15 días en revisión', correo.body)
+        self.assertIn('Por favor revísala en SISTRA.', correo.body)
 
     def test_informe_en_rojo_tambien_manda_correo(self):
         mail.outbox.clear()
@@ -422,8 +423,10 @@ class AlertaSemaforoCommandTests(TestCase):
         )
         self.client.force_login(self.director_user)
 
-        self.client.get('/')
+        respuesta = self.client.get('/', follow=True)
 
+        self.assertContains(respuesta, 'Semáforo en amarillo')
+        self.assertNotContains(respuesta, 'SEMAFORO_AMARILLO')
         self.assertTrue(Notificacion.objects.filter(
             usuario=self.director_user, propuesta=propuesta, tipo='SEMAFORO_AMARILLO',
         ).exists())
