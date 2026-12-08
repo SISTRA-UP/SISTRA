@@ -26,16 +26,16 @@
         <p class="sis-sub">Define el tamaño de los archivos y el máximo de filas para la carga de estudiantes.</p>
         <div class="row sis-limits-grid">
             <div class="col-md-6 col-lg-3">
-                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_docx %}
+                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_docx unidad='MB' %}
             </div>
             <div class="col-md-6 col-lg-3">
-                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_csv %}
+                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_csv unidad='MB' %}
             </div>
             <div class="col-md-6 col-lg-3">
-                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_documentos_extra %}
+                {% include 'parametrizacion/_campo.html' with campo=form_parametros.max_mb_documentos_extra unidad='MB' %}
             </div>
             <div class="col-md-6 col-lg-3">
-                {% include 'parametrizacion/_campo.html' with campo=form_parametros.maximo_filas_csv %}
+                {% include 'parametrizacion/_campo.html' with campo=form_parametros.maximo_filas_csv unidad='filas' %}
             </div>
         </div>
         <div class="mb-3">
@@ -74,6 +74,20 @@
                         </div>
                     </td>
                 </tr>
+                {% comment %}Pedido del PO (7/12/2026): la plantilla CSV también sale en la lista.{% endcomment %}
+                {% if not hay_plantilla_csv %}
+                <tr>
+                    <td class="fw-semibold">Plantilla de estudiantes (CSV)</td>
+                    <td>csv</td>
+                    <td>Columnas: nombre, cedula, correo · la carrera es la del Director</td>
+                    <td><span class="badge bg-success">Activo</span></td>
+                    <td class="text-end text-nowrap">
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-primary" href="{% url 'parametrizacion:plantilla_csv_estudiantes' %}">Descargar</a>
+                        </div>
+                    </td>
+                </tr>
+                {% endif %}
                 {% for plantilla in plantillas %}
                 {% with vigente=plantilla.versiones.filter.es_vigente %}
                 <tr>

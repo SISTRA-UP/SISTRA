@@ -16,6 +16,7 @@ from django import forms
 from django.core.exceptions import PermissionDenied
 from django.core.files.storage import default_storage
 from django.db import transaction
+from django.db.models import F, OuterRef, Subquery
 
 from apps.cargue_up.forms.verificacion_informe import director_y_carreras
 from apps.cargue_up.models import DocumentoExtra
@@ -23,9 +24,9 @@ from apps.cargue_up.views.aviso_informe_servicio import informe_del_estudiante
 from apps.informes.models import Informe
 from apps.parametrizacion import servicios as parametros
 from apps.parametrizacion.listas import opciones_activas
-from apps.procesos.models import EstadoAvance, ProcesoTrabajoSocial
+from apps.procesos.models import ProcesoTrabajoSocial
 from apps.propuestas.models import EstadoTramite
-from apps.seguimiento.models import Auditoria
+from apps.seguimiento.models import Auditoria, HistorialEstado
 
 CLAVE_LISTA = 'documentos_informe'
 ESTADOS_EDITABLES = (EstadoTramite.BORRADOR, EstadoTramite.REQUIERE_MODIFICACION)
@@ -211,16 +212,28 @@ def documento_para_descargar(usuario, id_documento):
 
 
 def recibidos_del_director(usuario):
-    """Informes de los estudiantes del Director que ya finalizaron, con sus documentos."""
+    """Informes aprobados en UP de los estudiantes del Director, con sus documentos.
+
+    Pedido del PO (7/12/2026): solo los aprobados (no los rechazados que dejaron
+    documentos) y el más reciente arriba, por la fecha de su aprobación en UP.
+    """
     _, carreras = director_y_carreras(usuario)
+    aprobacion = (
+        HistorialEstado.objects.filter(
+            informe=OuterRef('pk'), estado_nuevo=EstadoTramite.APROBADO_EN_UP
+        )
+        .order_by('-fecha_hora')
+        .values('fecha_hora')[:1]
+    )
     return (
         Informe.objects.filter(
             propuesta__proceso__estudiante_carrera__carrera_id__in=carreras,
-            propuesta__proceso__estado=EstadoAvance.FINALIZADA,
+            estado=EstadoTramite.APROBADO_EN_UP,
             documentos_extra__isnull=False,
         )
         .distinct()
+        .annotate(fecha_aprobacion=Subquery(aprobacion))
         .select_related('propuesta__proceso__estudiante_carrera__estudiante__usuario')
         .prefetch_related('documentos_extra')
-        .order_by('-propuesta__proceso__fecha_finalizacion')
+        .order_by(F('fecha_aprobacion').desc(nulls_last=True), '-pk')
     )
