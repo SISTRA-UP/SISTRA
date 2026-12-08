@@ -727,6 +727,64 @@ class AvisosDashboardTests(DashboardVistasTests):
         )
         self.assertNotIn('otro-sitio', respuesta['Location'])
 
+    # --- Pedido del PO (8/12/2026): la campana se actualiza sola sin recargar ---
+
+    def test_la_campana_trae_el_numero_y_la_lista_del_usuario(self):
+        Notificacion.objects.create(usuario=self.estudiante_user, tipo='Propuesta aprobada', mensaje='Tu propuesta fue aprobada.')
+        Notificacion.objects.create(usuario=self.director_user, tipo='Aviso', mensaje='Aviso de otro usuario.')
+        self.client.force_login(self.estudiante_user)
+
+        respuesta = self.client.get(reverse('dashboard:campana'))
+
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta['Content-Type'], 'application/json')
+        datos = respuesta.json()
+        self.assertEqual(datos['total'], 1)
+        self.assertIn('Tu propuesta fue aprobada.', datos['html'])
+        self.assertIn('>Abrir</button>', datos['html'])
+        self.assertIn('csrfmiddlewaretoken', datos['html'])
+        self.assertNotIn('Aviso de otro usuario.', datos['html'])
+        self.assertIn('no-cache', respuesta['Cache-Control'])
+
+    def test_la_campana_sin_avisos(self):
+        self.client.force_login(self.estudiante_user)
+        datos = self.client.get(reverse('dashboard:campana')).json()
+        self.assertEqual(datos['total'], 0)
+        self.assertIn('No tienes acciones pendientes.', datos['html'])
+
+    def test_la_campana_sin_sesion_responde_401(self):
+        respuesta = self.client.get(reverse('dashboard:campana'))
+        self.assertEqual(respuesta.status_code, 401)
+
+    def test_la_campana_no_acepta_post(self):
+        self.client.force_login(self.estudiante_user)
+        self.assertEqual(self.client.post(reverse('dashboard:campana')).status_code, 405)
+
+    def test_preguntar_por_la_campana_no_renueva_la_sesion(self):
+        from datetime import timedelta
+
+        from django.contrib.sessions.models import Session
+
+        self.client.force_login(self.estudiante_user)
+        clave = self.client.session.session_key
+        vence = timezone.now() + timedelta(minutes=3)
+        Session.objects.filter(session_key=clave).update(expire_date=vence)
+
+        respuesta = self.client.get(reverse('dashboard:campana'))
+        self.assertNotIn('sessionid', respuesta.cookies)
+        self.assertEqual(Session.objects.get(session_key=clave).expire_date, vence)
+
+        # Una página normal sí cuenta como actividad.
+        self.client.get(reverse('dashboard:inicio'), follow=True)
+        self.assertGreater(Session.objects.get(session_key=clave).expire_date, vence)
+
+    def test_la_pagina_trae_lo_que_necesita_la_campana_para_actualizarse(self):
+        self.client.force_login(self.estudiante_user)
+        pagina = self.client.get(reverse('dashboard:inicio'), follow=True)
+        self.assertContains(pagina, f'data-campana-url="{reverse("dashboard:campana")}"')
+        self.assertContains(pagina, 'data-campana-numero hidden>0</span>')
+        self.assertContains(pagina, 'data-campana-cuerpo')
+
     def test_las_notificaciones_se_abren_desde_la_barra_en_otras_pantallas(self):
         aviso = Notificacion.objects.create(
             usuario=self.director_user,

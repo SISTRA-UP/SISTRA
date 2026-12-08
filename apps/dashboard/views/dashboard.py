@@ -6,12 +6,14 @@ from urllib.parse import urlencode
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.dashboard.tablero import construir_tablero
 from apps.personas.models import DirectorCarrera
@@ -181,6 +183,22 @@ def _volver(request):
     ):
         return redirect(destino)
     return redirect('dashboard:inicio')
+
+
+@never_cache
+@require_GET
+def campana(request):
+    """Número y lista de la campana para actualizarla sin recargar (PO, 8/12/2026).
+
+    La página la pide cada 30 segundos. No renueva la sesión: si la persona no
+    hace nada, la sesión se cierra a los 10 minutos como siempre (R4).
+    """
+    request.sin_renovar_sesion = True
+    if not request.user.is_authenticated:
+        return JsonResponse({'error': 'Sesión vencida.'}, status=401)
+    html = render_to_string('_campana_lista.html', request=request)
+    total = Notificacion.objects.filter(usuario=request.user, fecha_lectura__isnull=True).count()
+    return JsonResponse({'total': total, 'html': html})
 
 
 @login_required

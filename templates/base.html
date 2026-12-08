@@ -94,8 +94,9 @@
 
             {% block campana %}
             {% comment %}Campana (pedido del PO, 5/12/2026): solo el icono; al pulsarla se despliega
-               el listado debajo y se cierra con la X o con otro clic en la campana.{% endcomment %}
-            <div class="sistra-campana">
+               el listado debajo y se cierra con la X o con otro clic en la campana.
+               Se actualiza sola cada 30 segundos sin recargar la página (PO, 8/12/2026).{% endcomment %}
+            <div class="sistra-campana" data-campana-url="{% url 'dashboard:campana' %}">
                 <button
                     type="button"
                     class="sistra-campana__boton"
@@ -105,42 +106,17 @@
                     aria-label="Notificaciones: {{ campana_total|default:0 }} sin leer"
                 >
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    {% if campana_total %}<span class="sistra-campana__numero">{{ campana_total }}</span>{% endif %}
+                    <span class="sistra-campana__numero" data-campana-numero{% if not campana_total %} hidden{% endif %}>{{ campana_total|default:0 }}</span>
                 </button>
                 <div class="sistra-campana__panel" id="sistraNotificacionesPanel" role="dialog" aria-labelledby="sistraNotificacionesLabel" hidden>
                     <div class="sistra-campana__cabecera">
                         <div>
                             <h2 id="sistraNotificacionesLabel">Notificaciones</h2>
-                            <span class="sistra-campana__meta">{{ campana_total|default:0 }} sin leer</span>
+                            <span class="sistra-campana__meta" data-campana-meta>{{ campana_total|default:0 }} sin leer</span>
                         </div>
                         <button type="button" class="btn-close" data-campana-cerrar aria-label="Cerrar notificaciones"></button>
                     </div>
-                    <ul class="sistra-campana__lista">
-                        {% for notif in campana_lista %}
-                        <li class="sistra-campana__item">
-                            <span class="sistra-campana__meta">{% if notif.tipo == 'SEMAFORO_ROJO' %}Semáforo en rojo{% elif notif.tipo == 'SEMAFORO_AMARILLO' %}Semáforo en amarillo{% else %}{{ notif.tipo }}{% endif %} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</span>
-                            <p>{{ notif.mensaje }}</p>
-                            <div class="sistra-campana__acciones">
-                                <form method="post" action="{% url 'dashboard:abrir_notificacion' notif.pk %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="sistra-campana__abrir">Abrir</button>
-                                </form>
-                                <form method="post" action="{% url 'dashboard:borrar_notificacion' notif.pk %}">
-                                    {% csrf_token %}
-                                    <button type="submit" class="sistra-campana__borrar" aria-label="Borrar esta notificación">Borrar</button>
-                                </form>
-                            </div>
-                        </li>
-                        {% empty %}
-                        <li class="sistra-campana__vacio">No tienes acciones pendientes.</li>
-                        {% endfor %}
-                    </ul>
-                    {% if campana_lista %}
-                    <form method="post" action="{% url 'dashboard:borrar_notificaciones' %}" class="sistra-campana__pie">
-                        {% csrf_token %}
-                        <button type="submit" class="sistra-campana__borrar">Borrar todas</button>
-                    </form>
-                    {% endif %}
+                    <div data-campana-cuerpo>{% include '_campana_lista.html' %}</div>
                 </div>
             </div>
             {% endblock %}
@@ -349,6 +325,39 @@ Opcionales: data-confirmar-titulo y data-confirmar-boton. Reemplaza al confirm()
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && !panel.hidden) { poner(false); boton.focus(); }
         });
+
+        /* Se actualiza sola cada 30 segundos (PO, 8/12/2026). No pregunta con la
+           pestaña oculta ni cambia la lista mientras la persona la está leyendo;
+           esta consulta no cuenta como actividad para el cierre por inactividad. */
+        var campana = boton.closest('[data-campana-url]');
+        var numero = boton.querySelector('[data-campana-numero]');
+        var meta = panel.querySelector('[data-campana-meta]');
+        var cuerpo = panel.querySelector('[data-campana-cuerpo]');
+        var CADA_MS = 30000;
+        var detenida = false;
+        function actualizar() {
+            if (detenida || document.hidden || !panel.hidden) return;
+            fetch(campana.dataset.campanaUrl, {
+                credentials: 'same-origin', cache: 'no-store', redirect: 'manual',
+                headers: { 'Accept': 'application/json' }
+            }).then(function (r) {
+                // Sesión vencida o sin permiso: deja de preguntar.
+                if (!r.ok || (r.headers.get('content-type') || '').indexOf('application/json') !== 0) {
+                    detenida = true;
+                    return null;
+                }
+                return r.json();
+            }).then(function (datos) {
+                if (!datos || !panel.hidden) return;
+                numero.textContent = datos.total;
+                numero.hidden = !datos.total;
+                meta.textContent = datos.total + ' sin leer';
+                boton.setAttribute('aria-label', 'Notificaciones: ' + datos.total + ' sin leer');
+                cuerpo.innerHTML = datos.html;
+            }).catch(function () { /* Sin red: se intenta en la próxima vuelta. */ });
+        }
+        setInterval(actualizar, CADA_MS);
+        document.addEventListener('visibilitychange', function () { if (!document.hidden) actualizar(); });
     })();
 </script>
 {% endif %}

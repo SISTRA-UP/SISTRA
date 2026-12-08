@@ -23,6 +23,7 @@ urlpatterns = [
         name='borrar_notificacion',
     ),
     path('notificaciones/borrar/', dashboard.borrar_notificaciones, name='borrar_notificaciones'),
+    path('notificaciones/campana/', dashboard.campana, name='campana'),
     # App instalable en el celular (PO, 6/12/2026): van en la raíz para que el
     # service worker cubra todo el sitio.
     path('manifest.webmanifest', app_instalable.manifiesto, name='manifiesto'),

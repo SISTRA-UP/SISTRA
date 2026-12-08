@@ -1,0 +1,27 @@
+{# Lista de la campana. La usa base.html al cargar y dashboard:campana cada 30 segundos (PO, 8/12/2026). #}
+<ul class="sistra-campana__lista">
+    {% for notif in campana_lista %}
+    <li class="sistra-campana__item">
+        <span class="sistra-campana__meta">{% if notif.tipo == 'SEMAFORO_ROJO' %}Semáforo en rojo{% elif notif.tipo == 'SEMAFORO_AMARILLO' %}Semáforo en amarillo{% else %}{{ notif.tipo }}{% endif %} · {{ notif.fecha_creacion|date:"d/m/Y H:i" }}</span>
+        <p>{{ notif.mensaje }}</p>
+        <div class="sistra-campana__acciones">
+            <form method="post" action="{% url 'dashboard:abrir_notificacion' notif.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="sistra-campana__abrir">Abrir</button>
+            </form>
+            <form method="post" action="{% url 'dashboard:borrar_notificacion' notif.pk %}">
+                {% csrf_token %}
+                <button type="submit" class="sistra-campana__borrar" aria-label="Borrar esta notificación">Borrar</button>
+            </form>
+        </div>
+    </li>
+    {% empty %}
+    <li class="sistra-campana__vacio">No tienes acciones pendientes.</li>
+    {% endfor %}
+</ul>
+{% if campana_lista %}
+<form method="post" action="{% url 'dashboard:borrar_notificaciones' %}" class="sistra-campana__pie">
+    {% csrf_token %}
+    <button type="submit" class="sistra-campana__borrar">Borrar todas</button>
+</form>
+{% endif %}
