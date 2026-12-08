@@ -31,15 +31,18 @@ from reportlab.platypus import (
     TableStyle,
 )
 
+from apps.parametrizacion import plantilla_universidad
 from apps.parametrizacion.formularios import campos_para_mostrar
 
-# Paleta institucional SISTRA / Universidad de Pamplona
-COLOR_PRIMARIO = colors.HexColor("#1B365D")      # Azul marino institucional
-COLOR_SECUNDARIO = colors.HexColor("#334E68")    # Azul medio
-COLOR_FONDO_CABECERA = colors.HexColor("#EBF3FB")# Azul muy claro
-COLOR_FONDO_ALT = colors.HexColor("#F8FAFC")     # Gris azulado tenue
-COLOR_BORDE = colors.HexColor("#CBD5E1")         # Gris suave para líneas
-COLOR_TEXTO = colors.HexColor("#1E293B")         # Carbón legible
+# Paleta de la plantilla de la Universidad (pedido del PO, 7/12/2026): el rojo
+# institucional en vez del azul, con la misma hoja del reporte.
+COLOR_PRIMARIO = plantilla_universidad.ROJO
+COLOR_SECUNDARIO = plantilla_universidad.GRIS
+COLOR_FONDO_CABECERA = plantilla_universidad.FONDO_SUAVE
+COLOR_FONDO_ALT = colors.HexColor("#FAFAFA")
+COLOR_BORDE = plantilla_universidad.LINEA
+COLOR_TEXTO = plantilla_universidad.TEXTO
+ANCHO = plantilla_universidad.ANCHO_UTIL
 
 
 # ---------------------------------------------------------------------------
@@ -256,8 +259,8 @@ def construir_encabezado_pdf(
 
             filas_tabla.append([celda_lbl1, celda_val1, celda_lbl2, celda_val2])
 
-        # Ancho total: 540 pt (8.5 * 72 = 612 - 72 de márgenes = 540 pt)
-        tabla_meta = Table(filas_tabla, colWidths=[90, 180, 90, 180])
+        # Ancho útil de la plantilla, repartido 1 : 2 : 1 : 2.
+        tabla_meta = Table(filas_tabla, colWidths=[ANCHO / 6, ANCHO / 3, ANCHO / 6, ANCHO / 3])
         tabla_meta.setStyle(
             TableStyle(
                 [
@@ -297,7 +300,7 @@ def construir_tabla_campos(
         contenido = (str(valor).strip() if valor is not None else "") or "—"
         encabezado = Table(
             [[Paragraph(f"<b>{_texto_seguro(etiqueta)}</b>", estilos["CampoTitulo"])]],
-            colWidths=[540],
+            colWidths=[ANCHO],
         )
         encabezado.setStyle(
             TableStyle(
@@ -315,7 +318,7 @@ def construir_tabla_campos(
         # así puede seguir en la página siguiente si el texto es largo.
         cuerpo = Paragraph(_texto_seguro(contenido), estilos["CampoContenido"])
         bloque = [encabezado, Spacer(1, 4), cuerpo, Spacer(1, 8)]
-        _, alto = cuerpo.wrap(540, 10_000)
+        _, alto = cuerpo.wrap(ANCHO, 10_000)
         if alto < 250:
             # Un campo corto no se parte entre dos páginas.
             elementos.append(KeepTogether(bloque))
@@ -355,21 +358,8 @@ class _CanvasConNumeracion(canvas.Canvas):
         super().save()
 
     def _dibujar_pie(self, total_paginas: int) -> None:
-        self.saveState()
-        self.setFont("Helvetica", 8)
-        self.setFillColor(colors.HexColor("#64748B"))
-
-        # Línea divisoria inferior
-        self.setStrokeColor(COLOR_BORDE)
-        self.setLineWidth(0.5)
-        self.line(36, 32, 576, 32)
-
-        texto_izq = self._pie_texto or "SISTRA · Universidad de Pamplona"
-        texto_der = f"Página {self._pageNumber} de {total_paginas}"
-
-        self.drawString(36, 20, texto_izq)
-        self.drawRightString(576, 20, texto_der)
-        self.restoreState()
+        # Logos arriba, sellos y lema abajo (plantilla de la Universidad).
+        plantilla_universidad.dibujar(self, f"Página {self._pageNumber} de {total_paginas}")
 
 
 def construir_documento_pdf(
@@ -382,7 +372,8 @@ def construir_documento_pdf(
 
     Args:
         historia: Lista de Flowables de ReportLab que componen el cuerpo del documento.
-        pie_texto: Texto institucional que aparece a la izquierda del pie de página.
+        pie_texto: Se conserva por compatibilidad; desde el 7/12/2026 el pie es el de
+            la plantilla de la Universidad (sellos, lema y «Página x de y»).
 
     Returns:
         bytes: Contenido binario del documento PDF generado en memoria.
@@ -391,10 +382,10 @@ def construir_documento_pdf(
     doc = SimpleDocTemplate(
         buffer,
         pagesize=letter,
-        leftMargin=36,
-        rightMargin=36,
-        topMargin=36,
-        bottomMargin=45,
+        leftMargin=plantilla_universidad.MARGEN_IZQUIERDO,
+        rightMargin=plantilla_universidad.MARGEN_DERECHO,
+        topMargin=plantilla_universidad.MARGEN_SUPERIOR,
+        bottomMargin=plantilla_universidad.MARGEN_INFERIOR,
     )
     doc.build(
         historia,

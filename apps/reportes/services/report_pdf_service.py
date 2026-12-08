@@ -1,6 +1,5 @@
 
 import io
-import os
 from datetime import date, datetime
 from xml.sax.saxutils import escape
 
@@ -10,8 +9,7 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.units import cm, mm
-from reportlab.lib.utils import ImageReader
+from reportlab.lib.units import mm
 from reportlab.platypus import (
     SimpleDocTemplate,
     Paragraph,
@@ -20,63 +18,21 @@ from reportlab.platypus import (
     TableStyle,
 )
 
-
-# Plantilla de la Universidad (pedido del PO, 6/12/2026, opción A): hoja carta
-# vertical, logos arriba, sellos y lema abajo, y el rojo de la plantilla en vez
-# del azul. Las imágenes salen del Word institucional que envió el PO.
-RECURSOS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'recursos')
-ROJO_PLANTILLA = colors.HexColor('#B03535')
-GRIS_PLANTILLA = colors.HexColor('#404040')
-FILA_ALTERNA = colors.HexColor('#F4F4F4')
-LINEA_TABLA = colors.HexColor('#D9D9D9')
-MARGEN_IZQUIERDO = MARGEN_DERECHO = 2.5 * cm
-MARGEN_SUPERIOR = 4.2 * cm
-MARGEN_INFERIOR = 3.2 * cm
-ANCHO_UTIL = letter[0] - MARGEN_IZQUIERDO - MARGEN_DERECHO
-LEMA = (
-    ('Helvetica-BoldOblique', '"Formando nuevas generaciones con sello de excelencia comprometidos'),
-    ('Helvetica-BoldOblique', 'con la transformación social de las regiones y un país en paz"'),
-    ('Helvetica', 'Universidad de Pamplona · Pamplona - Norte de Santander - Colombia'),
-    ('Helvetica', 'Tels: (+57) 3153429495 - 3160244475 · www.unipamplona.edu.co'),
-)
+from apps.parametrizacion import plantilla_universidad
 
 
-_IMAGENES = {}
-
-
-def _imagen(nombre):
-    """La imagen se lee una sola vez y el PDF la guarda una sola vez."""
-    if nombre not in _IMAGENES:
-        _IMAGENES[nombre] = ImageReader(os.path.join(RECURSOS, nombre))
-    return _IMAGENES[nombre]
-
-
-def _pintar_plantilla(lienzo, documento):
-    """Encabezado y pie de la plantilla institucional en cada página."""
-    ancho, alto = letter
-    lienzo.saveState()
-    alto_logos = 2.2 * cm
-    ancho_logos = alto_logos * 1350 / 347
-    lienzo.drawImage(
-        _imagen('plantilla_logos.jpg'),
-        (ancho - ancho_logos) / 2, alto - 1.2 * cm - alto_logos,
-        ancho_logos, alto_logos, mask='auto',
-    )
-    alto_sellos = 1.5 * cm
-    ancho_sellos = alto_sellos * 385 / 239
-    lienzo.drawImage(
-        _imagen('plantilla_sellos.jpg'),
-        MARGEN_IZQUIERDO, 1.1 * cm, ancho_sellos, alto_sellos, mask='auto',
-    )
-    lienzo.setFillColor(GRIS_PLANTILLA)
-    y = 2.35 * cm
-    for fuente, linea in LEMA:
-        lienzo.setFont(fuente, 6.5)
-        lienzo.drawString(MARGEN_IZQUIERDO + ancho_sellos + 0.4 * cm, y, linea)
-        y -= 0.3 * cm
-    lienzo.setFont('Helvetica', 8)
-    lienzo.drawRightString(ancho - MARGEN_DERECHO, 1.4 * cm, str(documento.page))
-    lienzo.restoreState()
+# Plantilla de la Universidad (pedido del PO, 6/12/2026, opción A). Vive en
+# apps/parametrizacion/plantilla_universidad.py y la comparten todos los PDF.
+ROJO_PLANTILLA = plantilla_universidad.ROJO
+GRIS_PLANTILLA = plantilla_universidad.GRIS
+FILA_ALTERNA = plantilla_universidad.FONDO_SUAVE
+LINEA_TABLA = plantilla_universidad.LINEA
+MARGEN_IZQUIERDO = plantilla_universidad.MARGEN_IZQUIERDO
+MARGEN_DERECHO = plantilla_universidad.MARGEN_DERECHO
+MARGEN_SUPERIOR = plantilla_universidad.MARGEN_SUPERIOR
+MARGEN_INFERIOR = plantilla_universidad.MARGEN_INFERIOR
+ANCHO_UTIL = plantilla_universidad.ANCHO_UTIL
+_pintar_plantilla = plantilla_universidad.en_cada_pagina
 
 
 def _texto_seguro(valor):
