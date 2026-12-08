@@ -76,6 +76,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'apps.usuarios.middleware.RenovarMarcadorSesionMiddleware',
     'apps.usuarios.middleware.CambioObligatorioContrasenaMiddleware',
+    'apps.dashboard.middleware.RevisarSemaforoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

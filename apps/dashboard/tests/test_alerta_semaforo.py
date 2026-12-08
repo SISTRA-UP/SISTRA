@@ -358,3 +358,98 @@ class AlertaSemaforoCommandTests(TestCase):
         self.assertIsNone(auditoria.usuario)
         self.assertEqual(auditoria.resultado, RESULTADO_FALLO)
         self.assertIn('Error simulado al calcular semáforo', auditoria.detalle)
+
+    # --- Pedido del PO (7/12/2026): campana siempre, correo solo en rojo ---
+
+    def test_en_rojo_sale_un_correo_al_director_una_sola_vez(self):
+        mail.outbox.clear()
+        self._crear_propuesta(dias_en_revision=15, codigo='PROP-ROJO-01')
+
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('alerta_semaforo', stdout=StringIO())
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('alerta_semaforo', stdout=StringIO())
+
+        self.assertEqual(len(mail.outbox), 1)
+        correo = mail.outbox[0]
+        self.assertEqual(correo.to, ['dir.sistemas@unipamplona.edu.co'])
+        self.assertEqual(correo.subject, 'SISTRA · Propuesta en rojo: PROP-ROJO-01')
+        self.assertIn('Estudiante Sistemas 1', correo.body)
+        self.assertIn('15 días en revisión', correo.body)
+
+    def test_informe_en_rojo_tambien_manda_correo(self):
+        mail.outbox.clear()
+        propuesta = self._crear_propuesta(
+            dias_en_revision=40, estado=EstadoTramite.APROBADO_EN_UP, codigo='PROP-INF-ROJO',
+        )
+        Informe.objects.create(
+            propuesta=propuesta, periodo_academico=self.periodo, codigo='INF-ROJO-01',
+            estado=EstadoTramite.EN_REVISION,
+            fecha_envio=timezone.now() - timedelta(days=20, hours=1),
+        )
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('alerta_semaforo', stdout=StringIO())
+        self.assertEqual([c.subject for c in mail.outbox], ['SISTRA · Informe en rojo: INF-ROJO-01'])
+
+    def test_sin_el_correo_activado_solo_queda_la_campana(self):
+        mail.outbox.clear()
+        Parametro.objects.create(
+            clave='semaforo.correo_en_rojo', valor='0', descripcion='', usuario_actualizacion=self.director_user,
+        )
+        propuesta = self._crear_propuesta(dias_en_revision=15, codigo='PROP-ROJO-02')
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command('alerta_semaforo', stdout=StringIO())
+        self.assertEqual(mail.outbox, [])
+        self.assertTrue(Notificacion.objects.filter(propuesta=propuesta, tipo='SEMAFORO_ROJO').exists())
+
+    def test_si_falla_el_correo_el_aviso_queda(self):
+        propuesta = self._crear_propuesta(dias_en_revision=15, codigo='PROP-ROJO-03')
+        with patch(
+            'apps.dashboard.management.commands.alerta_semaforo.send_mail',
+            side_effect=OSError('sin servidor de correo'),
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                call_command('alerta_semaforo', stdout=StringIO())
+        self.assertTrue(Notificacion.objects.filter(propuesta=propuesta, tipo='SEMAFORO_ROJO').exists())
+
+    # --- Sin tarea programada: la revisión corre cuando entra el Director ---
+
+    def test_al_entrar_el_director_le_llegan_sus_avisos(self):
+        propuesta = self._crear_propuesta(dias_en_revision=9, codigo='PROP-VISITA-01')
+        _, proceso_mecanica = self._crear_proceso_estudiante(carrera=self.otra_carrera)
+        de_mecanica = self._crear_propuesta(
+            dias_en_revision=9, codigo='PROP-VISITA-02', proceso=proceso_mecanica,
+        )
+        self.client.force_login(self.director_user)
+
+        self.client.get('/')
+
+        self.assertTrue(Notificacion.objects.filter(
+            usuario=self.director_user, propuesta=propuesta, tipo='SEMAFORO_AMARILLO',
+        ).exists())
+        # Solo revisa las carreras del Director que entró.
+        self.assertFalse(Notificacion.objects.filter(propuesta=de_mecanica).exists())
+
+    def test_la_revision_no_se_repite_en_cada_pagina(self):
+        self.client.force_login(self.director_user)
+        with patch(
+            'apps.dashboard.management.commands.alerta_semaforo.revisar_semaforo', return_value=0,
+        ) as revisar:
+            self.client.get('/')
+            self.client.get('/')
+        self.assertEqual(revisar.call_count, 1)
+
+    def test_el_estudiante_no_dispara_la_revision(self):
+        self._crear_propuesta(dias_en_revision=9, codigo='PROP-VISITA-03')
+        self.client.force_login(self.estudiante_user)
+        self.client.get('/')
+        self.assertEqual(Notificacion.objects.count(), 0)
+
+    def test_un_fallo_de_la_revision_no_tumba_la_pagina(self):
+        self.client.force_login(self.director_user)
+        with patch(
+            'apps.dashboard.management.commands.alerta_semaforo.revisar_semaforo',
+            side_effect=RuntimeError('fallo simulado'),
+        ), self.assertLogs('apps.dashboard.middleware', level='ERROR'):
+            respuesta = self.client.get('/', follow=True)
+        self.assertEqual(respuesta.status_code, 200)
