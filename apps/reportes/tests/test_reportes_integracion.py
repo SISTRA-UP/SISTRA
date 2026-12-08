@@ -945,7 +945,7 @@ class TestAislamientoReportes(TestCase):
         escritor.write(salida)
         return salida.getvalue()
 
-    def cargar_evidencia(self, informe, paginas, nombre='evidencias.pdf'):
+    def cargar_evidencia(self, informe, paginas, nombre='evidencias.pdf', tipo='Evidencias'):
         from django.core.files.base import ContentFile
         from django.core.files.storage import default_storage
 
@@ -955,7 +955,7 @@ class TestAislamientoReportes(TestCase):
         ruta = default_storage.save(f'documentos_extra/{nombre}', ContentFile(contenido))
         return DocumentoExtra.objects.create(
             informe=informe, usuario=informe.propuesta.proceso.estudiante_carrera.estudiante.usuario,
-            nombre_archivo=nombre, ruta_archivo=ruta, tamano_bytes=len(contenido),
+            nombre_archivo=nombre, ruta_archivo=ruta, tamano_bytes=len(contenido), tipo=tipo,
         )
 
     def descargar(self, con_evidencias):
@@ -972,7 +972,8 @@ class TestAislamientoReportes(TestCase):
         respuesta = self.client.post(reverse('reportes:reportes'), datos)
         self.assertEqual(respuesta.status_code, 200)
         contenido = b''.join(respuesta.streaming_content)
-        return respuesta, len(PdfReader(_io.BytesIO(contenido)).pages)
+        self.ultimo_pdf = PdfReader(_io.BytesIO(contenido))
+        return respuesta, len(self.ultimo_pdf.pages)
 
     def test_con_evidencias_el_reporte_trae_sus_paginas_al_final(self):
         self.media_temporal()
@@ -981,10 +982,63 @@ class TestAislamientoReportes(TestCase):
         self.cargar_evidencia(informe, 3)
         _, sin = self.descargar(False)
         respuesta, con = self.descargar(True)
-        self.assertEqual(con, sin + 3)
+        # Pedido del PO (7/12/2026): una hoja con los datos del estudiante y
+        # cada página de evidencia dentro de la plantilla, con su nombre.
+        self.assertEqual(con, sin + 1 + 3)
+        nombre = informe.propuesta.proceso.estudiante_carrera.estudiante.usuario.nombre
+        texto = self.ultimo_pdf.pages[sin + 1].extract_text()
+        self.assertIn(f'Evidencias · {nombre} · página 1 de 3', texto)
+        self.assertIn('Desglose por estudiante', self.ultimo_pdf.pages[sin].extract_text())
         self.assertIn('con_evidencias', respuesta['Content-Disposition'])
         registro = Auditoria.objects.filter(accion='reporte_descarga').latest('pk')
         self.assertIn('Con evidencias: 1 de 1 documentos.', registro.detalle)
+
+    def test_solo_entra_el_documento_de_evidencias(self):
+        # Ni el cronograma ni el certificado de horas (PO, 7/12/2026).
+        self.media_temporal()
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        self.cargar_evidencia(informe, 2, nombre='cronograma.pdf', tipo='Cronograma de actividades')
+        self.cargar_evidencia(informe, 1, nombre='horas.pdf', tipo='Certificado de las 60 horas')
+        self.cargar_evidencia(informe, 2, nombre='fotos.pdf', tipo='Evidencias')
+        _, sin = self.descargar(False)
+        _, con = self.descargar(True)
+        self.assertEqual(con, sin + 1 + 2)
+
+    def test_una_foto_girada_tambien_entra(self):
+        import io as _io
+
+        from django.core.files.base import ContentFile
+        from django.core.files.storage import default_storage
+        from pypdf import PdfReader, PdfWriter
+
+        from apps.cargue_up.models import DocumentoExtra
+
+        self.media_temporal()
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        escritor = PdfWriter()
+        escritor.append(PdfReader(_io.BytesIO(self.pdf_de(1))))
+        escritor.pages[0].rotate(90)
+        salida = _io.BytesIO()
+        escritor.write(salida)
+        ruta = default_storage.save('documentos_extra/girada.pdf', ContentFile(salida.getvalue()))
+        DocumentoExtra.objects.create(
+            informe=informe, usuario=informe.propuesta.proceso.estudiante_carrera.estudiante.usuario,
+            nombre_archivo='girada.pdf', ruta_archivo=ruta, tamano_bytes=len(salida.getvalue()), tipo='Evidencias',
+        )
+        _, sin = self.descargar(False)
+        _, con = self.descargar(True)
+        self.assertEqual(con, sin + 1 + 1)
+
+    def test_sin_evidencias_el_reporte_queda_igual(self):
+        self.media_temporal()
+        self.client.force_login(self.usuario_admin)
+        informe = Informe.objects.filter(estado=EstadoTramite.APROBADO_EN_UP).first()
+        self.cargar_evidencia(informe, 2, nombre='horas.pdf', tipo='Certificado de las 60 horas')
+        _, sin = self.descargar(False)
+        _, con = self.descargar(True)
+        self.assertEqual(con, sin)
 
     def test_un_archivo_que_ya_no_esta_no_tumba_el_reporte(self):
         self.media_temporal()
