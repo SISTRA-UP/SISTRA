@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block css %}
+<link rel="stylesheet" href="{% static 'parametrizacion/css/parametrizacion.css' %}">
+{% endblock %}
+
+{% block titulo_barra %}SISTRA-UP{% endblock %}
+
+{% block contenido %}
+{% include 'parametrizacion/parametrizacion/_menu.html' %}
+{% block principal %}{% endblock %}
+{% endblock %}

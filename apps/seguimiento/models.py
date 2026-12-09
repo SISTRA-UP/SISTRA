@@ -58,6 +58,8 @@ class HistorialEstado(models.Model):
     )
     estado_nuevo = models.CharField(max_length=30, choices=EstadoTramite)
     observacion = models.TextField(blank=True)
+    # Observaciones por campo al pedir una modificación: [{clave, etiqueta, texto}].
+    observaciones_campos = models.JSONField(default=list, blank=True)
     motivo_reactivacion = models.TextField(blank=True)
     # Vocabulario todavía sin definir: texto libre.
     tipo_accion = models.CharField(max_length=30)

@@ -1,0 +1,256 @@
+/* Bandejas de aprobación (propuestas e informes): un solo diseño para las dos.
+   Cada plantilla pone sus columnas y su lógica; aquí solo va la presentación. */
+
+.bandeja {
+    color: #1F2430;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-height: 850px;
+    min-width: 0;
+    padding: 28px 32px;
+}
+
+/* Encabezado */
+.bandeja-contexto { color: #4B5263; font-size: 13px; font-weight: 500; margin: 0; }
+.bandeja-titulo { color: #1F2430; font-size: 28px; font-weight: 700; margin: 0; }
+.bandeja-descripcion { color: #4B5263; font-size: 15px; margin: 6px 0 0; }
+
+/* Barra de filtros (izquierda) y acciones masivas (derecha) */
+.bandeja-filtros {
+    align-items: center;
+    background: #FFFFFF;
+    border: 1px solid #E3E6EC;
+    border-radius: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: space-between;
+    padding: 16px 20px;
+}
+
+.bandeja-fila-filtros { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
+
+.bandeja-buscar { align-items: center; display: flex; margin: 0; position: relative; }
+.bandeja-buscar svg { left: 12px; pointer-events: none; position: absolute; }
+
+.bandeja-buscar input,
+.bandeja-se {
+    background: #FFFFFF;
+    border: 1px solid #B9BFCC;
+    border-radius: 6px;
+    box-sizing: border-box;
+    color: #1F2430;
+    font-family: inherit;
+    font-size: 14px;
+    height: 40px;
+}
+
+.bandeja-buscar input { max-width: 100%; padding: 0 12px 0 36px; width: 380px; }
+.bandeja-se { cursor: pointer; padding: 0 12px; }
+
+.bandeja-buscar input:focus,
+.bandeja-se:focus {
+    border-color: #003366;
+    box-shadow: 0 0 0 3px rgba(0, 51, 102, .15);
+    outline: none;
+}
+
+.bandeja-contador { color: #4B5263; font-size: 13px; margin-right: 4px; }
+
+/* Botones */
+.bandeja-b {
+    align-items: center;
+    border: 0;
+    border-radius: 6px;
+    box-sizing: border-box;
+    color: #FFFFFF;
+    cursor: pointer;
+    display: inline-flex;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    gap: 6px;
+    height: 40px;
+    justify-content: center;
+    padding: 0 14px;
+    text-decoration: none;
+    transition: opacity .15s ease, background-color .15s ease;
+    white-space: nowrap;
+}
+
+.bandeja-b:hover:not(:disabled) { color: #FFFFFF; opacity: .92; }
+.bandeja-b:disabled { cursor: not-allowed; opacity: .45; }
+.bandeja-b:focus-visible { outline: 3px solid #003366; outline-offset: 2px; }
+
+.bandeja-b-rojo { background: #AD3333; }
+.bandeja-b-rojo:hover:not(:disabled) { background: #8F2828; opacity: 1; }
+.bandeja-b-verde { background: #1E7D3E; }
+.bandeja-b-rojo-fuerte { background: #B42318; }
+.bandeja-b-azul { background: #003366; }
+.bandeja-b-gris { background: #E8EAF0; color: #2A3040; }
+.bandeja-b-gris:hover:not(:disabled) { background: #DDE1EA; color: #2A3040; opacity: 1; }
+.bandeja-b-claro { background: #E3EDFC; color: #174FA3; height: 38px; }
+.bandeja-b-claro:hover:not(:disabled) { background: #D0E2FA; color: #174FA3; opacity: 1; }
+
+/* Tabla en cuadrícula: las mismas columnas en las dos bandejas */
+.bandeja-tabla {
+    background: #F5F6F9;
+    border: 1px solid #D5D9E2;
+    border-radius: 10px;
+    overflow-x: auto;
+    position: relative;
+}
+
+.bandeja-grid { min-width: 1350px; }
+
+.bandeja-r {
+    align-items: center;
+    border-top: 1px solid #E3E6EC;
+    display: grid;
+    font-size: 14px;
+    gap: 16px;
+    grid-template-columns: 40px 160px 220px minmax(240px, 1fr) 130px 150px 360px;
+    padding: 12px 20px;
+    transition: background-color .15s ease;
+}
+
+.bandeja-r:hover:not(.bandeja-h) { filter: brightness(.98); }
+
+.bandeja-h {
+    background: #E8EAF0;
+    border-top: 0;
+    color: #4B5263;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .04em;
+    padding-bottom: 14px;
+    padding-top: 14px;
+    text-transform: uppercase;
+}
+
+/* Fondo de la fila según el semáforo (solo trámites En revisión) */
+.bandeja-verde { background: linear-gradient(90deg, #CFEBD8, #F3FAF5); }
+.bandeja-amarillo { background: linear-gradient(90deg, #FBE7A6, #FFF8E0); }
+.bandeja-rojo { background: linear-gradient(90deg, #F6C5BF, #FDF0EE); }
+.bandeja-neutra { background: #FFFFFF; }
+
+.bandeja input[type=checkbox] { accent-color: #003366; cursor: pointer; height: 18px; width: 18px; }
+.bandeja input[type=checkbox]:disabled { cursor: not-allowed; opacity: .4; }
+
+.bandeja-codigo { color: #003366; font-weight: 600; white-space: nowrap; }
+.bandeja-n { color: #1F2430; display: block; font-weight: 600; }
+.bandeja-titulo-celda { font-weight: 500; }
+.bandeja-t { color: #4B5263; display: block; font-size: 13px; margin-top: 2px; }
+.bandeja-fecha { font-size: 13px; }
+
+/* Estado */
+.bandeja-s {
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 10px;
+    text-align: center;
+}
+
+.bandeja-s-revision { background: #FFF1C2; color: #6B4A00; }
+.bandeja-s-aprobado { background: #DDF3E4; color: #14612F; }
+.bandeja-s-rechazado { background: #FBE3E0; color: #8E1C12; }
+.bandeja-s-modificacion { background: #FFE8D6; color: #8F3E00; }
+.bandeja-s-neutro { background: #E8EAF0; color: #2A3040; }
+
+/* Todas las columnas centradas, como en el resto de tablas (sistra.css) */
+.bandeja-r > * { text-align: center; }
+.bandeja-r > input[type=checkbox] { justify-self: center; }
+
+/* Acciones: centradas en su columna */
+.bandeja-ac { align-items: center; display: flex; gap: 10px; justify-content: center; }
+
+/* Deslizable de tres estados: el actual queda resaltado */
+.bandeja-sl {
+    background: #FFFFFF;
+    border: 1px solid #B9BFCC;
+    border-radius: 999px;
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    white-space: nowrap;
+}
+
+.bandeja-sl button {
+    background: none;
+    border: 0;
+    border-radius: 999px;
+    color: #4B5263;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    height: 32px;
+    padding: 0 12px;
+    transition: background-color .15s ease, color .15s ease;
+}
+
+.bandeja-sl button:hover:not(:disabled) { color: #1F2430; }
+.bandeja-sl button:focus-visible { outline: 3px solid #003366; outline-offset: 1px; }
+.bandeja-sl .es-actual { cursor: default; font-weight: 600; }
+.bandeja-sl .op-rechazado.es-actual { background: #B42318; color: #FFFFFF; }
+.bandeja-sl .op-modificar.es-actual { background: #F2B01E; color: #2E2100; }
+.bandeja-sl .op-aprobado.es-actual { background: #1E7D3E; color: #FFFFFF; }
+.bandeja-sl-bloqueado { opacity: .5; }
+.bandeja-sl-bloqueado button { cursor: not-allowed; }
+
+/* Sin resultados y carga */
+.bandeja-vacio { background: #FFFFFF; border-top: 1px solid #E3E6EC; color: #4B5263; padding: 60px 20px; text-align: center; }
+.bandeja-vacio-icono { background: #E8EAF0; border-radius: 50%; color: #2A3040; font-size: 16px; font-weight: 700; height: 44px; line-height: 44px; margin: 0 auto 10px; width: 44px; }
+.bandeja-vacio-texto { color: #1F2430; font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+
+.bandeja-cargando {
+    align-items: flex-start;
+    background: rgba(245, 246, 249, .85);
+    display: none;
+    gap: 10px;
+    inset: 0;
+    justify-content: center;
+    padding-top: 80px;
+    position: absolute;
+    z-index: 2;
+}
+
+.bandeja-cargando.activo { display: flex; }
+
+.bandeja-spinner {
+    animation: bandeja-giro .8s linear infinite;
+    border: 3px solid #C9CEDA;
+    border-radius: 50%;
+    border-top-color: #003366;
+    display: inline-block;
+    height: 28px;
+    width: 28px;
+}
+
+@keyframes bandeja-giro { to { transform: rotate(360deg); } }
+
+/* Pie: leyenda del semáforo y paginación */
+.bandeja-pie { align-items: center; color: #4B5263; display: flex; flex-wrap: wrap; font-size: 13px; gap: 10px; justify-content: space-between; }
+.bandeja-leyenda { margin: 0; }
+
+.bandeja-sw {
+    border: 1px solid rgba(0, 0, 0, .06);
+    border-radius: 3px;
+    display: inline-block;
+    height: 12px;
+    margin: 0 6px 0 14px;
+    vertical-align: -1px;
+    width: 28px;
+}
+
+.bandeja .pagination .page-link { color: #003366; }
+.bandeja .pagination .active .page-link { background: #AD3333; border-color: #AD3333; color: #FFFFFF; }
+
+@media (max-width: 767.98px) {
+    .bandeja { padding: 20px 16px; }
+    .bandeja-filtros { padding: 16px; }
+    .bandeja-buscar input { width: 100%; }
+}

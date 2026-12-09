@@ -1,0 +1,150 @@
+<div
+    class="modal fade"
+    id="modal-decision"
+    tabindex="-1"
+    aria-labelledby="titulo-decision"
+    aria-hidden="true"
+>
+    <div class="modal-dialog modal-dialog-centered" id="dialogo-decision">
+        <div class="modal-content">
+            <form id="form-decision" method="post">
+                {% csrf_token %}
+
+                <div class="modal-header">
+                    <h2 class="modal-title" id="titulo-decision">
+                        Evaluar informe
+                    </h2>
+                    <button
+                        type="button"
+                        class="btn-close"
+                        data-bs-dismiss="modal"
+                        aria-label="Cerrar"
+                    ></button>
+                </div>
+
+                <div class="modal-body">
+                    <p id="referencia-informe" class="sistra-modal-subtitulo mb-3"></p>
+
+                    <input
+                        type="hidden"
+                        name="fecha_actualizacion"
+                        id="version-decision"
+                    >
+
+                    <!-- Conserva el campo que valida Django y usa la bandeja. -->
+                    <div hidden>
+                        {{ form_decision.nuevo_estado }}
+                    </div>
+
+                    {# La decisión viene fija del deslizable de la fila (como en propuestas): aquí no se cambia. #}
+                    <div id="aviso-decision" class="sistra07-aviso-decision mb-3" role="status"></div>
+                    <div class="mb-3" id="grupo-rechazo" hidden>
+                        {{ form_decision.tipo_rechazo.label_tag }}
+                        {{ form_decision.tipo_rechazo }}
+                    </div>
+
+                    {# Requiere modificación: campos marcados con su observación (pedido del cliente). #}
+                    {% include 'seguimiento/_marcar_campos.html' with prefijo='inf' %}
+
+                    <div class="mb-3">
+                        <label for="{{ form_decision.observacion.id_for_label }}" class="form-label" id="etiqueta-observacion">Observación</label>
+                        {{ form_decision.observacion }}
+                    </div>
+
+                    <div class="mb-3" id="grupo-justificacion" hidden>
+                        <label for="justificacion" class="form-label">
+                            Justificación del cambio de aprobación
+                        </label>
+                        <textarea maxlength="{{ form_decision.observacion.field.max_length }}"
+                            id="justificacion"
+                            name="justificacion"
+                            class="form-control"
+                            rows="3"
+                        ></textarea>
+                    </div>
+
+                    <p class="text-secondary small">
+                        Al confirmar, la decisión quedará en el historial
+                        y se notificará al estudiante dentro de SISTRA.
+                    </p>
+
+                    <div
+                        id="error-decision"
+                        class="alert alert-danger text-break"
+                        role="alert"
+                        hidden
+                    ></div>
+                </div>
+
+                <div class="modal-footer">
+                    <button
+                        type="button"
+                        class="btn btn-secondary"
+                        data-bs-dismiss="modal"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                        id="confirmar-decision"
+                    >
+                        Confirmar decisión
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    // Cada opción del deslizable de la fila abre la ventana ya con su decisión:
+    // Aprobado (observación opcional), Requiere modificación (campos a corregir)
+    // o Rechazado (tipo de rechazo y observación obligatoria).
+    const modal = document.getElementById("modal-decision");
+    const campo = document.getElementById("id_nuevo_estado");
+    const titulo = document.getElementById("titulo-decision");
+    const aviso = document.getElementById("aviso-decision");
+    const confirmar = document.getElementById("confirmar-decision");
+
+    const decisiones = {
+        "Aprobado": {
+            titulo: "Aprobar informe",
+            aviso: "El informe pasará a Aprobado y el estudiante podrá cargarlo en la Plataforma UP.",
+            clase: "sistra07-aviso-aprobar",
+            boton: "Confirmar aprobación"
+        },
+        "Requiere modificación": {
+            titulo: "Enviar a modificación",
+            aviso: "El informe volverá al estudiante para que haga las correcciones que marques.",
+            clase: "sistra07-aviso-modificar",
+            boton: "Confirmar y avisar"
+        },
+        "Rechazado": {
+            titulo: "Rechazar informe",
+            aviso: "El trámite quedará pausado. Si fue por error, podrás reactivarlo antes de que se archive.",
+            clase: "sistra07-aviso-rechazar",
+            boton: "Confirmar rechazo"
+        }
+    };
+
+    function aplicar(decision) {
+        const datos = decisiones[decision];
+        if (!datos) return;
+        campo.value = decision;
+        titulo.textContent = datos.titulo;
+        aviso.textContent = datos.aviso;
+        aviso.className = "sistra07-aviso-decision mb-3 " + datos.clase;
+        confirmar.textContent = datos.boton;
+        confirmar.disabled = false;
+        campo.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    modal.addEventListener("show.bs.modal", evento => {
+        const decision = evento.relatedTarget?.dataset.decision;
+        // Se aplica después de los demás manejadores de apertura (que reinician el formulario).
+        setTimeout(() => aplicar(decision), 0);
+    });
+})();
+</script>

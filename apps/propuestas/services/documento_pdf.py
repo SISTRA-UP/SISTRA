@@ -1,0 +1,464 @@
+"""SISTRA-01 · Generación de documento PDF oficial de la propuesta de Trabajo Social.
+
+Genera en memoria (sin persistir en disco ni base de datos, decisión M4)
+el PDF oficial con:
+- Código, Estudiante, Carrera, Periodo académico.
+- Fechas de inicio y fin (o indicador si no están definidas).
+- Los 16 campos oficiales del formulario de Trabajo Social.
+
+Las partes comunes (estilos, encabezado, tabla de campos) quedan modularizadas
+en funciones públicas reutilizables para que puedan ser aprovechadas en otros
+documentos del sistema, tales como el informe de Trabajo Social (RG-10).
+"""
+
+from __future__ import annotations
+
+import io
+from functools import partial
+from typing import Any
+
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.pdfgen import canvas
+from reportlab.platypus import (
+    HRFlowable,
+    KeepTogether,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+from apps.parametrizacion import plantilla_universidad
+from apps.parametrizacion.formularios import campos_para_mostrar
+
+# Paleta de la plantilla de la Universidad (pedido del PO, 7/12/2026): el rojo
+# institucional en vez del azul, con la misma hoja del reporte.
+COLOR_PRIMARIO = plantilla_universidad.ROJO
+COLOR_SECUNDARIO = plantilla_universidad.GRIS
+COLOR_FONDO_CABECERA = plantilla_universidad.FONDO_SUAVE
+COLOR_FONDO_ALT = colors.HexColor("#FAFAFA")
+COLOR_BORDE = plantilla_universidad.LINEA
+COLOR_TEXTO = plantilla_universidad.TEXTO
+ANCHO = plantilla_universidad.ANCHO_UTIL
+
+
+# ---------------------------------------------------------------------------
+# Escape y saneamiento de textos
+# ---------------------------------------------------------------------------
+def _texto_seguro(texto: Any) -> str:
+    """Sanea y escapa texto para evitar errores de sintaxis XML en ReportLab Paragraph.
+
+    Reemplaza caracteres especiales (&, <, >, ", ') por sus entidades XML correspondientes,
+    permitiendo que caracteres como '<b>' o '&' introducidos por el usuario se impriman
+    literalmente en el documento final. También preserva saltos de línea sustituyendo \\n
+    por <br/>.
+    """
+    if texto is None:
+        return ""
+    s = str(texto)
+    # Escapar ampersand primero para no re-escapar entidades
+    s = s.replace("&", "&amp;")
+    s = s.replace("<", "&lt;")
+    s = s.replace(">", "&gt;")
+    s = s.replace('"', "&quot;")
+    s = s.replace("'", "&#39;")
+    s = s.replace("\r\n", "<br/>").replace("\n", "<br/>")
+    return s
+
+
+def _formatear_fecha(fecha: Any) -> str:
+    """Formatea fechas de manera segura tolerando None o cadenas."""
+    if not fecha:
+        return "No definida"
+    if hasattr(fecha, "strftime"):
+        return fecha.strftime("%d/%m/%Y")
+    return str(fecha)
+
+
+def _obtener_nombre_estudiante(propuesta: Any) -> str:
+    """Obtiene el nombre completo del estudiante desde la relación con ProcesoTrabajoSocial."""
+    proceso = getattr(propuesta, "proceso", None)
+    ec = getattr(proceso, "estudiante_carrera", None) if proceso is not None else None
+    est = getattr(ec, "estudiante", None) if ec is not None else None
+    usuario = getattr(est, "usuario", None) if est is not None else None
+    nombre = getattr(usuario, "nombre", None) if usuario is not None else None
+    if isinstance(nombre, str) and nombre.strip():
+        return nombre.strip()
+    return "No asignado"
+
+
+def _obtener_nombre_carrera(propuesta: Any) -> str:
+    """Obtiene el nombre de la carrera desde la relación con ProcesoTrabajoSocial."""
+    proceso = getattr(propuesta, "proceso", None)
+    ec = getattr(proceso, "estudiante_carrera", None) if proceso is not None else None
+    carrera = getattr(ec, "carrera", None) if ec is not None else None
+    nombre = getattr(carrera, "nombre", None) if carrera is not None else None
+    if isinstance(nombre, str) and nombre.strip():
+        return nombre.strip()
+    return "No asignada"
+
+
+def _obtener_nombre_periodo(propuesta: Any) -> str:
+    """Obtiene el nombre del periodo académico asociado a la propuesta."""
+    periodo = getattr(propuesta, "periodo_academico", None)
+    nombre = getattr(periodo, "nombre", None) if periodo is not None else None
+    if isinstance(nombre, str) and nombre.strip():
+        return nombre.strip()
+    return "No asignado"
+
+
+# ---------------------------------------------------------------------------
+# Partes comunes reutilizables (para Propuesta y para Informe RG-10)
+# ---------------------------------------------------------------------------
+def obtener_estilos_pdf() -> dict[str, ParagraphStyle]:
+    """Genera y retorna un diccionario de estilos tipográficos para los documentos PDF."""
+    estilos_base = getSampleStyleSheet()
+
+    estilos: dict[str, ParagraphStyle] = {
+        "Titulo": ParagraphStyle(
+            "SistraTitulo",
+            parent=estilos_base["Heading1"],
+            fontName="Helvetica-Bold",
+            fontSize=16,
+            leading=20,
+            textColor=COLOR_PRIMARIO,
+            alignment=1,  # Centrado
+            spaceAfter=4,
+        ),
+        "Subtitulo": ParagraphStyle(
+            "SistraSubtitulo",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica",
+            fontSize=10,
+            leading=13,
+            textColor=COLOR_SECUNDARIO,
+            alignment=1,
+            spaceAfter=12,
+        ),
+        "Seccion": ParagraphStyle(
+            "SistraSeccion",
+            parent=estilos_base["Heading2"],
+            fontName="Helvetica-Bold",
+            fontSize=11,
+            leading=14,
+            textColor=COLOR_PRIMARIO,
+            spaceBefore=8,
+            spaceAfter=6,
+        ),
+        "MetaEtiqueta": ParagraphStyle(
+            "SistraMetaEtiqueta",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8.5,
+            leading=11,
+            textColor=COLOR_PRIMARIO,
+        ),
+        "MetaValor": ParagraphStyle(
+            "SistraMetaValor",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica",
+            fontSize=8.5,
+            leading=11,
+            textColor=COLOR_TEXTO,
+        ),
+        "CampoTitulo": ParagraphStyle(
+            "SistraCampoTitulo",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=9,
+            leading=12,
+            textColor=COLOR_PRIMARIO,
+        ),
+        "CampoContenido": ParagraphStyle(
+            "SistraCampoContenido",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica",
+            fontSize=8.5,
+            leading=12,
+            textColor=COLOR_TEXTO,
+        ),
+        "TablaHeader": ParagraphStyle(
+            "SistraTablaHeader",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica-Bold",
+            fontSize=8.5,
+            leading=11,
+            textColor=colors.white,
+            alignment=1,
+        ),
+        "TablaCelda": ParagraphStyle(
+            "SistraTablaCelda",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica",
+            fontSize=8,
+            leading=10,
+            textColor=COLOR_TEXTO,
+        ),
+        "TablaCeldaCentro": ParagraphStyle(
+            "SistraTablaCeldaCentro",
+            parent=estilos_base["Normal"],
+            fontName="Helvetica",
+            fontSize=8,
+            leading=10,
+            textColor=COLOR_TEXTO,
+            alignment=1,
+        ),
+    }
+
+    return estilos
+
+
+def construir_encabezado_pdf(
+    titulo: str,
+    subtitulo: str,
+    metadatos: list[tuple[str, str]],
+    estilos: dict[str, ParagraphStyle] | None = None,
+) -> list[Any]:
+    """Construye los flowables del encabezado del documento y la tabla de metadatos.
+
+    Args:
+        titulo: Título principal (p.ej. 'PROPUESTA DE TRABAJO SOCIAL').
+        subtitulo: Subtítulo o texto institucional.
+        metadatos: Pares de (Etiqueta, Valor) informativos (código, estudiante, carrera, etc.).
+        estilos: Diccionario de ParagraphStyle (opcional, usa obtener_estilos_pdf() por defecto).
+
+    Returns:
+        Lista de Flowables listos para agregar a la historia de ReportLab.
+    """
+    if estilos is None:
+        estilos = obtener_estilos_pdf()
+
+    elementos: list[Any] = []
+    elementos.append(Paragraph(_texto_seguro(titulo), estilos["Titulo"]))
+    elementos.append(Paragraph(_texto_seguro(subtitulo), estilos["Subtitulo"]))
+    elementos.append(
+        HRFlowable(
+            width="100%",
+            thickness=1.5,
+            color=COLOR_PRIMARIO,
+            spaceBefore=0,
+            spaceAfter=8,
+        )
+    )
+
+    if metadatos:
+        filas_tabla: list[list[Any]] = []
+        # Agrupar metadatos en pares de 2 columnas (Etiqueta 1, Valor 1, Etiqueta 2, Valor 2)
+        for i in range(0, len(metadatos), 2):
+            par1 = metadatos[i]
+            par2 = metadatos[i + 1] if i + 1 < len(metadatos) else ("", "")
+
+            celda_lbl1 = Paragraph(f"<b>{_texto_seguro(par1[0])}:</b>", estilos["MetaEtiqueta"]) if par1[0] else ""
+            celda_val1 = Paragraph(_texto_seguro(par1[1]), estilos["MetaValor"]) if par1[0] else ""
+
+            celda_lbl2 = Paragraph(f"<b>{_texto_seguro(par2[0])}:</b>", estilos["MetaEtiqueta"]) if par2[0] else ""
+            celda_val2 = Paragraph(_texto_seguro(par2[1]), estilos["MetaValor"]) if par2[0] else ""
+
+            filas_tabla.append([celda_lbl1, celda_val1, celda_lbl2, celda_val2])
+
+        # Ancho útil de la plantilla, repartido 1 : 2 : 1 : 2.
+        tabla_meta = Table(filas_tabla, colWidths=[ANCHO / 6, ANCHO / 3, ANCHO / 6, ANCHO / 3])
+        tabla_meta.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("BACKGROUND", (0, 0), (-1, -1), COLOR_FONDO_ALT),
+                    ("BOX", (0, 0), (-1, -1), 0.5, COLOR_BORDE),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, COLOR_BORDE),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        elementos.append(tabla_meta)
+        elementos.append(Spacer(1, 10))
+
+    return elementos
+
+
+def construir_tabla_campos(
+    campos: list[tuple[str, str]],
+    estilos: dict[str, ParagraphStyle] | None = None,
+) -> list[Any]:
+    """Construye los bloques visuales para la lista de campos (Etiqueta, Valor).
+
+    Cada campo se presenta como una tarjeta compacta con una franja de encabezado
+    con el nombre del campo y el bloque de contenido debajo. Si el valor está vacío,
+    se muestra un guion largo (—).
+    """
+    if estilos is None:
+        estilos = obtener_estilos_pdf()
+
+    elementos: list[Any] = []
+
+    for etiqueta, valor in campos:
+        contenido = (str(valor).strip() if valor is not None else "") or "—"
+        encabezado = Table(
+            [[Paragraph(f"<b>{_texto_seguro(etiqueta)}</b>", estilos["CampoTitulo"])]],
+            colWidths=[ANCHO],
+        )
+        encabezado.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), COLOR_FONDO_CABECERA),
+                    ("BOX", (0, 0), (-1, -1), 0.5, COLOR_BORDE),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
+        # El contenido va como párrafo suelto, no dentro de la tabla:
+        # así puede seguir en la página siguiente si el texto es largo.
+        cuerpo = Paragraph(_texto_seguro(contenido), estilos["CampoContenido"])
+        bloque = [encabezado, Spacer(1, 4), cuerpo, Spacer(1, 8)]
+        _, alto = cuerpo.wrap(ANCHO, 10_000)
+        if alto < 250:
+            # Un campo corto no se parte entre dos páginas.
+            elementos.append(KeepTogether(bloque))
+        else:
+            # Uno largo empieza donde va y sigue en la página siguiente.
+            elementos.extend(bloque)
+
+    return elementos
+
+
+# ---------------------------------------------------------------------------
+# Canvas con numeración de páginas y pie institucional
+# ---------------------------------------------------------------------------
+class _CanvasConNumeracion(canvas.Canvas):
+    """Canvas de ReportLab que calcula el número total de páginas en dos pasadas."""
+
+    def __init__(
+        self,
+        *args: Any,
+        pie_texto: str = "SISTRA · Universidad de Pamplona",
+        paginas_extra: int = 0,
+        **kwargs: Any,
+    ) -> None:
+        super().__init__(*args, **kwargs)
+        self._pie_texto = pie_texto
+        self._paginas_extra = paginas_extra
+        self._saved_page_states: list[dict[str, Any]] = []
+
+    def showPage(self) -> None:
+        self._saved_page_states.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self) -> None:
+        num_paginas = len(self._saved_page_states)
+        for estado in self._saved_page_states:
+            self.__dict__.update(estado)
+            self._dibujar_pie(num_paginas + self._paginas_extra)
+            super().showPage()
+        super().save()
+
+    def _dibujar_pie(self, total_paginas: int) -> None:
+        # Logos arriba, sellos y lema abajo (plantilla de la Universidad).
+        plantilla_universidad.dibujar(self, f"Página {self._pageNumber} de {total_paginas}")
+
+
+def construir_documento_pdf(
+    historia: list[Any],
+    pie_texto: str = "SISTRA · Universidad de Pamplona",
+    paginas_extra: int = 0,
+) -> bytes:
+    """Crea el documento PDF tamaño carta con márgenes estándar y numeración de páginas.
+
+    Función común reutilizable para Propuesta e Informe de Trabajo Social (RG-10).
+
+    Args:
+        historia: Lista de Flowables de ReportLab que componen el cuerpo del documento.
+        paginas_extra: Hojas que se pegarán después (anexos), para que el pie diga
+            «Página x de y» contando también esas hojas.
+        pie_texto: Se conserva por compatibilidad; desde el 7/12/2026 el pie es el de
+            la plantilla de la Universidad (sellos, lema y «Página x de y»).
+
+    Returns:
+        bytes: Contenido binario del documento PDF generado en memoria.
+    """
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=letter,
+        leftMargin=plantilla_universidad.MARGEN_IZQUIERDO,
+        rightMargin=plantilla_universidad.MARGEN_DERECHO,
+        topMargin=plantilla_universidad.MARGEN_SUPERIOR,
+        bottomMargin=plantilla_universidad.MARGEN_INFERIOR,
+    )
+    doc.build(
+        historia,
+        canvasmaker=partial(
+            _CanvasConNumeracion, pie_texto=pie_texto, paginas_extra=paginas_extra
+        ),
+    )
+    pdf_bytes = buffer.getvalue()
+    buffer.close()
+    return pdf_bytes
+
+
+# ---------------------------------------------------------------------------
+# Función principal de generación
+# ---------------------------------------------------------------------------
+def generar_pdf_propuesta(propuesta: Any) -> bytes:
+    """Genera los bytes del documento PDF oficial para una propuesta de Trabajo Social.
+
+    Incluye:
+    - Código oficial de la propuesta.
+    - Datos del estudiante, carrera y periodo académico.
+    - Fechas de inicio y fin (o 'No definida' si están en blanco).
+    - Los 16 campos oficiales del formulario de la propuesta.
+
+    El PDF se genera en memoria al vuelo y nunca se guarda en disco ni en base
+    de datos (decisión arquitectónica M4).
+
+    Args:
+        propuesta: Instancia de Propuesta con sus atributos y relaciones.
+
+    Returns:
+        bytes: Contenido binario del documento PDF generado.
+    """
+    estilos = obtener_estilos_pdf()
+    historia: list[Any] = []
+
+    # 1. Metadatos del encabezado
+    codigo = getattr(propuesta, "codigo", "") or "Sin código"
+    estudiante = _obtener_nombre_estudiante(propuesta)
+    carrera = _obtener_nombre_carrera(propuesta)
+    periodo = _obtener_nombre_periodo(propuesta)
+
+    metadatos = [
+        ("Código", codigo),
+        ("Estudiante", estudiante),
+        ("Carrera", carrera),
+        ("Periodo académico", periodo),
+    ]
+
+    historia.extend(
+        construir_encabezado_pdf(
+            titulo="PROPUESTA DE TRABAJO SOCIAL",
+            subtitulo="Sistema de Seguimiento y Trámites de Trabajo Social (SISTRA)",
+            metadatos=metadatos,
+            estilos=estilos,
+        )
+    )
+
+    # 2. Los campos activos de Formularios › Propuesta, en su orden (D4)
+    campos_extraidos = [
+        (campo["etiqueta"], campo["valor"]) for campo in campos_para_mostrar(propuesta, "propuesta")
+    ]
+
+    historia.append(Paragraph("DETALLE DE LA PROPUESTA", estilos["Seccion"]))
+    historia.extend(construir_tabla_campos(campos_extraidos, estilos=estilos))
+
+    # 3. Compilar documento en memoria
+    return construir_documento_pdf(
+        historia,
+        pie_texto="SISTRA · Universidad de Pamplona — Propuesta de Trabajo Social",
+    )

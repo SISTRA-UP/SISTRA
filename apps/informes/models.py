@@ -38,6 +38,8 @@ class Informe(models.Model):
     resultados = models.TextField(blank=True)
     conclusiones = models.TextField(blank=True)
     recomendaciones = models.TextField(blank=True)
+    # D4: respuestas de los campos que agregue el ADMO, por su clave.
+    datos_extra = models.JSONField(default=dict, blank=True)
     estado = models.CharField(
         max_length=30, choices=EstadoTramite, default=EstadoTramite.BORRADOR
     )

@@ -1,0 +1,89 @@
+{% extends 'parametrizacion/parametrizacion/_pagina.html' %}
+
+{% block titulo %}Periodo · Parametrización · SISTRA-UP{% endblock %}
+
+{% block principal %}
+<p class="sis-eyebrow">Parametrización · SISTRA-11</p>
+<h1 class="sis-titulo">
+    {% if periodo %}Editar periodo {{ periodo.nombre }}{% else %}Nuevo periodo{% endif %}
+</h1>
+<p class="sis-sub">Todas las fechas son obligatorias.</p>
+
+<section class="sis-card">
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">
+            {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="row g-3">
+            {% for campo in form %}
+            {% if campo.name != 'alcance' and campo.name != 'carreras' %}
+            <div class="col-md-6">
+                <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">
+                    {{ campo.label }}<span class="text-danger" aria-hidden="true"> *</span>
+                </label>
+                {{ campo }}
+                {% if campo.help_text %}
+                <div class="form-text">{{ campo.help_text }}</div>
+                {% endif %}
+                {% for error in campo.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            {% endfor %}
+        </div>
+
+        {# D6: cada periodo dice a qué carreras aplica. #}
+        <fieldset class="mt-4" id="periodo-alcance">
+            <legend class="form-label fw-semibold fs-6">
+                {{ form.alcance.label }}<span class="text-danger" aria-hidden="true"> *</span>
+            </legend>
+            {% for opcion in form.alcance %}
+            <div class="form-check form-check-inline">
+                {{ opcion.tag }}
+                <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+            </div>
+            {% endfor %}
+            <div class="row g-2 mt-1" id="periodo-carreras">
+                {% for opcion in form.carreras %}
+                <div class="col-sm-6 col-lg-4">
+                    <div class="form-check">
+                        {{ opcion.tag }}
+                        <label class="form-check-label" for="{{ opcion.id_for_label }}">{{ opcion.choice_label }}</label>
+                    </div>
+                </div>
+                {% empty %}
+                <p class="form-text mb-0">No hay carreras activas.</p>
+                {% endfor %}
+            </div>
+            {% for error in form.carreras.errors %}
+            <div class="invalid-feedback d-block">{{ error }}</div>
+            {% endfor %}
+        </fieldset>
+
+        <div class="d-flex justify-content-end gap-2 mt-4">
+            <a class="btn btn-outline-secondary" href="{% url 'parametrizacion:periodos' %}">Cancelar</a>
+            <button type="submit" class="btn btn-primary">Guardar periodo</button>
+        </div>
+    </form>
+</section>
+<script>
+    // Con «Todas las carreras» las casillas no se usan: se deshabilitan.
+    (function () {
+        var radios = document.querySelectorAll('#periodo-alcance input[name="alcance"]');
+        var casillas = document.querySelectorAll('#periodo-carreras input[name="carreras"]');
+        function actualizar() {
+            var todas = document.querySelector('#periodo-alcance input[name="alcance"]:checked');
+            var deshabilitar = !todas || todas.value === 'todas';
+            casillas.forEach(function (casilla) { casilla.disabled = deshabilitar; });
+        }
+        radios.forEach(function (radio) { radio.addEventListener('change', actualizar); });
+        actualizar();
+    })();
+</script>
+{% endblock %}

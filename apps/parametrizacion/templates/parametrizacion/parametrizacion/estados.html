@@ -1,0 +1,137 @@
+{% extends 'parametrizacion/parametrizacion/_pagina.html' %}
+
+{% block titulo %}Estados del proceso · Parametrización · SISTRA-UP{% endblock %}
+
+{% block principal %}
+<p class="sis-eyebrow">Parametrización · SISTRA-11</p>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-3 mb-4">
+    <div>
+        <h1 class="sis-titulo">Estados del proceso</h1>
+        <p class="sis-sub mb-0">Tipos de rechazo que el Director escoge al rechazar. La propuesta y el informe tienen cada uno su lista.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoRechazo">
+            + Nuevo tipo de rechazo
+        </button>
+    </div>
+</div>
+
+<!-- Tipos de rechazo -->
+<section class="sis-card" aria-labelledby="titulo-rechazos">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h2 id="titulo-rechazos" class="h5 mb-1">Tipos de rechazo de {{ tramite|lower }}</h2>
+            <p class="text-muted small mb-0">Las causales que el Director escoge al rechazar {% if tramite == 'Informe' %}un informe{% else %}una propuesta{% endif %}. Salen en los reportes.</p>
+        </div>
+        {% comment %}Pedido del PO (7/12/2026): un desplegable elige qué lista se ve y se edita.{% endcomment %}
+        <form method="get" class="d-flex align-items-center gap-2" id="formTramiteRechazo">
+            <label for="tramiteRechazo" class="form-label mb-0 small fw-semibold text-nowrap">Lista de</label>
+            <select id="tramiteRechazo" name="tramite" class="form-select form-select-sm" onchange="this.form.submit()">
+                {% for valor, nombre in tramites %}
+                <option value="{{ valor }}"{% if valor == tramite %} selected{% endif %}>{{ nombre }}</option>
+                {% endfor %}
+            </select>
+            <noscript><button type="submit" class="btn btn-sm btn-outline-secondary">Ver</button></noscript>
+        </form>
+    </div>
+    <p class="small text-muted mb-2">{{ tipos_rechazo|length }} tipo{{ tipos_rechazo|length|pluralize }} registrado{{ tipos_rechazo|length|pluralize }}.</p>
+
+    {% if tipos_rechazo %}
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col" class="sis-col-order">Orden</th>
+                    <th scope="col">Motivo o causal</th>
+                    <th scope="col">Descripción</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="text-end sis-col-actions">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for tipo in tipos_rechazo %}
+                <tr>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="subir">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Subir {{ tipo.nombre }}"{% if forloop.first %} disabled{% endif %}>&uarr;</button>
+                            </form>
+                            <form method="post" action="{% url 'parametrizacion:rechazo_mover' tipo.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="bajar">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Bajar {{ tipo.nombre }}"{% if forloop.last %} disabled{% endif %}>&darr;</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="fw-semibold">{{ tipo.nombre }}</td>
+                    <td class="text-muted small">{{ tipo.descripcion|default:"—" }}</td>
+                    <td>
+                        {% if tipo.estado == 'Activo' %}
+                        <span class="badge bg-success">Activo</span>
+                        {% else %}
+                        <span class="badge bg-secondary">Inactivo</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">
+                        <div class="sis-acciones" role="group" aria-label="Acciones">
+                            <a class="btn btn-sm btn-outline-secondary"
+                               href="{% url 'parametrizacion:rechazo_editar' tipo.pk %}">
+                                Editar
+                            </a>
+                            <form method="post" action="{% url 'parametrizacion:rechazo_eliminar' tipo.pk %}"
+                                  data-confirmar="¿Eliminar el tipo de rechazo {{ tipo.nombre }}?"
+                                  data-confirmar-titulo="Eliminar tipo de rechazo" data-confirmar-boton="Sí, eliminar">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    Eliminar
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-light border mb-0 text-center py-4">
+        <p class="text-muted mb-2">No hay tipos de rechazo configurados.</p>
+        <button class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#modalNuevoRechazo">
+            Registrar motivo de rechazo
+        </button>
+    </div>
+    {% endif %}
+</section>
+
+<!-- Modal: Nuevo Tipo de Rechazo -->
+<div class="modal fade" id="modalNuevoRechazo" tabindex="-1" aria-labelledby="tituloModalRechazo" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'parametrizacion:rechazo_nuevo' %}" class="modal-content">
+            {% csrf_token %}
+            <input type="hidden" name="tramite" value="{{ tramite }}">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tituloModalRechazo">Nuevo tipo de rechazo de {{ tramite|lower }}</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form_rechazo.nombre.id_for_label }}">{{ form_rechazo.nombre.label }} *</label>
+                    {{ form_rechazo.nombre }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form_rechazo.descripcion.id_for_label }}">{{ form_rechazo.descripcion.label }}</label>
+                    {{ form_rechazo.descripcion }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="{{ form_rechazo.estado.id_for_label }}">{{ form_rechazo.estado.label }}</label>
+                    {{ form_rechazo.estado }}
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-primary">Crear tipo de rechazo</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

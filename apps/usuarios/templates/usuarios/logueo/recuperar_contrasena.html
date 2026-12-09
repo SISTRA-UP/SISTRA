@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block titulo %}Recuperar contraseña · SISTRA-UP{% endblock %}
+
+{% block css %}
+<link rel="stylesheet" href="{% static 'usuarios/css/acceso.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="acceso">
+    {% include 'usuarios/logueo/_portada.html' %}
+
+    <section class="formulario-acceso" aria-labelledby="titulo-recuperacion">
+        <form method="post" action="{% url 'usuarios:recuperar_contrasena' %}" class="caja" novalidate>
+            {% csrf_token %}
+            <div>
+                <p class="eyebrow">Acceso institucional</p>
+                <h2 id="titulo-recuperacion">Recupera tu acceso</h2>
+            </div>
+            <p class="intro">Escribe el correo institucional con el que te registraron. Si la cuenta está habilitada, enviaremos una contraseña temporal a ese correo.</p>
+
+            {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">{{ form.non_field_errors.0 }}</div>
+            {% endif %}
+
+            <div class="campo">
+                <label for="{{ form.correo.id_for_label }}">{{ form.correo.label }}</label>
+                {{ form.correo }}
+                {% if form.correo.errors %}
+                <span class="error-campo" role="alert">{{ form.correo.errors.0 }}</span>
+                {% else %}
+                <span class="ayuda">Debe terminar en @unipamplona.edu.co.</span>
+                {% endif %}
+            </div>
+            <button class="btn-principal login-button" type="submit">Enviar</button>
+            <a class="enlace" href="{% url 'usuarios:login' %}">Volver al ingreso</a>
+        </form>
+        <div class="pie-acceso"><strong>Universidad de Pamplona</strong>Km 1 vía Bucaramanga, Ciudad Universitaria, Pamplona, Norte de Santander</div>
+    </section>
+</div>
+{% endblock %}
+
+{% block js %}
+<script src="{% static 'usuarios/js/acceso.js' %}"></script>
+{% endblock %}

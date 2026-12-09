@@ -38,6 +38,10 @@ ALLOWED_HOSTS = lista_de_entorno('DJANGO_ALLOWED_HOSTS')
 
 CSRF_TRUSTED_ORIGINS = lista_de_entorno('DJANGO_CSRF_TRUSTED_ORIGINS')
 
+# H-07: dirección de SISTRA para los correos (p. ej. https://sistra.ejemplo.edu.co).
+# Si no se define, se usa el primer origen https de DJANGO_CSRF_TRUSTED_ORIGINS.
+SISTRA_URL = os.environ.get('SISTRA_URL', '').strip()
+
 
 # Application definition
 
@@ -66,10 +70,13 @@ AUTH_USER_MODEL = 'usuarios.Usuario'
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
-    'django.contrib.sessions.middleware.SessionMiddleware',
+    'apps.usuarios.middleware.SesionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'apps.usuarios.middleware.RenovarMarcadorSesionMiddleware',
+    'apps.usuarios.middleware.CambioObligatorioContrasenaMiddleware',
+    'apps.dashboard.middleware.RevisarSemaforoMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -86,6 +93,8 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'apps.seguimiento.context_processors.notificaciones',
+                'apps.personas.context_processors.carreras_del_estudiante',
             ],
         },
     },
@@ -189,7 +198,22 @@ MEDIA_ROOT = BASE_DIR / 'documentos'
 
 SESSION_COOKIE_AGE = 10 * 60  # segundos
 
+# R4: cookie aparte que dice «hubo sesión» para mostrar MSG-13-06 y auditar la
+# sesión vencida. Dura mucho más que la sesión para reconocerla aunque la persona
+# vuelva horas después (portátil cerrado); se borra al usarla y al cerrar sesión.
+SESSION_ACTIVITY_COOKIE_NAME = 'sistra_hubo_sesion'
+SESSION_ACTIVITY_COOKIE_AGE = 30 * 24 * 60 * 60  # 30 días
+
 SESSION_SAVE_EVERY_REQUEST = True
+LOGIN_URL = 'usuarios:login'
+
+
+# Correo institucional usado solo para enviar contraseñas temporales.
+# En desarrollo el backend de consola permite probar el flujo sin credenciales;
+# en producción SMTP debe configurarse mediante variables de entorno.
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL', 'SISTRA-UP <no-responder@unipamplona.edu.co>'
+)
 
 
 # Seguridad en producción
@@ -200,14 +224,44 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
-    # SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    # Traefik (Dokploy) recibe el HTTPS y reenvía la petición por HTTP;
+    # esta cabecera le indica a Django que la conexión original era segura.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
-
+# Django 6.1 configura el correo a través de MAILERS (no EMAIL_BACKEND/EMAIL_HOST).
+SMTP_USE_SSL = os.environ.get('EMAIL_USE_SSL', 'False').lower() == 'true'
+SMTP_USE_TLS = os.environ.get(
+    'EMAIL_USE_TLS', 'False' if SMTP_USE_SSL else 'True'
+).lower() == 'true'
+SMTP_OPTIONS = {
+    'host': os.environ.get('EMAIL_HOST', 'localhost'),
+    'port': int(os.environ.get('EMAIL_PORT', '587')),
+    'username': os.environ.get('EMAIL_HOST_USER', ''),
+    'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
+    'use_tls': SMTP_USE_TLS,
+    'use_ssl': SMTP_USE_SSL,
+}
 MAILERS = {
     'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        'BACKEND': (
+            'django.core.mail.backends.console.EmailBackend'
+            if DEBUG
+            else 'django.core.mail.backends.smtp.EmailBackend'
+        ),
+        **({'OPTIONS': SMTP_OPTIONS} if not DEBUG else {}),
+    },
+}
+
+
+# Registro en consola: Dokploy muestra la salida del contenedor en la pestaña Logs.
+# Sin esto, con DEBUG=False los errores 500 no aparecen en ningún lado.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'root': {'handlers': ['console'], 'level': 'INFO'},
+    'loggers': {
+        'django': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
     },
 }

@@ -1,0 +1,804 @@
+/* ==========================================================================
+   SISTRA-UP — Guía de diseño institucional (R10)
+   Stack: Bootstrap 5.3 + CSS nativo sin dependencias externas
+   ========================================================================== */
+
+:root {
+  /* Paleta institucional */
+  --sistra-rojo: #AD3333;
+  --sistra-rojo-hover: #8F2828;
+  --sistra-rojo-suave: #FBE3E0;
+  --sistra-azul: #003366;
+
+  /* Superficies, bordes y texto */
+  --sistra-fondo: #F5F6F9;
+  --sistra-superficie: #FFFFFF;
+  --sistra-borde: #E3E6EC;
+  --sistra-borde-campo: #B9BFCC;
+  --sistra-texto: #1F2430;
+  --sistra-texto-suave: #4B5263;
+  --sistra-gris: #E8EAF0;
+  --sistra-gris-texto: #2A3040;
+
+  /* Estados y semáforo */
+  --sistra-verde-bg: #E3F5EA;
+  --sistra-verde-txt: #145A32;
+  --sistra-amarillo-bg: #FEF5D9;
+  --sistra-amarillo-txt: #7A5400;
+  --sistra-naranja-bg: #FDE8D7;
+  --sistra-naranja-txt: #8A3B08;
+
+  /* Geometría y layout */
+  --sistra-sidebar-width: 260px;
+  --sistra-topbar-height: 64px;
+  --sistra-radius-card: 12px;
+  --sistra-radius-btn: 8px;
+  --sistra-radius-field: 6px;
+  --sistra-radius-pill: 999px;
+}
+
+/* Base y prevención de desbordamiento horizontal (móvil 390px) */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--sistra-fondo, #F5F6F9);
+  color: var(--sistra-texto, #1F2430);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Jerarquía tipográfica */
+.sistra-page-title {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--sistra-texto, #1F2430);
+  margin: 0;
+}
+
+.sistra-section-title {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--sistra-texto, #1F2430);
+}
+
+.sistra-kpi-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--sistra-texto, #1F2430);
+}
+
+.sistra-text-secondary {
+  font-size: 13.5px;
+  color: var(--sistra-texto-suave, #4B5263);
+}
+
+.sistra-label-caps {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sistra-texto-suave, #4B5263);
+}
+
+/* Franja superior institucional */
+.sistra-topbar {
+  min-height: var(--sistra-topbar-height, 64px);
+  background-color: var(--sistra-rojo, #AD3333);
+  color: #FFFFFF;
+  border-bottom: 1px solid var(--sistra-rojo-hover, #8F2828);
+  z-index: 1030;
+}
+
+.sistra-topbar__toggle {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--sistra-radius-btn, 8px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background-color: transparent;
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.sistra-topbar__toggle:hover,
+.sistra-topbar__toggle:focus-visible {
+  background-color: var(--sistra-rojo-hover, #8F2828);
+  color: #FFFFFF;
+}
+
+.sistra-topbar__logo {
+  height: 36px;
+  width: auto;
+  object-fit: contain;
+}
+
+.sistra-topbar__title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+
+.sistra-topbar__btn {
+  min-height: 44px;
+  border-radius: var(--sistra-radius-btn, 8px);
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sistra-topbar__btn--ghost {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+.sistra-topbar__btn--ghost:hover,
+.sistra-topbar__btn--ghost:focus-visible {
+  background-color: var(--sistra-rojo-hover, #8F2828);
+  color: #FFFFFF;
+}
+
+.sistra-topbar__btn--logout {
+  background-color: #FFFFFF;
+  border: 1px solid #FFFFFF;
+  color: var(--sistra-rojo, #AD3333);
+}
+
+.sistra-topbar__btn--logout:hover,
+.sistra-topbar__btn--logout:focus-visible {
+  background-color: var(--sistra-rojo-suave, #FBE3E0);
+  border-color: var(--sistra-rojo-suave, #FBE3E0);
+  color: var(--sistra-rojo-hover, #8F2828);
+}
+
+/* Contador de la barra cuando hay notificaciones sin leer */
+.sistra-notif-count {
+  background-color: #FFFFFF;
+  color: var(--sistra-rojo, #AD3333);
+}
+
+/* Nombres técnicos (columnas del CSV, claves): etiqueta gris, no el fucsia de Bootstrap */
+code {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+/* ==========================================================================
+   Ventanas emergentes (modales): un solo diseño para estudiante, director y
+   administrador. Cabecera con título, cuerpo, y pie con «Cancelar» (gris) a
+   la izquierda de la acción principal (rojo institucional).
+   Las páginas no deben redefinir estos colores.
+   ========================================================================== */
+.modal .modal-content {
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-card, 12px);
+  box-shadow: 0 16px 40px rgba(31, 36, 48, 0.18);
+  color: var(--sistra-texto, #1F2430);
+  overflow: hidden;
+}
+
+.modal .modal-header {
+  align-items: flex-start;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
+}
+
+.modal .modal-title {
+  margin: 0;
+  color: var(--sistra-texto, #1F2430);
+  font-family: inherit;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+
+.modal .sistra-modal-subtitulo {
+  display: block;
+  margin-top: 4px;
+  color: var(--sistra-texto-suave, #4B5263);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.modal .modal-body {
+  padding: 20px 24px;
+  font-size: 15px;
+}
+
+.modal .modal-footer {
+  gap: 8px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--sistra-borde, #E3E6EC);
+}
+
+.modal .modal-footer > * {
+  margin: 0;
+}
+
+/* Resumen del registro sobre el que se confirma (código, título…) */
+.sistra-modal-resumen {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-btn, 8px);
+  background: var(--sistra-fondo, #F5F6F9);
+  font-weight: 600;
+}
+
+/* Botones de las ventanas. También toman este aspecto los de Bootstrap del pie. */
+.sistra-btn-confirmar,
+.sistra-btn-cancelar,
+.modal .modal-footer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 20px;
+  border: 1px solid transparent;
+  border-radius: var(--sistra-radius-btn, 8px);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.sistra-btn-confirmar,
+.modal .modal-footer :is(.btn-primary, .btn-danger, .btn-success, .btn-warning) {
+  border-color: var(--sistra-rojo, #AD3333);
+  background: var(--sistra-rojo, #AD3333);
+  color: #FFFFFF;
+}
+
+.sistra-btn-confirmar:hover:not(:disabled),
+.sistra-btn-confirmar:focus-visible,
+.modal .modal-footer :is(.btn-primary, .btn-danger, .btn-success, .btn-warning):hover:not(:disabled) {
+  border-color: var(--sistra-rojo-hover, #8F2828);
+  background: var(--sistra-rojo-hover, #8F2828);
+  color: #FFFFFF;
+}
+
+.sistra-btn-cancelar,
+.modal .modal-footer :is(.btn-secondary, .btn-outline-secondary, .btn-light) {
+  border-color: var(--sistra-gris, #E8EAF0);
+  background: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+}
+
+.sistra-btn-cancelar:hover:not(:disabled),
+.sistra-btn-cancelar:focus-visible,
+.modal .modal-footer :is(.btn-secondary, .btn-outline-secondary, .btn-light):hover:not(:disabled) {
+  border-color: var(--sistra-borde-campo, #B9BFCC);
+  background: #DDE1E9;
+  color: var(--sistra-gris-texto, #2A3040);
+}
+
+/* Acciones secundarias del pie (Ver PDF, Descargar): contorno rojo */
+.modal .modal-footer :is(.btn-outline-primary, .btn-outline-danger) {
+  border-color: var(--sistra-rojo, #AD3333);
+  background: #FFFFFF;
+  color: var(--sistra-rojo, #AD3333);
+}
+
+.modal .modal-footer :is(.btn-outline-primary, .btn-outline-danger):hover {
+  background: var(--sistra-rojo-suave, #FBE3E0);
+  color: var(--sistra-rojo-hover, #8F2828);
+}
+
+.sistra-btn-confirmar:disabled,
+.sistra-btn-cancelar:disabled,
+.modal .modal-footer .btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.sistra-btn-confirmar:focus-visible,
+.sistra-btn-cancelar:focus-visible {
+  outline: 3px solid var(--sistra-azul, #003366);
+  outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+  .modal .modal-footer { flex-direction: column-reverse; align-items: stretch; }
+  .modal .modal-footer .btn,
+  .modal .modal-footer .sistra-btn-confirmar,
+  .modal .modal-footer .sistra-btn-cancelar { width: 100%; }
+}
+
+/* Campana de notificaciones (pedido del PO, 5/12/2026): icono y listado desplegable */
+.sistra-campana { position: relative; }
+.sistra-campana__boton {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35);
+  background: transparent; color: #FFFFFF;
+}
+.sistra-campana__boton:hover, .sistra-campana__boton[aria-expanded="true"] { background: rgba(255, 255, 255, .16); }
+.sistra-campana__boton:focus-visible { outline: 3px solid #FFFFFF; outline-offset: 2px; }
+.sistra-campana__numero {
+  position: absolute; top: -4px; right: -4px; min-width: 20px; height: 20px; padding: 0 5px;
+  border-radius: 10px; background: #FFFFFF; color: var(--sistra-rojo, #AD3333);
+  font-size: 12px; font-weight: 700; line-height: 20px; text-align: center;
+}
+.sistra-campana__panel {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 1060;
+  width: min(380px, calc(100vw - 24px)); max-height: min(70vh, 560px); overflow-y: auto;
+  background: var(--sistra-superficie, #FFFFFF); color: var(--sistra-texto, #1F2430);
+  border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: var(--sistra-radius-card, 12px);
+  box-shadow: 0 16px 40px rgba(31, 36, 48, .18);
+}
+/* En el celular la campana no queda en el borde derecho (a su lado van el nombre y
+   «Cerrar sesión»), así que el listado se pega a la pantalla y no al botón. */
+@media (max-width: 575.98px) {
+  .sistra-campana__panel { position: fixed; top: 72px; left: 12px; right: 12px; width: auto; }
+}
+.sistra-campana__cabecera {
+  position: sticky; top: 0; display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 12px; padding: 14px 16px; background: inherit; border-bottom: 1px solid var(--sistra-borde, #E3E6EC);
+}
+.sistra-campana__cabecera h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.sistra-campana__meta { display: block; color: var(--sistra-texto-suave, #4B5263); font-size: 13px; }
+.sistra-campana__lista { list-style: none; margin: 0; padding: 0; }
+.sistra-campana__item { padding: 12px 16px; border-bottom: 1px solid var(--sistra-borde, #E3E6EC); font-size: 14px; }
+.sistra-campana__item p { margin: 4px 0 8px; }
+.sistra-campana__acciones { display: flex; gap: 8px; }
+.sistra-campana__acciones form { margin: 0; }
+.sistra-campana__abrir, .sistra-campana__borrar {
+  min-height: 34px; padding: 4px 12px; border-radius: var(--sistra-radius-field, 6px);
+  font-size: 13px; font-weight: 600; background: var(--sistra-superficie, #FFFFFF);
+}
+.sistra-campana__abrir { border: 1px solid var(--sistra-rojo, #AD3333); color: var(--sistra-rojo, #AD3333); }
+.sistra-campana__abrir:hover, .sistra-campana__abrir:focus-visible { background: var(--sistra-rojo, #AD3333); color: #FFFFFF; }
+.sistra-campana__borrar { border: 1px solid var(--sistra-borde, #E3E6EC); color: var(--sistra-texto-suave, #4B5263); }
+.sistra-campana__borrar:hover, .sistra-campana__borrar:focus-visible { border-color: var(--sistra-texto-suave, #4B5263); color: var(--sistra-texto, #1F2430); }
+.sistra-campana__vacio { padding: 18px 16px; color: var(--sistra-texto-suave, #4B5263); font-size: 14px; }
+.sistra-campana__pie { margin: 0; padding: 10px 16px; display: flex; justify-content: flex-end; }
+
+/* Contenedor principal + Menú lateral R9 */
+.sistra-shell {
+  display: flex;
+  min-height: calc(100vh - var(--sistra-topbar-height, 64px));
+}
+
+.sistra-sidebar {
+  width: var(--sistra-sidebar-width, 260px);
+  max-width: 280px;
+  background-color: var(--sistra-superficie, #FFFFFF);
+  border-right: 1px solid var(--sistra-borde, #E3E6EC);
+  flex-shrink: 0;
+}
+
+@media (min-width: 992px) {
+  .sistra-sidebar.offcanvas-lg {
+    position: sticky;
+    top: var(--sistra-topbar-height, 64px);
+    height: calc(100vh - var(--sistra-topbar-height, 64px));
+    transform: none;
+    visibility: visible !important;
+  }
+
+  body.sistra-sidebar-collapsed .sistra-sidebar.offcanvas-lg {
+    display: none;
+  }
+}
+
+.sistra-sidebar__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  padding: 20px 16px;
+  overflow-y: auto;
+  gap: 20px;
+}
+
+/* Enlaces del menú R9 */
+.sistra-sidebar .nav-link,
+.sistra-sidebar a {
+  min-height: 44px;
+  border-radius: var(--sistra-radius-btn, 8px);
+  padding: 10px 12px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--sistra-texto, #1F2430);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sistra-sidebar .nav-link:hover,
+.sistra-sidebar a:hover {
+  background-color: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-texto, #1F2430);
+}
+
+.sistra-sidebar .nav-link.active,
+.sistra-sidebar a.active {
+  background-color: var(--sistra-rojo-suave, #FBE3E0);
+  color: var(--sistra-rojo, #AD3333);
+  font-weight: 700;
+}
+
+/* Tarjeta de periodo académico vigente al pie del menú */
+.sistra-period-card {
+  background-color: var(--sistra-fondo, #F5F6F9);
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-card, 12px);
+  padding: 14px 16px;
+}
+
+/* Área de contenido principal */
+.sistra-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 32px;
+}
+
+@media (max-width: 767.98px) {
+  .sistra-main {
+    padding: 16px;
+  }
+}
+
+.sistra-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+/* En una columna flex, una pantalla con margin: 0 auto se encoge a su contenido y
+   empuja las tablas anchas fuera de la vista. Con width: 100% toma el ancho disponible
+   y la tabla se desplaza dentro de su tarjeta. */
+.sistra-stack > * {
+  width: 100%;
+  min-width: 0;
+}
+/* Tarjetas estándar */
+.sistra-card {
+  background-color: var(--sistra-superficie, #FFFFFF);
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-radius: var(--sistra-radius-card, 12px);
+  padding: 24px;
+}
+
+/* Botones institucionales (altura mínima 44px, radio 8px) */
+.btn-sistra-primary,
+.btn-sistra-secondary,
+.btn-sistra-outline {
+  min-height: 44px;
+  border-radius: var(--sistra-radius-btn, 8px);
+  font-size: 15px;
+  font-weight: 600;
+  padding: 10px 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-sistra-primary {
+  background-color: var(--sistra-rojo, #AD3333);
+  border: 1px solid var(--sistra-rojo, #AD3333);
+  color: #FFFFFF;
+}
+
+.btn-sistra-primary:hover,
+.btn-sistra-primary:focus-visible {
+  background-color: var(--sistra-rojo-hover, #8F2828);
+  border-color: var(--sistra-rojo-hover, #8F2828);
+  color: #FFFFFF;
+}
+
+.btn-sistra-secondary {
+  background-color: var(--sistra-azul, #003366);
+  border: 1px solid var(--sistra-azul, #003366);
+  color: #FFFFFF;
+}
+
+.btn-sistra-secondary:hover,
+.btn-sistra-secondary:focus-visible {
+  background-color: #002447;
+  border-color: #002447;
+  color: #FFFFFF;
+}
+
+.btn-sistra-outline {
+  background-color: var(--sistra-superficie, #FFFFFF);
+  border: 1px solid var(--sistra-borde-campo, #B9BFCC);
+  color: var(--sistra-texto, #1F2430);
+}
+
+.btn-sistra-outline:hover,
+.btn-sistra-outline:focus-visible {
+  background-color: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-texto, #1F2430);
+}
+
+/* Campos de formulario (radio 6px, altura mínima 44px) */
+.sistra-main .form-control,
+.sistra-main .form-select {
+  min-height: 44px;
+  border-radius: var(--sistra-radius-field, 6px);
+  border: 1px solid var(--sistra-borde-campo, #B9BFCC);
+  font-size: 15px;
+  color: var(--sistra-texto, #1F2430);
+}
+
+.sistra-main .form-control:focus,
+.sistra-main .form-select:focus {
+  border-color: var(--sistra-azul, #003366);
+  box-shadow: 0 0 0 0.2rem rgba(0, 51, 102, 0.15);
+}
+
+/* Pastillas de estado (radio 999px) */
+.sistra-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: var(--sistra-radius-pill, 999px);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.sistra-pill--aprobado {
+  background-color: var(--sistra-verde-bg, #E3F5EA);
+  color: var(--sistra-verde-txt, #145A32);
+}
+
+.sistra-pill--revision {
+  background-color: #E3EEF9;
+  color: var(--sistra-azul, #003366);
+}
+
+.sistra-pill--modificar {
+  background-color: var(--sistra-amarillo-bg, #FEF5D9);
+  color: var(--sistra-amarillo-txt, #7A5400);
+}
+
+.sistra-pill--rechazado {
+  background-color: var(--sistra-rojo-suave, #FBE3E0);
+  color: var(--sistra-rojo-hover, #8F2828);
+}
+
+.sistra-pill--neutro {
+  background-color: var(--sistra-gris, #E8EAF0);
+  color: var(--sistra-gris-texto, #2A3040);
+}
+
+/* Tablas con scroll horizontal interno */
+.sistra-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Alertas centralizadas de sistema */
+.sistra-alert {
+  border-radius: var(--sistra-radius-btn, 8px);
+  border-width: 1px;
+  font-size: 14.5px;
+  padding: 14px 16px;
+}
+
+/* Mensajes del sistema: flotan centrados arriba y se desvanecen solos.
+   No ocupan espacio en la página, así que no la empujan al aparecer o irse. */
+.sistra-avisos {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 1080;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.sistra-avisos--con-barra {
+  top: calc(var(--sistra-topbar-height, 64px) + 16px);
+}
+
+.sistra-toast {
+  /* Opción A elegida por el PO (5/12/2026): tarjeta blanca, esquinas casi rectas,
+     franja de color a la izquierda, icono y X para cerrar. */
+  --sistra-toast-color: var(--sistra-azul, #003366);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: min(520px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--sistra-borde, #E3E6EC);
+  border-left: 4px solid var(--sistra-toast-color);
+  border-radius: 6px;
+  background: var(--sistra-superficie, #FFFFFF);
+  box-shadow: 0 6px 18px rgba(31, 36, 48, 0.12);
+  color: var(--sistra-texto, #1F2430);
+  font-size: 15px;
+  font-weight: 400;
+  text-align: left;
+  pointer-events: auto;
+  animation: sistra-toast-entrada 0.35s ease-out;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.sistra-toast__icono { flex: none; margin-top: 1px; color: var(--sistra-toast-color); }
+.sistra-toast__texto { flex: 1; }
+.sistra-toast__cerrar {
+  flex: none; width: 28px; height: 28px; margin: -4px -4px 0 0; border: 0; border-radius: 4px;
+  background: transparent; color: var(--sistra-texto-suave, #4B5263); font-size: 20px; line-height: 1;
+}
+.sistra-toast__cerrar:hover, .sistra-toast__cerrar:focus-visible { background: var(--sistra-gris, #E8EAF0); color: var(--sistra-texto, #1F2430); }
+.sistra-toast--success { --sistra-toast-color: #1F7A45; }
+.sistra-toast--danger { --sistra-toast-color: var(--sistra-rojo, #AD3333); }
+.sistra-toast--warning { --sistra-toast-color: #C98A00; }
+.sistra-toast--info { --sistra-toast-color: var(--sistra-azul, #003366); }
+
+.sistra-toast--ocultando {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@keyframes sistra-toast-entrada {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sistra-toast {
+    animation: none;
+    transition-duration: 0.01s;
+  }
+}
+
+/* Ajustes de franja superior en dos líneas y utilidades sin estilos inline */
+.sistra-topbar__inner {
+  min-height: var(--sistra-topbar-height, 64px);
+}
+
+.sistra-topbar__institution {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.15;
+}
+
+.sistra-topbar__title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #FFFFFF;
+  line-height: 1.2;
+}
+
+.sistra-topbar__user {
+  max-width: 200px;
+}
+
+.sistra-period-card__value {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--sistra-azul, #003366);
+}
+
+/* Coherencia con el artefacto de la demo: el «primario» de Bootstrap es el rojo de SISTRA.
+   Así los botones, encabezados de tarjeta, barras de avance y textos «primary» que quedaban
+   en azul de Bootstrap se ven como el resto del sistema. */
+:root {
+  --bs-primary: #AD3333;
+  --bs-primary-rgb: 173, 51, 51;
+  --bs-link-color: #003366;
+  --bs-link-color-rgb: 0, 51, 102;
+  --bs-link-hover-color: #8F2828;
+  --bs-link-hover-color-rgb: 143, 40, 40;
+}
+.btn-primary {
+  --bs-btn-bg: #AD3333; --bs-btn-border-color: #AD3333;
+  --bs-btn-hover-bg: #8F2828; --bs-btn-hover-border-color: #8F2828;
+  --bs-btn-active-bg: #8F2828; --bs-btn-active-border-color: #8F2828;
+  --bs-btn-disabled-bg: #AD3333; --bs-btn-disabled-border-color: #AD3333;
+  --bs-btn-focus-shadow-rgb: 173, 51, 51;
+}
+.btn-outline-primary {
+  --bs-btn-color: #AD3333; --bs-btn-border-color: #AD3333;
+  --bs-btn-hover-bg: #AD3333; --bs-btn-hover-border-color: #AD3333;
+  --bs-btn-active-bg: #8F2828; --bs-btn-active-border-color: #8F2828;
+  --bs-btn-disabled-color: #AD3333; --bs-btn-disabled-border-color: #AD3333;
+  --bs-btn-focus-shadow-rgb: 173, 51, 51;
+}
+.text-primary { color: #003366 !important; }
+.form-control:focus, .form-select:focus { border-color: #003366; box-shadow: 0 0 0 .2rem rgba(0, 51, 102, .2); }
+.progress, .progress-stacked { --bs-progress-bar-bg: #AD3333; }
+
+/* Observaciones del Director por campo (pedido del cliente, 2/12/2026). */
+.obs-campos-ayuda { font-size: 13px; color: #4B5263; margin: 0 0 10px; }
+.obs-campos-lista { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 4px; margin-bottom: 12px; }
+.obs-campo { border: 1px solid #E3E6EC; border-radius: 10px; padding: 10px 12px; background: #fff; }
+.obs-campo.marcado { border-color: #E07B2E; background: #FFF9F4; }
+.obs-campo-cabeza { display: flex; gap: 10px; align-items: center; font-weight: 600; font-size: 14px; color: #1F2430; cursor: pointer; margin: 0; }
+.obs-campo-cabeza input { width: 18px; height: 18px; accent-color: #E07B2E; flex: none; margin: 0; }
+.obs-campo-valor { color: #4B5263; font-size: 13px; margin: 2px 0 0 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.obs-campo-valor:empty { display: none; }
+.obs-campo textarea { width: 100%; margin-top: 8px; border: 1px solid #B9BFCC; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 14px; resize: vertical; min-height: 58px; }
+.obs-campo textarea:focus { outline: none; border-color: #003366; box-shadow: 0 0 0 .2rem rgba(0, 51, 102, .2); }
+.obs-campo-contador { text-align: right; font-size: 12px; color: #4B5263; margin-top: 2px; }
+
+/* Lo que ve el estudiante debajo del título de cada campo marcado. */
+.obs-resumen { background: #FFF4EB; border: 1px solid #F3C9A6; border-radius: 10px; padding: 12px 14px; margin-bottom: 1rem; font-size: 14px; color: #1F2430; }
+.obs-resumen strong { color: #8F3E00; }
+.obs-resumen .obs-general { color: #4B5263; display: block; margin-top: 4px; }
+.obs-nota { display: flex; gap: 8px; background: #FFF4EB; border-radius: 8px; padding: 8px 10px; margin: 4px 0 6px; color: #8F3E00; font-size: 13px; line-height: 1.4; }
+.obs-nota svg { flex: none; margin-top: 2px; }
+.campo-a-corregir .form-control, .campo-a-corregir .form-select { border-color: #E07B2E; box-shadow: 0 0 0 3px rgba(224, 123, 46, .15); }
+
+/* ==========================================================================
+   Tablas: todas las columnas centradas (encabezado y celdas), también la de
+   Acciones, que antes quedaba pegada a la derecha. Gana sobre .text-end/.text-start
+   de Bootstrap; los grupos de botones en flex se centran igual.
+   Excepto las tablas de verificación de cargues en UP (.vi-table), que conservan
+   su alineación propia.
+   ========================================================================== */
+table:not(.vi-table) :is(th, td, .text-start, .text-end) {
+  text-align: center !important;
+  vertical-align: middle;
+}
+table:not(.vi-table) td :is(.d-flex, .justify-content-end, .justify-content-start) {
+  justify-content: center !important;
+}
+
+/* Cambiar carrera (pedido del PO, 5/12/2026) */
+.sistra-topbar__btn--carrera {
+  white-space: nowrap;
+  background-color: #FFFFFF; border-color: #FFFFFF; color: var(--sistra-rojo, #AD3333); font-weight: 600;
+}
+.sistra-topbar__btn--carrera:hover, .sistra-topbar__btn--carrera:focus-visible {
+  background-color: var(--sistra-rojo-suave, #FBE3E0); color: var(--sistra-rojo-hover, #8F2828);
+}
+.sistra-carreras { display: flex; flex-direction: column; gap: 8px; }
+.sistra-carreras__opcion {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer;
+  border: 1px solid var(--sistra-borde, #E3E6EC); border-radius: var(--sistra-radius-card, 12px);
+}
+.sistra-carreras__opcion:has(input:checked) { border-color: var(--sistra-rojo, #AD3333); background: #FFF6F5; }
+.sistra-carreras__opcion input { width: 18px; height: 18px; accent-color: var(--sistra-rojo, #AD3333); flex: none; }
+.sistra-carreras__opcion span { flex: 1; display: flex; flex-direction: column; }
+.sistra-carreras__opcion small { color: var(--sistra-texto-suave, #4B5263); }
+.sistra-carreras__opcion em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--sistra-rojo, #AD3333); }
+
+/* Acciones de Gestión de usuarios (pedido del PO, 6/12/2026): «Editar» y el menú
+   «Más» en un solo renglón, del mismo tamaño en todas las filas. */
+.sistra-acciones { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.sistra-acciones .btn { min-width: 64px; }
+.sistra-acciones__tu { min-width: 64px; padding: 6px 0; }
+.sistra-acciones__menu { min-width: 200px; }
+.sistra-acciones__menu form { margin: 0; }
+.sistra-acciones__menu .dropdown-item { font-size: 14px; padding: 8px 16px; }

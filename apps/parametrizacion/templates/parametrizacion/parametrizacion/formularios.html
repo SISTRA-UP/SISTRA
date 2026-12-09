@@ -1,0 +1,177 @@
+{% extends 'parametrizacion/parametrizacion/_pagina.html' %}
+
+{% block titulo %}Formularios · Parametrización · SISTRA-UP{% endblock %}
+
+{% block principal %}
+<p class="sis-eyebrow">Parametrización · SISTRA-11</p>
+<div class="mb-4">
+    <h1 class="sis-titulo">Formularios</h1>
+    <p class="sis-sub mb-0">Los campos que diligencia el estudiante en su propuesta y en su informe.</p>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+    <div class="btn-group" role="group" aria-label="Formulario que vas a editar">
+        {% for valor, nombre in formularios %}
+        <a class="btn {% if valor == formulario %}btn-primary{% else %}btn-outline-primary{% endif %}"
+           href="?formulario={{ valor }}"{% if valor == formulario %} aria-current="page"{% endif %}>{{ nombre }}</a>
+        {% endfor %}
+    </div>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalCampoNuevo">Agregar campo</button>
+</div>
+
+<div class="alert alert-warning">
+    Lo que cambies aquí se ve en la pantalla {{ pantalla }} del estudiante, en la plantilla de Word, en el detalle que ve el Director{% if formulario == 'propuesta' %} y en los reportes{% endif %}. Los trámites ya enviados conservan sus datos.
+</div>
+
+{% for titulo, filas in secciones %}
+<section class="sis-card mb-4" aria-label="{{ titulo }}">
+    <h2 class="h5 mb-3">{{ titulo }}</h2>
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead>
+                <tr>
+                    <th scope="col" class="sis-col-order">Orden</th>
+                    <th scope="col">Campo</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Obligatorio</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col" class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for fila in filas %}
+                {% with c=fila.campo %}
+                <tr{% if c.estado != 'Activo' %} class="text-body-secondary"{% endif %}>
+                    <td>
+                        <div class="d-flex gap-1">
+                            <form method="post" action="{% url 'parametrizacion:campo_mover' c.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="subir">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Subir {{ c.etiqueta }}"{% if forloop.first %} disabled{% endif %}>&uarr;</button>
+                            </form>
+                            <form method="post" action="{% url 'parametrizacion:campo_mover' c.pk %}">
+                                {% csrf_token %}<input type="hidden" name="direccion" value="bajar">
+                                <button type="submit" class="btn btn-sm btn-outline-secondary" aria-label="Bajar {{ c.etiqueta }}"{% if forloop.last %} disabled{% endif %}>&darr;</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td>
+                        <strong>{{ c.etiqueta }}</strong>
+                        {% if c.fijo %}<div class="small text-body-secondary">Campo del sistema: no se puede quitar</div>{% endif %}
+                    </td>
+                    <td>
+                        {{ c.get_tipo_display }}
+                        {% if c.lista %}<div class="small text-body-secondary">Lista: {{ c.lista.nombre }}</div>{% endif %}
+                    </td>
+                    <td>
+                        {% if c.fijo %}
+                        <input type="checkbox" class="form-check-input" checked disabled aria-label="{{ c.etiqueta }} es obligatorio">
+                        {% else %}
+                        <form method="post" action="{% url 'parametrizacion:campo_obligatorio' c.pk %}" class="js-obligatorio">
+                            {% csrf_token %}
+                            <input type="hidden" name="obligatorio" value="{% if c.obligatorio %}0{% else %}1{% endif %}">
+                            <input type="checkbox" class="form-check-input" aria-label="{{ c.etiqueta }} es obligatorio"{% if c.obligatorio %} checked{% endif %}{% if c.estado != 'Activo' %} disabled{% endif %}>
+                            <noscript><button type="submit" class="btn btn-sm btn-link">Cambiar</button></noscript>
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if c.fijo %}
+                        <span class="badge rounded-pill bg-success">Activo</span>
+                        {% else %}
+                        <form method="post" action="{% url 'parametrizacion:campo_estado' c.pk %}">
+                            {% csrf_token %}
+                            {% if c.estado == 'Activo' %}
+                            <button type="submit" class="badge rounded-pill bg-success border-0" title="Inactivar">Activo</button>
+                            {% else %}
+                            <button type="submit" class="badge rounded-pill bg-secondary border-0" title="Activar">Inactivo</button>
+                            {% endif %}
+                        </form>
+                        {% endif %}
+                    </td>
+                    <td class="text-end text-nowrap">
+                        <button type="button" class="btn btn-sm btn-link" data-bs-toggle="modal" data-bs-target="#modalCampo{{ c.pk }}">Editar</button>
+                        {% if not c.fijo %}
+                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#modalQuitar{{ c.pk }}">Quitar</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endwith %}
+                {% empty %}
+                <tr><td colspan="6" class="text-center text-body-secondary py-4">Esta parte del formulario no tiene campos.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endfor %}
+
+{# Ventana «Agregar campo» #}
+{% include 'parametrizacion/parametrizacion/_campo_modal.html' with form=form_nuevo campo=None %}
+
+{% for titulo, filas in secciones %}
+{% for fila in filas %}
+{% with c=fila.campo %}
+{% include 'parametrizacion/parametrizacion/_campo_modal.html' with form=fila.form campo=c %}
+{% if not c.fijo %}
+<div class="modal fade" id="modalQuitar{{ c.pk }}" tabindex="-1" aria-labelledby="tituloQuitar{{ c.pk }}" aria-hidden="true">
+    <div class="modal-dialog">
+        <form method="post" action="{% url 'parametrizacion:campo_quitar' c.pk %}" class="modal-content">
+            {% csrf_token %}
+            <div class="modal-header">
+                <h2 class="modal-title h5" id="tituloQuitar{{ c.pk }}">Quitar el campo {{ c.etiqueta }}</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p>El campo sale del formulario de {{ nombre_formulario }}, de la plantilla de Word{% if formulario == 'propuesta' %} y de los reportes{% endif %}.{% if fila.con_dato %} {{ fila.con_dato }} trámite(s) ya tienen este dato y lo conservan.{% endif %}</p>
+                {% if fila.listas_hijas %}
+                <p class="alert alert-warning mb-2">Las listas {{ fila.listas_hijas|join:" y " }} dependen de este campo: si lo quitas, muestran todas sus opciones.</p>
+                {% endif %}
+                <p class="text-body-secondary mb-0">Si solo quieres dejar de pedirlo por un tiempo, mejor inactívalo.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="submit" class="btn btn-danger">Quitar campo</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endwith %}
+{% endfor %}
+{% endfor %}
+
+{{ listas_json|json_script:"listas-formularios" }}
+<script>
+(function () {
+    'use strict';
+    var listas = JSON.parse(document.getElementById('listas-formularios').textContent);
+
+    // La casilla «Obligatorio» se guarda al marcarla.
+    document.querySelectorAll('form.js-obligatorio input[type="checkbox"]').forEach(function (casilla) {
+        casilla.addEventListener('change', function () { casilla.form.requestSubmit(); });
+    });
+
+    // En cada ventana: la lista solo con el tipo «lista», y debajo lo que trae esa lista.
+    document.querySelectorAll('.js-campo-modal').forEach(function (modal) {
+        var tipo = modal.querySelector('[data-tipo-campo]');
+        var caja = modal.querySelector('.js-caja-lista');
+        var lista = modal.querySelector('[data-lista-campo]');
+        var previa = modal.querySelector('.js-previa-lista');
+        function pintar() {
+            caja.hidden = !tipo || tipo.value !== 'lista';
+            if (!lista || !previa) return;
+            var datos = listas[lista.value];
+            if (!datos) { previa.textContent = 'Se crea vacía. Después le agregas las opciones en Listas desplegables.'; return; }
+            var ops = datos.opciones;
+            var texto = 'Opciones: ' + (ops.length ? ops.slice(0, 6).join(', ') + (ops.length > 6 ? ' y ' + (ops.length - 6) + ' más' : '') : 'todavía ninguna') + '.';
+            if (datos.depende_de) texto += ' Cambian según lo que escoja en ' + datos.depende_de + '.';
+            if (datos.usan.length) texto += ' Ya la usa: ' + datos.usan.join(', ') + '.';
+            previa.textContent = texto;
+        }
+        if (tipo) tipo.addEventListener('change', pintar);
+        if (lista) lista.addEventListener('change', pintar);
+        pintar();
+    });
+})();
+</script>
+{% endblock %}

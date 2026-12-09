@@ -1,0 +1,359 @@
+{% extends 'base.html' %}
+{% load formularios_administrables observaciones %}
+
+{% block titulo %}
+    Montaje de Propuesta de Trabajo Social · SISTRA-UP
+{% endblock %}
+
+{% block contenido %}
+<div class="container py-4" style="max-width: 980px;">
+
+    <!-- Encabezado -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center pb-3 mb-4 border-bottom">
+        <div>
+            <h1 class="h3 text-dark fw-bold mb-1">Propuesta de Trabajo Social</h1>
+            {% if carrera %}
+                <p class="text-muted small mb-0">Carrera: <span class="fw-semibold">{{ carrera.nombre }}</span></p>
+            {% endif %}
+        </div>
+        <div class="mt-2 mt-sm-0">
+            {% if propuesta %}
+                {% if propuesta.estado == 'Borrador' %}
+                    <span class="badge bg-secondary fs-6">Borrador</span>
+                {% elif propuesta.estado == 'En revisión' %}
+                    <span class="badge bg-warning text-dark fs-6">En revisión</span>
+                {% elif propuesta.estado == 'Requiere modificación' %}
+                    <span class="badge fs-6" style="background: #FFE8D6; color: #8F3E00;">Requiere modificación</span>
+                {% elif propuesta.estado == 'Aprobado' %}
+                    <span class="badge bg-success fs-6">Aprobado</span>
+                {% else %}
+                    <span class="badge bg-dark fs-6">{{ propuesta.estado }}</span>
+                {% endif %}
+            {% else %}
+                <span class="badge bg-secondary fs-6">Nueva Propuesta</span>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if sin_proceso %}
+        <div class="alert alert-warning py-4 text-center shadow-sm">
+            <h4 class="alert-heading fw-bold">Atención</h4>
+            <p class="mb-0">{{ mensaje_sin_proceso }}</p>
+        </div>
+    {% else %}
+
+        {% if rechazo %}
+            <div class="alert alert-danger shadow-sm">
+                <p class="fw-bold mb-1">La propuesta fue rechazada. Puedes crear una nueva.</p>
+                {% if rechazo.tipo_rechazo %}<p class="mb-1">Tipo de rechazo: {{ rechazo.tipo_rechazo.nombre }}</p>{% endif %}
+                {% if rechazo.observacion %}<p class="mb-2">{{ rechazo.observacion|linebreaksbr }}</p>{% endif %}
+                <a class="btn btn-primary btn-sm" href="#form-propuesta">Crear nueva propuesta</a>
+            </div>
+        {% endif %}
+
+        {# Lo que pidió el Director: resumen arriba y cada observación debajo de su campo. #}
+        {% observaciones_vigentes form.instance as obs %}
+        {% include 'seguimiento/_resumen_observaciones.html' with que='propuesta' %}
+
+        {% if bloqueado %}
+            <div class="alert alert-info shadow-sm">
+                <i class="bi bi-info-circle me-1"></i>
+                Esta propuesta está actualmente en estado <strong>{{ propuesta.estado }}</strong> y se encuentra bloqueada para edición.
+            </div>
+        {% endif %}
+
+        <!-- Barra fija de avance (Progress) -->
+        <div class="card shadow-sm mb-4 sticky-top bg-white border-primary-subtle" style="top: 1rem; z-index: 1020;">
+            <div class="card-body py-2">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                    <span class="fw-bold text-primary">Avance de la propuesta</span>
+                    <span id="progreso-texto" class="badge bg-primary fs-6">{{ progreso }}%</span>
+                </div>
+                <div class="progress" style="height: 12px;">
+                    <div id="progreso-barra" class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                         role="progressbar" style="width: {{ progreso }}%;" aria-valuenow="{{ progreso }}"
+                         aria-valuemin="0" aria-valuemax="100"></div>
+                </div>
+                <div class="d-flex justify-content-between align-items-center mt-1">
+                    <small class="text-muted">Se requiere 100% de avance para enviar a revisión.</small>
+                </div>
+            </div>
+        </div>
+
+        <!-- Carga opcional de plantilla Word (.docx) -->
+        {% if not bloqueado %}
+            <div class="card shadow-sm mb-4 border-secondary-subtle">
+                <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <span class="fw-bold text-secondary">¿Diligenciaste tu propuesta en la plantilla de Word?</span>
+                    <a href="{% url 'parametrizacion:plantilla_propuesta_estudiante' %}" class="btn btn-sm btn-outline-secondary">
+                        Descargar plantilla
+                    </a>
+                </div>
+                <div class="card-body py-3">
+                    <form method="post" enctype="multipart/form-data" class="row g-2 align-items-center">
+                        {% csrf_token %}
+                        <input type="hidden" name="accion" value="importar_word">
+                        <div class="col-md-8 col-sm-12">
+                            {{ word_form.archivo }}
+                        </div>
+                        <div class="col-md-4 col-sm-12">
+                            <button type="submit" class="btn btn-outline-primary w-100">
+                                Autocompletar desde Word
+                            </button>
+                        </div>
+                        <small class="text-muted mt-1">
+                            Sube el archivo .docx para rellenar automáticamente los campos reconocidos.
+                        </small>
+                    </form>
+                </div>
+            </div>
+        {% endif %}
+
+        <!-- Formulario principal de la propuesta -->
+        <form id="form-propuesta" method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                    <ul class="mb-0">
+                        {% for err in form.non_field_errors %}
+                            <li>{{ err }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            {% endif %}
+
+            {# D4: las secciones y los campos salen de Parametrización › Formularios. #}
+            {% for numero, titulo, campos in form.secciones %}
+            <div class="card shadow-sm mb-4">
+                <div class="card-header bg-primary text-white fw-semibold">
+                    {{ numero }}. {{ titulo }}
+                </div>
+                <div class="card-body">
+                    <div class="row g-3">
+                        {% for campo in campos %}
+                        {% with nota=obs|observacion_del_campo:campo.name %}
+                        <div class="{% if campo.field.config.tipo == 'texto_largo' or campo.field.config.fijo %}col-12{% else %}col-md-6 col-sm-12{% endif %}{% if nota %} campo-a-corregir{% endif %}">
+                            <label for="{{ campo.id_for_label }}" class="form-label fw-bold">
+                                {{ campo.label }}{% if campo.field.es_obligatorio_envio %} <span class="text-danger">*</span>{% endif %}
+                            </label>
+                            {% if nota %}{% include 'seguimiento/_nota_campo.html' with autor=obs.autor %}{% endif %}
+                            {{ campo }}
+                            {% with ayuda=form|ayuda_del_campo:campo %}
+                            {% if ayuda or campo.field.config.minimo_caracteres %}
+                            <div class="form-text">{{ ayuda }}{% if campo.field.config.minimo_caracteres %} <span data-contador-de="{{ campo.id_for_label }}">{{ campo.value|default_if_none:""|length|default:"0" }}</span> escritos.{% endif %}</div>
+                            {% endif %}
+                            {% endwith %}
+                            {% if campo.errors %}
+                                <div class="text-danger small mt-1">{{ campo.errors.0 }}</div>
+                            {% endif %}
+                        </div>
+                        {% endwith %}
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- Botones de Acción -->
+            {% if not bloqueado %}
+                <div class="card shadow-sm mb-5 border-0 bg-light">
+                    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <!-- Cancelar (FA-04): pide confirmación si hay cambios -->
+                        <a href="{% url 'propuestas:montaje' %}" id="btn-cancelar" class="btn btn-outline-secondary px-4">
+                            Cancelar
+                        </a>
+                        <div class="d-flex gap-2">
+                            <button type="submit" name="accion" value="guardar" class="btn btn-outline-primary px-4">
+                                Guardar borrador
+                            </button>
+                            <!-- Enviar: abre modal de confirmación (paso 7 del flujo) -->
+                            <button type="button" id="btn-abrir-modal-enviar"
+                                    class="btn btn-primary px-4" {% if progreso < 100 %}disabled{% endif %}
+                                    data-bs-toggle="modal" data-bs-target="#modalConfirmarEnvio">
+                                Enviar propuesta
+                            </button>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-transparent border-0 text-muted small pt-0">
+                        <span class="text-danger">*</span> Campos obligatorios para enviar a revisión. El botón de envío se activa automáticamente al completar el 100%.
+                    </div>
+                </div>
+            {% endif %}
+
+        </form>
+
+    {% endif %}
+
+</div>
+
+<!-- Modal de confirmación de envío (BRD paso 7) -->
+<div class="modal fade" id="modalConfirmarEnvio" tabindex="-1" aria-labelledby="modalEnvioLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalEnvioLabel">Confirmar envío de propuesta</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-3">¿Estás seguro de que deseas enviar tu propuesta a revisión de tu Director?</p>
+                <p class="mb-0">Una vez enviada no podrás editarla hasta que el Director la revise.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="sistra-btn-cancelar" data-bs-dismiss="modal">Revisar antes</button>
+                <button type="button" id="btn-confirmar-envio" class="sistra-btn-confirmar">
+                    Sí, enviar propuesta
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block js %}
+{{ form.mapa_listas|json_script:"listas-propuesta" }}
+<script>
+// D4: «Mínimo N caracteres. N escritos.» se actualiza al escribir.
+document.querySelectorAll('[data-contador-de]').forEach(function (contador) {
+    var campo = document.getElementById(contador.dataset.contadorDe);
+    if (!campo) return;
+    campo.addEventListener('input', function () { contador.textContent = campo.value.length; });
+});
+</script>
+<script>
+// D3: listas que dependen de otra (Sector y Unidad dependen de Área). Las
+// opciones salen de Parametrización; aquí no hay listas escritas a mano.
+// Ningún <select> se deshabilita: un campo deshabilitado no se envía y borra el dato.
+(function () {
+    'use strict';
+    const nodo = document.getElementById('listas-propuesta');
+    if (!nodo) return;
+    const mapa = JSON.parse(nodo.textContent);
+    const VACIO = 'Selecciona una opción';
+
+    function etiquetaDeLista(clave) {
+        const select = document.querySelector('select[data-lista="' + clave + '"]');
+        const label = select ? document.querySelector('label[for="' + select.id + '"]') : null;
+        return label ? label.firstChild.textContent.trim() : clave;
+    }
+
+    function pintar(hija, valorPadre) {
+        const datos = mapa[hija.dataset.lista];
+        const actual = hija.value;
+        const anterior = Array.from(hija.options).find(o => o.value === actual && / \(valor anterior\)$/.test(o.textContent));
+        hija.innerHTML = '';
+        const vacia = document.createElement('option');
+        vacia.value = '';
+        vacia.textContent = valorPadre ? VACIO : 'Primero escoge ' + etiquetaDeLista(datos.depende_de);
+        hija.appendChild(vacia);
+        datos.opciones
+            .filter(o => valorPadre && (!o.padres.length || o.padres.includes(valorPadre)))
+            .forEach(o => {
+                const opcion = document.createElement('option');
+                opcion.value = o.valor;
+                opcion.textContent = o.valor;
+                hija.appendChild(opcion);
+            });
+        if (anterior) hija.appendChild(anterior);
+        hija.value = Array.from(hija.options).some(o => o.value === actual) ? actual : '';
+    }
+
+    document.querySelectorAll('select[data-depende-de]').forEach(hija => {
+        const padre = document.querySelector('select[data-lista="' + hija.dataset.dependeDe + '"]');
+        if (!padre) return;
+        pintar(hija, padre.value);
+        padre.addEventListener('change', () => {
+            pintar(hija, padre.value);
+            hija.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
+})();
+</script>
+<script>
+(function() {
+    'use strict';
+    const form = document.getElementById('form-propuesta');
+    if (!form) return;
+
+    const requeridos = Array.from(form.querySelectorAll('[data-required]'));
+    const barra = document.getElementById('progreso-barra');
+    const texto = document.getElementById('progreso-texto');
+    const btnEnviar = document.getElementById('btn-abrir-modal-enviar');
+    const BLOQUEADO = {{ bloqueado|yesno:"true,false" }};
+
+    function calcularAvance() {
+        if (!requeridos.length) return;
+        const llenos = requeridos.filter(el => {
+            if (el.tagName === 'SELECT') {
+                return el.value !== '';
+            }
+            return el.value.trim() !== '';
+        }).length;
+
+        const pct = Math.round(100 * llenos / requeridos.length);
+        if (barra) {
+            barra.style.width = pct + '%';
+            barra.setAttribute('aria-valuenow', pct);
+        }
+        if (texto) {
+            texto.textContent = pct + '%';
+        }
+        if (btnEnviar && !BLOQUEADO) {
+            btnEnviar.disabled = (pct < 100);
+        }
+    }
+
+    form.addEventListener('input', calcularAvance);
+    form.addEventListener('change', calcularAvance);
+    calcularAvance();
+
+    if (BLOQUEADO) return;
+
+    // FA-04: confirmación antes de salir si hay cambios sin guardar
+    let formModificado = false;
+    form.addEventListener('input', () => { formModificado = true; });
+    form.addEventListener('change', () => { formModificado = true; });
+
+    // Al guardar/enviar, limpiar el flag para no bloquear la navegación
+    form.addEventListener('submit', () => { formModificado = false; });
+
+    window.addEventListener('beforeunload', (e) => {
+        if (formModificado) {
+            e.preventDefault();
+            e.returnValue = '';
+        }
+    });
+
+    // Cancelar también pide confirmación si hay cambios
+    const btnCancelar = document.getElementById('btn-cancelar');
+    if (btnCancelar) {
+        btnCancelar.addEventListener('click', (e) => {
+            if (formModificado) {
+                const ok = confirm('Tienes cambios sin guardar. ¿Deseas salir sin guardar?');
+                if (!ok) {
+                    e.preventDefault();
+                } else {
+                    formModificado = false;
+                }
+            }
+        });
+    }
+
+    // Modal de confirmación de envío: al confirmar, deshabilita el botón y envía el formulario
+    const btnConfirmarEnvio = document.getElementById('btn-confirmar-envio');
+    if (btnConfirmarEnvio) {
+        btnConfirmarEnvio.addEventListener('click', () => {
+            btnConfirmarEnvio.disabled = true;
+            formModificado = false; // Evitar el beforeunload
+            // Crear input oculto con la acción y enviar
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'accion';
+            input.value = 'enviar';
+            form.appendChild(input);
+            form.submit();
+        });
+    }
+})();
+</script>
+{% endblock %}

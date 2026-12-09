@@ -1,0 +1,30 @@
+{% comment %}
+Error del servidor (pedido del PO, 5/12/2026): sin cartel, lleva al Inicio.
+Si el Inicio también falla, no se queda recargando: después del primer intento
+muestra una línea corta. No consulta la base de datos.
+{% endcomment %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>SISTRA-UP</title>
+    <link rel="icon" type="image/png" href="/static/img/favicon-32.png">
+</head>
+<body style="font-family: system-ui, sans-serif; color: #1F2430; padding: 2rem;">
+    <p id="sistra-no-disponible" hidden>SISTRA no está disponible en este momento. Intenta de nuevo en unos minutos.</p>
+    <noscript><a href="/">Ir al inicio de SISTRA</a></noscript>
+    <script>
+        (function () {
+            var clave = 'sistra-error-servidor', ahora = Date.now(), antes = 0;
+            try { antes = Number(sessionStorage.getItem(clave)) || 0; } catch (e) {}
+            if (ahora - antes < 15000) {
+                document.getElementById('sistra-no-disponible').hidden = false;
+                return;
+            }
+            try { sessionStorage.setItem(clave, String(ahora)); } catch (e) {}
+            window.location.replace('/');
+        })();
+    </script>
+</body>
+</html>

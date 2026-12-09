@@ -1,0 +1,65 @@
+/* SISTRA-09 · verificación del Director (propuestas e informes cargados en UP).
+   Usa la letra y los colores de las bandejas de aprobación. */
+:root {
+    --vi-ink: #1F2430;
+    --vi-azul: #003366;
+    --vi-red: #AD3333;
+    --vi-red-dark: #8F2828;
+    --vi-line: #E3E6EC;
+    --vi-muted: #4B5263;
+    --vi-bg: #F5F6F9;
+}
+
+.vi-page { min-height: 100vh; background: var(--vi-bg); color: var(--vi-ink); }
+.vi-page h1 { font-size: 28px; font-weight: 600; color: var(--vi-ink); }
+
+.vi-body { position: relative; z-index: 2; padding-bottom: 56px; }
+.vi-card { border: 1px solid var(--vi-line); border-radius: 10px; background: #fff; }
+.vi-card h2 { color: var(--vi-ink); font-size: 19px; font-weight: 700; }
+.vi-muted { color: var(--vi-muted); font-size: 14px; line-height: 1.6; }
+
+/* Pestañas «Por verificar / Verificados» */
+.vi-pills .nav-link { border-radius: 999px; color: var(--vi-muted); font-size: 13px; font-weight: 600; }
+.vi-pills .nav-link:hover { background: #E8EAF0; color: var(--vi-ink); }
+.vi-pills .nav-link.active { background: var(--vi-red); color: #fff; }
+
+.vi-card .form-label { color: var(--vi-ink); font-size: 13px; font-weight: 600; }
+.vi-card .form-control, .vi-modal .form-control { min-height: 40px; border-color: #B9BFCC; color: var(--vi-ink); }
+.vi-card .form-control:focus, .vi-modal .form-control:focus { border-color: var(--vi-red); box-shadow: 0 0 0 .2rem rgb(173 51 51 / 12%); }
+
+/* Tabla con el mismo encabezado gris de las bandejas */
+.vi-table { margin: 0; color: var(--vi-ink); }
+.vi-table thead th { padding: 14px 16px; border-bottom: 1px solid var(--vi-line); background: #E8EAF0; color: var(--vi-muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.vi-table tbody td { padding: 14px 16px; font-size: 14px; }
+.vi-table tbody tr:hover { background: #FAFBFC; }
+.vi-table .vi-student { font-weight: 600; }
+
+/* Botones: rojo para la acción principal, gris para la secundaria */
+.btn-vi-navy, .btn-vi-red { border-color: var(--vi-red); background: var(--vi-red); color: #fff; font-weight: 600; }
+.btn-vi-navy:hover, .btn-vi-navy:focus, .btn-vi-red:hover, .btn-vi-red:focus { border-color: var(--vi-red-dark); background: var(--vi-red-dark); color: #fff; }
+.btn-vi-outline { border-color: #E8EAF0; background: #E8EAF0; color: #2A3040; font-weight: 600; }
+.btn-vi-outline:hover, .btn-vi-outline:focus { border-color: #B9BFCC; background: #DDE1EA; color: #2A3040; }
+.btn-vi-ghost { border: 1px solid var(--vi-line); background: transparent; color: var(--vi-ink); }
+.vi-card .btn:focus-visible { box-shadow: 0 0 0 .2rem rgb(0 51 102 / 25%); }
+
+/* Acciones de la fila: los tres botones con el estilo de «Ver detalle» de propuestas */
+.vi-acciones { display: flex; flex-wrap: nowrap; gap: 10px; align-items: center; justify-content: center; }
+
+/* Listas «por verificar / verificados»: todas las columnas centradas. El título no se
+   queda con todo el espacio y «Acciones» tiene una columna amplia donde los botones
+   quedan centrados, no pegados al borde derecho. */
+.vi-table-lista th, .vi-table-lista td { text-align: center; }
+.vi-table-lista th:last-child, .vi-table-lista td:last-child { width: 32%; }
+.vi-table-lista td:nth-child(3) { min-width: 220px; }
+.vi-detalle-btn { display: inline-flex; align-items: center; height: 38px; padding: 0 14px; border: 0; border-radius: 6px; background: #E3EDFC; color: #174FA3; font-size: 13px; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.vi-detalle-btn:hover { background: #D0E2FA; color: #174FA3; }
+.vi-detalle-btn:focus-visible { outline: 3px solid var(--vi-azul); outline-offset: 2px; }
+
+/* Las ventanas usan el diseño común de sistra.css. */
+.vi-alert { font-size: 13px; }
+.vi-detail dt { color: var(--vi-muted); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.vi-detail dd { color: var(--vi-ink); font-size: 14px; }
+.vi-empty { padding: 40px 24px; color: var(--vi-muted); text-align: center; }
+
+@media (max-width: 575.98px) { .vi-table thead th, .vi-table tbody td { padding: 12px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }

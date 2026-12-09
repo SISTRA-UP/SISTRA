@@ -1,0 +1,122 @@
+{% load formularios_administrables %}
+<div
+    class="modal fade"
+    id="detalle-informe-{{ informe.pk }}"
+    tabindex="-1"
+    aria-labelledby="titulo-detalle-{{ informe.pk }}"
+    aria-hidden="true"
+>
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <h2
+                    class="modal-title"
+                    id="titulo-detalle-{{ informe.pk }}"
+                >
+                    Informe {{ informe.codigo }}
+                </h2>
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="modal"
+                    aria-label="Cerrar"
+                ></button>
+            </div>
+
+            <div class="modal-body">
+                <div class="alert alert-info">
+                    Consulta de solo lectura.
+                    Aquí no se modifica el contenido del estudiante.
+                </div>
+
+                <h3 class="h5 text-primary">Información general</h3>
+
+                <dl class="row">
+                    <dt class="col-sm-3">Estudiante</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.propuesta.proceso.estudiante_carrera.estudiante.usuario.nombre }}
+                    </dd>
+
+                    <dt class="col-sm-3">Cédula</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.propuesta.proceso.estudiante_carrera.estudiante.usuario.cedula }}
+                    </dd>
+
+                    <dt class="col-sm-3">Carrera</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.propuesta.proceso.estudiante_carrera.carrera.nombre }}
+                    </dd>
+
+                    <dt class="col-sm-3">Periodo del informe</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.periodo_academico.nombre }}
+                    </dd>
+
+                    <dt class="col-sm-3">Estado del informe</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.get_estado_display }}
+                    </dd>
+
+                    <dt class="col-sm-3">Versión de entrega</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.version_entrega }}
+                    </dd>
+
+                    <dt class="col-sm-3">Fecha de envío</dt>
+                    <dd class="col-sm-9">
+                        {{ informe.fecha_envio|date:"d/m/Y H:i"|default:"Sin fecha" }}
+                    </dd>
+                </dl>
+
+                <hr>
+
+                {# D4: los campos del informe salen de Formularios › Informe. #}
+                <h3 class="h5 text-primary">Contenido del informe</h3>
+                {% campos_de informe 'informe' as campos_informe %}
+                {% for campo in campos_informe %}
+                <h4 class="h6 mt-3">{{ campo.etiqueta }}</h4>
+                <div class="border rounded p-3 text-break">{{ campo.valor|linebreaksbr }}</div>
+                {% endfor %}
+
+                <h3 class="h5 mt-4">Documentos del informe final</h3>
+                <ul class="list-unstyled mb-0">
+                    {% for doc in informe.documentos_extra.all %}
+                    <li class="py-1"><strong>{{ doc.tipo|default:"Documento" }}:</strong> <a href="{% url 'cargue_up:documentos_extra_descargar' doc.pk %}">{{ doc.nombre_archivo }}</a></li>
+                    {% empty %}
+                    <li class="text-muted">El estudiante no cargó documentos.</li>
+                    {% endfor %}
+                </ul>
+
+                <hr class="my-4">
+
+                {% with propuesta=informe.propuesta %}
+                <p class="mb-0"><strong>Propuesta aprobada:</strong> {{ propuesta.codigo }} · {{ propuesta.titulo|default:"Sin título" }} · {{ propuesta.entidad|default:"—" }}</p>
+                {% endwith %}
+            </div>
+
+            <div class="modal-footer">
+                <a
+                    class="btn btn-outline-primary"
+                    href="{% url 'informes:documento' informe.pk %}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >Ver PDF</a>
+                <a
+                    class="btn btn-outline-primary"
+                    href="{% url 'informes:documento' informe.pk %}?descargar=1"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >Descargar PDF</a>
+                <button
+                    type="button"
+                    class="btn btn-secondary"
+                    data-bs-dismiss="modal"
+                >
+                    Cerrar
+                </button>
+            </div>
+
+        </div>
+    </div>
+</div>

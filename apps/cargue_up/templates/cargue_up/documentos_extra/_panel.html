@@ -1,0 +1,45 @@
+{% comment %}Documentos obligatorios del informe final, dentro de «Mi informe». Recibe `informe`.{% endcomment %}
+{% load panel_documentos_extra %}
+{% panel_documentos_extra informe as d %}
+{% if d and d.filas %}
+<section class="card shadow-sm mb-4" id="documentos-informe" aria-labelledby="titulo-documentos-informe">
+    <div class="card-body">
+        <h2 id="titulo-documentos-informe" class="h5 mb-1">Documentos del informe final</h2>
+        <p class="text-muted small mb-3">Carga un PDF por cada documento (máximo {{ d.max_mb }} MB). Sin todos no se puede enviar el informe.</p>
+        <ul class="list-unstyled mb-0 d-flex flex-column gap-2">
+            {% for fila in d.filas %}
+            <li class="border rounded-3 p-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="text-break">
+                    <strong>{{ fila.tipo }}</strong>
+                    {% if fila.documento %}
+                    <div class="small text-muted">{{ fila.documento.nombre_archivo }} · {{ fila.documento.tamano_bytes|filesizeformat }}</div>
+                    {% else %}
+                    <div class="small text-danger">Falta cargarlo</div>
+                    {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    {% if fila.documento %}
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'cargue_up:documentos_extra_descargar' fila.documento.pk %}">Descargar</a>
+                    {% if d.editable %}
+                    <form method="post" action="{% url 'cargue_up:documentos_extra_quitar' fila.documento.pk %}" class="mb-0">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger">Quitar</button>
+                    </form>
+                    {% endif %}
+                    {% endif %}
+                    {% if d.editable %}
+                    <form method="post" action="{% url 'cargue_up:documentos_extra_subir' %}" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 mb-0"
+                          onsubmit="this.querySelector('button[type=submit]').disabled = true;">
+                        {% csrf_token %}
+                        <input type="hidden" name="tipo" value="{{ fila.tipo }}">
+                        <input type="file" name="archivo" accept=".pdf,application/pdf" class="form-control form-control-sm" style="max-width: 16rem;" required aria-label="PDF de {{ fila.tipo }}">
+                        <button type="submit" class="btn btn-sm btn-primary">{% if fila.documento %}Cambiar{% else %}Cargar{% endif %}</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+</section>
+{% endif %}

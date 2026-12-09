@@ -1,0 +1,171 @@
+{% extends 'parametrizacion/parametrizacion/_pagina.html' %}
+
+{% block titulo %}Alertas y plazos · Parametrización · SISTRA-UP{% endblock %}
+
+{% block principal %}
+<p class="sis-eyebrow">Parametrización · SISTRA-11</p>
+<h1 class="sis-titulo">Alertas y plazos</h1>
+<p class="sis-sub">Semáforo de aprobación, recordatorios, plazos de archivado y largo de las observaciones.</p>
+
+<form method="post" novalidate>
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">
+        {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+    </div>
+    {% endif %}
+
+    <section class="sis-card mb-4 sis-semaforo" aria-labelledby="t-semaforo" data-semaforo
+             data-verde="{{ verde|default:0 }}" data-amarillo="{{ amarillo|default:0 }}">
+        <div class="sis-semaforo__cabecera">
+            <div>
+                <h2 id="t-semaforo" class="mb-1">Semáforo de aprobación</h2>
+                <p class="sis-sub mb-0">
+                    Cuántos días calendario puede estar una propuesta en estado En revisión antes de cambiar de color.
+                    Al pasar a amarillo o a rojo se avisa al Director.
+                </p>
+            </div>
+        </div>
+
+        <div class="sis-semaforo__cuerpo">
+            <div class="sis-semaforo__limites">
+                {% with campo=form.verde_hasta_dias %}
+                <div class="sis-limite sis-limite--verde">
+                    <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">
+                        Verde hasta<span class="text-danger" aria-hidden="true"> *</span>
+                    </label>
+                    <div class="input-group has-validation">
+                        {{ campo }}
+                        <span class="input-group-text">días</span>
+                    </div>
+                    {% for error in campo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </div>
+                {% endwith %}
+                {% with campo=form.amarillo_hasta_dias %}
+                <div class="sis-limite sis-limite--amarillo">
+                    <label class="form-label fw-semibold" for="{{ campo.id_for_label }}">
+                        Amarillo hasta<span class="text-danger" aria-hidden="true"> *</span>
+                    </label>
+                    <div class="input-group has-validation">
+                        {{ campo }}
+                        <span class="input-group-text">días</span>
+                    </div>
+                    {% for error in campo.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+                </div>
+                {% endwith %}
+                <p class="form-text mb-0">Desde el día siguiente al límite del amarillo, el semáforo queda en rojo.</p>
+            </div>
+
+            <div class="sis-semaforo__vista" aria-live="polite">
+                <p class="sis-semaforo__titulo-vista">Así se verá</p>
+                <div class="sis-semaforo__barra" aria-hidden="true">
+                    <span class="sis-tramo sis-tramo--verde" data-tramo="verde"></span>
+                    <span class="sis-tramo sis-tramo--amarillo" data-tramo="amarillo"></span>
+                    <span class="sis-tramo sis-tramo--rojo" data-tramo="rojo"></span>
+                </div>
+                <ul class="sis-semaforo__leyenda">
+                    <li class="sis-leyenda sis-leyenda--verde">
+                        <span class="sis-leyenda__nombre">Verde</span>
+                        <span class="sis-leyenda__rango" data-rango="verde">0 a {{ verde }} días</span>
+                        <span class="sis-leyenda__nota">A tiempo</span>
+                    </li>
+                    <li class="sis-leyenda sis-leyenda--amarillo">
+                        <span class="sis-leyenda__nombre">Amarillo</span>
+                        <span class="sis-leyenda__rango" data-rango="amarillo">{{ verde|add:1 }} a {{ amarillo }} días</span>
+                        <span class="sis-leyenda__nota">Se avisa al Director</span>
+                    </li>
+                    <li class="sis-leyenda sis-leyenda--rojo">
+                        <span class="sis-leyenda__nombre">Rojo</span>
+                        <span class="sis-leyenda__rango" data-rango="rojo">{{ amarillo|add:1 }} días o más</span>
+                        <span class="sis-leyenda__nota">Atrasada: se avisa al Director</span>
+                    </li>
+                </ul>
+                <p class="form-text mb-0" data-semaforo-aviso>Vista con los valores guardados. Cambia al escribir; se aplica al guardar.</p>
+            </div>
+        </div>
+
+        {% with campo=form.correo_en_rojo %}
+        <div class="form-check form-switch mt-3">
+            {{ campo }}
+            <label class="form-check-label fw-semibold" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
+            <div class="form-text">{{ campo.help_text }}</div>
+        </div>
+        {% endwith %}
+    </section>
+
+    <section class="sis-card mb-4" aria-labelledby="t-recordatorio">
+        <h2 id="t-recordatorio">Recordatorios</h2>
+        {% include 'parametrizacion/_campo.html' with campo=form.frecuencia_recordatorio_dias %}
+    </section>
+
+    <section class="sis-card mb-4" aria-labelledby="t-archivado">
+        <h2 id="t-archivado">Archivado de rechazados</h2>
+        <div class="row">
+            <div class="col-md-6">
+                {% include 'parametrizacion/_campo.html' with campo=form.dias_archivado_propuesta %}
+            </div>
+            <div class="col-md-6">
+                {% include 'parametrizacion/_campo.html' with campo=form.dias_archivado_informe %}
+            </div>
+        </div>
+    </section>
+
+    <section class="sis-card mb-4" aria-labelledby="t-observaciones">
+        <h2 id="t-observaciones">Observaciones del Director</h2>
+        {% include 'parametrizacion/_campo.html' with campo=form.max_caracteres_observacion %}
+    </section>
+
+    <section class="sis-card mb-4" aria-labelledby="t-up">
+        <h2 id="t-up">Plataforma UP</h2>
+        {% include 'parametrizacion/_campo.html' with campo=form.url_up %}
+    </section>
+
+    <div class="d-flex justify-content-end">
+        <button type="submit" class="btn btn-primary">Guardar parámetros</button>
+    </div>
+</form>
+{% endblock %}
+
+{% block js %}
+<script>
+    /* Vista del semáforo: ancho de cada tramo y rangos según lo que se escribe. */
+    (function () {
+        var caja = document.querySelector('[data-semaforo]');
+        if (!caja) return;
+        var campoVerde = document.getElementById('{{ form.verde_hasta_dias.id_for_label }}');
+        var campoAmarillo = document.getElementById('{{ form.amarillo_hasta_dias.id_for_label }}');
+        var aviso = caja.querySelector('[data-semaforo-aviso]');
+        var guardados = [caja.dataset.verde, caja.dataset.amarillo].join('-');
+
+        function tramo(nombre) { return caja.querySelector('[data-tramo="' + nombre + '"]'); }
+        function rango(nombre) { return caja.querySelector('[data-rango="' + nombre + '"]'); }
+
+        function pintar() {
+            var verde = parseInt(campoVerde.value, 10);
+            var amarillo = parseInt(campoAmarillo.value, 10);
+            var valido = verde > 0 && amarillo > verde;
+            caja.classList.toggle('sis-semaforo--invalido', !valido);
+            if (!valido) {
+                aviso.textContent = 'El límite del amarillo debe ser mayor que el del verde.';
+                return;
+            }
+            // El rojo no tiene fin: se dibuja como un tercio de los días anteriores.
+            var rojo = (amarillo + 1) * 0.35;
+            tramo('verde').style.flexGrow = verde + 1;
+            tramo('amarillo').style.flexGrow = amarillo - verde;
+            tramo('rojo').style.flexGrow = rojo;
+            rango('verde').textContent = '0 a ' + verde + ' días';
+            rango('amarillo').textContent = (verde + 1) + ' a ' + amarillo + ' días';
+            rango('rojo').textContent = (amarillo + 1) + ' días o más';
+            aviso.textContent = [verde, amarillo].join('-') === guardados
+                ? 'Vista con los valores guardados.'
+                : 'Vista previa: los cambios se aplican al guardar.';
+        }
+
+        campoVerde.addEventListener('input', pintar);
+        campoAmarillo.addEventListener('input', pintar);
+        pintar();
+    })();
+</script>
+{% endblock %}

@@ -1,0 +1,40 @@
+/* SISTRA-07: ventanas de la bandeja de informes (detalle, decisión, masiva, reactivación).
+   La bandeja usa static/css/bandeja_aprobacion.css, el mismo diseño que propuestas;
+   el diseño común de las ventanas está en sistra.css. */
+
+.bandeja .modal .form-label,
+.bandeja .modal label:not(.form-check-label) {
+    color: #1F2430;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.bandeja .modal :is(.form-control, .form-select) {
+    border-color: #B9BFCC;
+    border-radius: 6px;
+    color: #1F2430;
+    font-size: 14px;
+}
+
+.bandeja .modal :is(.btn, .form-control, .form-select, .form-check-input):focus-visible {
+    outline: 3px solid #003366;
+    outline-offset: 2px;
+}
+
+.bandeja .modal .form-check-input:checked {
+    background-color: var(--sistra-rojo, #AD3333);
+    border-color: var(--sistra-rojo, #AD3333);
+}
+
+/* Aviso de la decisión elegida (mismos colores que en propuestas) */
+.bandeja .sistra07-aviso-decision {
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 10px 12px;
+}
+
+.bandeja .sistra07-aviso-aprobar { background: #E6F5EA; border-color: #1E7D3E; color: #14612F; }
+.bandeja .sistra07-aviso-modificar { background: #FFF1C2; border-color: #F2B01E; color: #4A3300; }
+.bandeja .sistra07-aviso-rechazar { background: #FBE3E0; border-color: #B42318; color: #8E1C12; }

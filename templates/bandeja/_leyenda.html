@@ -1,0 +1,8 @@
+{# Leyenda común del semáforo. Recibe: tramite (propuestas/informes), hasta_verde, desde_amarillo, hasta_amarillo, desde_rojo. #}
+<p class="bandeja-leyenda">
+    Semáforo en {{ tramite }} En revisión:
+    <span class="bandeja-sw" style="background:#CFEBD8"></span>0 a {{ hasta_verde }} días
+    <span class="bandeja-sw" style="background:#FBE7A6"></span>{{ desde_amarillo }} a {{ hasta_amarillo }} días
+    <span class="bandeja-sw" style="background:#F6C5BF"></span>{{ desde_rojo }}+ días.
+    <span class="ms-2">Los demás estados: fondo neutro.</span>
+</p>

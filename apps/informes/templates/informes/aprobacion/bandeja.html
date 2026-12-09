@@ -1,0 +1,365 @@
+{% extends "base.html" %}
+{% load busqueda_en_vivo %}
+{% load static %}
+
+{% block titulo %}Aprobación de informes · SISTRA-UP{% endblock %}
+
+{% block css %}
+<link rel="stylesheet" href="{% static 'css/bandeja_aprobacion.css' %}">
+<link rel="stylesheet" href="{% static 'informes/css/aprobacion.css' %}">
+{% endblock %}
+
+{% block contenido %}
+<div class="bandeja">
+    {% include 'bandeja/_encabezado.html' with titulo='Aprobación de informes' descripcion='Consulta y evalúa los informes de los estudiantes de tu carrera.' %}
+
+    {# Misma barra que Aprobación de propuestas: búsqueda y filtros a la izquierda, acciones masivas a la derecha. #}
+    <section class="bandeja-filtros" aria-label="Filtros de informes">
+        <form method="get" data-busqueda-en-vivo class="bandeja-fila-filtros" id="form-filtros">
+            <label class="bandeja-buscar">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5263" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="M20 20l-4-4"></path>
+                </svg>
+                <input type="text" id="buscar" name="buscar" value="{{ buscar }}"
+                       aria-label="Buscar por nombre, cédula, código del informe o título"
+                       placeholder="Buscar por nombre, cédula, código o título">
+            </label>
+
+            <select id="estado" name="estado" class="bandeja-se" aria-label="Filtrar por estado">
+                <option value="">Estado: Todos</option>
+                {% for valor, etiqueta in estados %}
+                    <option value="{{ valor }}" {% if estado_seleccionado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                {% endfor %}
+            </select>
+
+            <select id="semaforo" name="semaforo" class="bandeja-se" aria-label="Filtrar por semáforo y días"
+                    title="Los filtros de color solo muestran informes En revisión.">
+                <option value="">Semáforo: Todos</option>
+                <option value="verde" {% if color_seleccionado == 'verde' %}selected{% endif %}>0 a {{ limite_verde }} días - Verde</option>
+                <option value="amarillo" {% if color_seleccionado == 'amarillo' %}selected{% endif %}>{{ inicio_amarillo }} a {{ limite_amarillo }} días - Amarillo</option>
+                <option value="rojo" {% if color_seleccionado == 'rojo' %}selected{% endif %}>{{ inicio_rojo }}+ días - Rojo</option>
+            </select>
+
+            <button type="submit" class="bandeja-b bandeja-b-rojo">Buscar</button>
+            <a href="{% url 'informes:aprobacion' %}" class="bandeja-b bandeja-b-gris" title="Limpiar todos los filtros">Limpiar filtros</a>
+        </form>
+
+        <div class="bandeja-fila-filtros">
+            <span class="bandeja-contador"><span id="contador-seleccion">0</span> seleccionados</span>
+            <button type="button" id="aprobar-masivo" class="bandeja-b bandeja-b-verde"
+                    data-bs-toggle="modal" data-bs-target="#modal-masivo" data-decision="Aprobado" disabled>
+                Aprobar seleccionados
+            </button>
+            <button type="button" id="rechazar-masivo" class="bandeja-b bandeja-b-rojo-fuerte"
+                    data-bs-toggle="modal" data-bs-target="#modal-masivo" data-decision="Rechazado" disabled>
+                Rechazar seleccionados
+            </button>
+            <button type="button" id="reactivar-masivo" class="bandeja-b bandeja-b-azul"
+                    data-bs-toggle="modal" data-bs-target="#modal-masivo" data-decision="Reactivar" disabled>
+                Reactivar seleccionados
+            </button>
+        </div>
+    </section>
+
+    {# Tabla con la misma cuadrícula que Aprobación de propuestas (las columnas son las del informe). #}
+    <div class="bandeja-tabla">
+        <div class="bandeja-cargando" id="tbl-cargando" role="status" aria-live="polite">
+            <span class="bandeja-spinner" aria-hidden="true"></span>
+            <div>Cargando informes...</div>
+        </div>
+        <div class="bandeja-grid" role="table" aria-label="Informes encontrados: {{ pagina.paginator.count }}">
+            <div class="bandeja-r bandeja-h" role="row">
+                <span role="columnheader">
+                    <input type="checkbox" id="seleccionar-todos"
+                           aria-label="Seleccionar los informes disponibles de esta página">
+                </span>
+                <span role="columnheader">Código</span>
+                <span role="columnheader">Cédula y estudiante</span>
+                <span role="columnheader">Título de la propuesta</span>
+                <span role="columnheader">Fecha de envío</span>
+                <span role="columnheader">Estado y días</span>
+                <span role="columnheader">Acciones</span>
+            </div>
+
+            {% for informe in pagina %}
+                <div class="bandeja-r {% if informe.estado == 'En revisión' and informe.semaforo.color in 'verde amarillo rojo' %}bandeja-{{ informe.semaforo.color }}{% else %}bandeja-neutra{% endif %}" role="row">
+                    {# 1. Casilla #}
+                    <span role="cell">
+                        {% if informe.puede_decidir or informe.estado == "Rechazado" %}
+                            <input type="checkbox" class="seleccionar-informe"
+                                   value="{{ informe.pk }}"
+                                   data-codigo="{{ informe.codigo }}"
+                                   data-estado="{{ informe.estado }}"
+                                   data-version="{{ informe.version_decision }}"
+                                   aria-label="Seleccionar informe {{ informe.codigo }}">
+                        {% else %}
+                            <input type="checkbox" disabled aria-label="{{ informe.codigo }} no se puede seleccionar">
+                        {% endif %}
+                    </span>
+
+                    {# 2. Código #}
+                    <span role="cell" class="bandeja-codigo">{{ informe.codigo }}</span>
+
+                    {# 3. Cédula y estudiante #}
+                    <span role="cell">
+                        <span class="bandeja-n">{{ informe.propuesta.proceso.estudiante_carrera.estudiante.usuario.nombre }}</span>
+                        <span class="bandeja-t">C.C. {{ informe.propuesta.proceso.estudiante_carrera.estudiante.usuario.cedula }}</span>
+                    </span>
+
+                    {# 4. Título de la propuesta #}
+                    <span role="cell">
+                        <span class="bandeja-n bandeja-titulo-celda">{{ informe.propuesta.titulo|default:"(Sin título registrado)" }}</span>
+                        <span class="bandeja-t">{{ informe.propuesta.entidad|default:"Sin entidad especificada" }}</span>
+                    </span>
+
+                    {# 5. Fecha de envío #}
+                    <span role="cell" class="bandeja-fecha">{{ informe.fecha_envio|date:"d/m/Y H:i"|default:"Sin fecha" }}</span>
+
+                    {# 6. Estado y días #}
+                    <span role="cell">
+                        <span class="bandeja-s {% if informe.estado == 'En revisión' %}bandeja-s-revision{% elif informe.estado == 'Requiere modificación' %}bandeja-s-modificacion{% elif informe.estado == 'Aprobado' or informe.estado == 'Aprobado en UP' %}bandeja-s-aprobado{% elif informe.estado == 'Rechazado' %}bandeja-s-rechazado{% else %}bandeja-s-neutro{% endif %}">{{ informe.get_estado_display }}</span>
+                        <span class="bandeja-t" title="{{ informe.semaforo.descripcion }}">{{ informe.semaforo.texto }}</span>
+                    </span>
+
+                    {# 7. Acciones: igual que propuestas #}
+                    <span role="cell" class="bandeja-ac">
+                        {% if informe.estado == "Rechazado" %}
+                            <button type="button" class="bandeja-b bandeja-b-claro"
+                                    data-bs-toggle="modal" data-bs-target="#detalle-informe-{{ informe.pk }}">Ver detalle</button>
+                            <button type="button" class="bandeja-b bandeja-b-azul"
+                                    data-bs-toggle="modal" data-bs-target="#modal-reactivacion"
+                                    data-url="{% url 'informes:reactivar' informe.pk %}"
+                                    data-codigo="{{ informe.codigo }}"
+                                    data-version="{{ informe.version_decision }}">Reactivar informe</button>
+                        {% else %}
+                            {% if informe.puede_decidir %}
+                                {# Deslizable de tres estados: el actual queda resaltado; los otros abren la ventana. #}
+                                <span class="bandeja-sl" role="radiogroup" aria-label="Cambiar estado {{ informe.codigo }}">
+                                    {% for decision, etiqueta, clase in opciones_decision %}
+                                        {% if informe.estado == decision %}
+                                            <button type="button" role="radio" aria-checked="true" class="{{ clase }} es-actual"
+                                                    title="Estado actual">{{ etiqueta }}</button>
+                                        {% else %}
+                                            <button type="button" role="radio" aria-checked="false" class="{{ clase }}"
+                                                    data-bs-toggle="modal" data-bs-target="#modal-decision"
+                                                    data-url="{% url 'informes:decidir' informe.pk %}"
+                                                    data-codigo="{{ informe.codigo }}" data-version="{{ informe.version_decision }}"
+                                                    data-estado="{{ informe.estado }}" data-decision="{{ decision }}">{{ etiqueta }}</button>
+                                        {% endif %}
+                                    {% endfor %}
+                                </span>
+                            {% else %}
+                                {# Ya no se puede decidir (cargado en UP o esperando al estudiante): se muestra atenuado, como en propuestas. #}
+                                <span class="bandeja-sl bandeja-sl-bloqueado" role="radiogroup" aria-disabled="true"
+                                      title="Este informe ya no se puede cambiar desde aquí.">
+                                    {% for decision, etiqueta, clase in opciones_decision %}
+                                        <button type="button" role="radio" disabled
+                                                aria-checked="{% if informe.estado == 'Requiere modificación' and decision == 'Requiere modificación' or informe.estado != 'Requiere modificación' and decision == 'Aprobado' %}true{% else %}false{% endif %}"
+                                                class="{{ clase }}{% if informe.estado == 'Requiere modificación' and decision == 'Requiere modificación' or informe.estado != 'Requiere modificación' and decision == 'Aprobado' %} es-actual{% endif %}">{{ etiqueta }}</button>
+                                    {% endfor %}
+                                </span>
+                            {% endif %}
+                            <button type="button" class="bandeja-b bandeja-b-claro"
+                                    data-bs-toggle="modal" data-bs-target="#detalle-informe-{{ informe.pk }}">Ver detalle</button>
+                        {% endif %}
+                    </span>
+                </div>
+            {% empty %}
+                <div class="bandeja-vacio" role="row">
+                    <div role="cell">
+                        <div class="bandeja-vacio-icono" aria-hidden="true">i</div>
+                        {% if hay_filtros %}
+                            <div class="bandeja-vacio-texto">{% mensaje_sin_resultados %}</div>
+                            <a href="{% url 'informes:aprobacion' %}" class="bandeja-b bandeja-b-gris">Restablecer filtros</a>
+                        {% else %}
+                            <div class="bandeja-vacio-texto mb-0">No hay informes disponibles para revisar.</div>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {# Pie: leyenda del semáforo y paginación, igual que en propuestas #}
+    <div class="bandeja-pie">
+        {% include 'bandeja/_leyenda.html' with tramite='informes' hasta_verde=limite_verde desde_amarillo=inicio_amarillo hasta_amarillo=limite_amarillo desde_rojo=inicio_rojo %}
+
+        {% if pagina.has_other_pages %}
+            <nav aria-label="Paginación de informes">
+                <ul class="pagination pagination-sm mb-0">
+                    {% if pagina.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if filtros_url %}{{ filtros_url }}&amp;{% endif %}page={{ pagina.previous_page_number }}">Anterior</a>
+                        </li>
+                    {% endif %}
+                    {% for num in pagina.paginator.page_range %}
+                        <li class="page-item {% if pagina.number == num %}active{% endif %}">
+                            <a class="page-link" href="?{% if filtros_url %}{{ filtros_url }}&amp;{% endif %}page={{ num }}">{{ num }}</a>
+                        </li>
+                    {% endfor %}
+                    {% if pagina.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if filtros_url %}{{ filtros_url }}&amp;{% endif %}page={{ pagina.next_page_number }}">Siguiente</a>
+                        </li>
+                    {% endif %}
+                </ul>
+            </nav>
+        {% endif %}
+    </div>
+
+    {% for informe in pagina %}
+        {% include "informes/aprobacion/detalle.html" with informe=informe only %}
+    {% endfor %}
+
+    {% include "informes/aprobacion/decision.html" %}
+    {% include "informes/aprobacion/masiva.html" %}
+    {% include "informes/aprobacion/reactivacion.html" %}
+</div>
+{% endblock %}
+
+{% block js %}
+<script>
+// Indicador de carga de la tabla al buscar o cambiar de página (igual que en propuestas).
+(() => {
+    const indicador = document.getElementById("tbl-cargando");
+    const mostrar = () => indicador.classList.add("activo");
+    document.getElementById("form-filtros").addEventListener("submit", mostrar);
+    document.querySelectorAll(".pagination a.page-link").forEach(a => a.addEventListener("click", mostrar));
+    // Al volver con «Atrás» el navegador puede restaurar la página con el indicador visible.
+    window.addEventListener("pageshow", () => indicador.classList.remove("activo"));
+})();
+
+(() => {
+    const modal = document.getElementById("modal-decision");
+    const formulario = document.getElementById("form-decision");
+    const decision = document.getElementById("id_nuevo_estado");
+    const tipoRechazo = document.getElementById("id_tipo_rechazo");
+    const observacion = document.getElementById("id_observacion");
+    const justificacion = document.getElementById("justificacion");
+    const error = document.getElementById("error-decision");
+    const confirmar = document.getElementById("confirmar-decision");
+    const raizCampos = modal.querySelector("[data-obs-campos]");
+    const etiquetaObservacion = document.getElementById("etiqueta-observacion");
+
+    let estadoActual = "";
+    let enviando = false;
+
+    function actualizarCampos() {
+        const rechazo = decision.value === "Rechazado";
+        const modificacion = decision.value === "Requiere modificación";
+        const cambiaAprobacion = estadoActual === "Aprobado";
+
+        document.getElementById("grupo-rechazo").hidden = !rechazo;
+        tipoRechazo.required = rechazo;
+        tipoRechazo.disabled = !rechazo;
+
+        if (!rechazo) tipoRechazo.value = "";
+
+        // Requiere modificación: basta con campos marcados; la observación general es opcional.
+        if (raizCampos.hidden === modificacion) {
+            obsCampos.mostrar(raizCampos, modificacion);
+        }
+        document.getElementById("dialogo-decision").classList.toggle("modal-lg", modificacion);
+        observacion.required = rechazo || (modificacion && obsCampos.marcados(raizCampos) === 0);
+        etiquetaObservacion.textContent = modificacion
+            ? "Observación general (opcional si marcas campos)"
+            : rechazo ? "Observación (obligatoria)" : "Observación (opcional)";
+
+        document.getElementById("grupo-justificacion").hidden =
+            !cambiaAprobacion;
+        justificacion.required = cambiaAprobacion;
+        justificacion.disabled = !cambiaAprobacion;
+    }
+
+    modal.addEventListener("show.bs.modal", evento => {
+        const boton = evento.relatedTarget;
+        if (!boton) return;
+
+        formulario.reset();
+        obsCampos.reiniciar(raizCampos);
+        obsCampos.mostrar(raizCampos, false);
+        formulario.action = boton.dataset.url;
+        estadoActual = boton.dataset.estado;
+
+        document.getElementById("referencia-informe").textContent =
+            "Informe " + boton.dataset.codigo;
+
+        document.getElementById("version-decision").value =
+            boton.dataset.version;
+
+        error.hidden = true;
+        error.textContent = "";
+
+        for (const opcion of decision.options) {
+            opcion.disabled =
+                opcion.value !== "" && opcion.value === estadoActual;
+        }
+
+        actualizarCampos();
+    });
+
+    modal.addEventListener("hide.bs.modal", evento => {
+        if (enviando) evento.preventDefault();
+    });
+
+    decision.addEventListener("change", actualizarCampos);
+    raizCampos.addEventListener("obs-campos-cambio", actualizarCampos);
+
+    formulario.addEventListener("submit", async evento => {
+        evento.preventDefault();
+
+        if (enviando || !formulario.reportValidity()) return;
+
+        enviando = true;
+        const textoConfirmar = confirmar.textContent;
+        confirmar.disabled = true;
+        confirmar.textContent = "Guardando...";
+        error.hidden = true;
+
+        try {
+            const respuesta = await fetch(formulario.action, {
+                method: "POST",
+                body: new FormData(formulario),
+                credentials: "same-origin"
+            });
+
+            const contenido = respuesta.headers.get("content-type") || "";
+
+            if (respuesta.redirected || !contenido.includes("application/json")) {
+                throw new Error(
+                    "No se pudo confirmar la operación. " +
+                    "Actualiza la pantalla y comprueba tu sesión."
+                );
+            }
+
+            const datos = await respuesta.json();
+
+            if (!respuesta.ok || !datos.ok) {
+                let mensaje = datos.mensaje || "No se pudo guardar.";
+
+                if (datos.errores) {
+                    for (const errores of Object.values(datos.errores)) {
+                        for (const detalle of errores) {
+                            mensaje += " " + detalle.message;
+                        }
+                    }
+                }
+
+                throw new Error(mensaje);
+            }
+
+            window.location.reload();
+        } catch (fallo) {
+            error.textContent = fallo.message ||
+                "No se pudo confirmar el resultado. Actualiza la pantalla.";
+            error.hidden = false;
+        } finally {
+            enviando = false;
+            confirmar.disabled = false;
+            confirmar.textContent = textoConfirmar;
+        }
+    });
+})();
+</script>
+{% endblock %}
