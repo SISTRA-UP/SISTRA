@@ -10,3 +10,6 @@ documentos/*
 !documentos/.gitkeep
 Dockerfile
 .dockerignore
+# Documentación y mockups: se quedan en el repositorio, la app no los usa.
+docs/
+mockups/
